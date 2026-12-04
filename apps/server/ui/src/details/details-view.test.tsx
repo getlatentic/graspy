@@ -188,6 +188,21 @@ describe("the About you form", () => {
     expect(pressed("JSS 2")).toBe("false");
   });
 
+  it("carries no class of the old country after the country changes", async () => {
+    open(card({ ...FORM, country: "NG", className: "JSS 2" }));
+    fireEvent.change(country(), { target: { value: "SK" } });
+
+    expect(pressed("Grade 7")).toBe("false");
+    expect(cont().disabled).toBe(true);
+    choose("Grade 7");
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
+      "Country: Slovakia (SK). Class: Grade 7.",
+    );
+  });
+
   it("asks for the course when it starts on Undergraduate", () => {
     open(card({ ...FORM, country: "NG", className: "Undergraduate" }));
 

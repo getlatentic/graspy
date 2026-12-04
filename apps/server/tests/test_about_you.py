@@ -164,6 +164,37 @@ def test_a_class_is_read_against_the_country_the_form_starts_on():
     assert form_for(NEW, class_name="Grade 7").class_name is None
 
 
+def test_a_class_is_not_ticked_on_a_country_the_learner_did_not_name():
+    edge = LearnerContext(emptyPlan=True, edgeCountry="SK")
+
+    form = form_for(edge, country="Kenyan", class_name="Grade 7")
+
+    assert (form.country, form.class_name) == ("SK", None)
+
+
+def test_an_iso_code_names_the_country():
+    form = form_for(NEW, country="NG", class_name="JSS 2")
+
+    assert (form.country, form.class_name) == ("NG", "JSS 2")
+
+
+@pytest.mark.parametrize("sent", [None, "", "   "])
+def test_the_tool_takes_null_or_blank_for_what_the_learner_did_not_say(sent):
+    _, outputs = run("ask_about_you", NEW, country=sent, class_name=sent)
+
+    form = outputs.cards[0].tool_result.structured_content
+    assert (form.country, form.class_name) == (None, None)
+
+
+def test_the_tool_cuts_what_it_is_passed_before_resolving_it():
+    _, outputs = run(
+        "ask_about_you", NEW, country="Nigeria", class_name="JSS 2 " + "x" * 5000
+    )
+
+    form = outputs.cards[0].tool_result.structured_content
+    assert (form.country, form.class_name) == ("NG", None)
+
+
 def test_the_form_starts_on_no_class_when_none_was_said():
     assert form_for(NEW, country="Nigeria").class_name is None
 

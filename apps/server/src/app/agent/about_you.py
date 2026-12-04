@@ -72,10 +72,10 @@ def _class_lists() -> tuple[list[list[str]], dict[str, int]]:
 
 
 def preselected(context: LearnerContext, named: str | None = None) -> str | None:
-    """Where the form starts, whatever the learner has not confirmed: the country they named in
-    this conversation, else the one the plan holds, else the one Cloudflare placed the connection
-    in, else the device's guess, and none for a code the catalogue does not have. A country the
-    learner confirmed comes with a class, and then the form is not asked at all."""
+    """Where the form starts: the country the learner named in this conversation, else the one the
+    plan holds, else the one Cloudflare placed the connection in, else the device's guess, and none
+    for a code the catalogue does not have. A country the learner confirmed comes with a class, and
+    then the form is not asked at all."""
     return next(
         (
             code
@@ -95,10 +95,16 @@ def form_for(
     context: LearnerContext, country: str = "", class_name: str = ""
 ) -> AboutYou:
     """The form, starting on what the learner said (`country`, `class_name`) where the catalogue
-    knows it. A class is chosen for them only when it is one of the starting country's classes."""
+    knows it. A class is chosen for them only when it is one of the starting country's classes,
+    and never when they named a country the catalogue lacks: their class is not one of the
+    country the form would fall back to."""
     lists, list_of = _class_lists()
-    start = preselected(context, code_named(country) if country.strip() else None)
-    chosen = class_named(start, class_name) if start and class_name.strip() else None
+    named = code_named(country)
+    start = preselected(context, named)
+    said_other_country = bool(country.strip()) and named is None
+    chosen = (
+        class_named(start, class_name) if start and not said_other_country else None
+    )
     return AboutYou(
         country=start,
         class_name=chosen,
@@ -124,6 +130,15 @@ def form_card(
     )
 
 
+# What the model passes of what the learner said is a name, never a paragraph.
+SAID_CHARS = 80
+
+
+def _said(value: str | None) -> str:
+    """What the model passed, as one line of at most SAID_CHARS characters; the model may send null."""
+    return " ".join((value or "").split())[:SAID_CHARS]
+
+
 ASKED_ENOUGH = (
     "The learner has been shown the form already. Ask their country and class in words, once, "
     "and save them with set_details"
@@ -133,7 +148,9 @@ ASKED_ENOUGH = (
 def ask_about_you_tool(
     context: LearnerContext,
 ) -> Callable[..., dict | Outcome]:
-    def ask_about_you(country: str = "", class_name: str = "") -> dict | Outcome:
+    def ask_about_you(
+        country: str | None = None, class_name: str | None = None
+    ) -> dict | Outcome:
         """Ask the learner their country and class on one short form shown below
         your answer. Use it when their class is not given and what they want needs
         it, such as a school subject or a course. The form starts on the country
@@ -151,7 +168,8 @@ def ask_about_you_tool(
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
         return Outcome(
-            told={"done": FORM_TOLD}, card=form_card(context, country, class_name)
+            told={"done": FORM_TOLD},
+            card=form_card(context, _said(country), _said(class_name)),
         )
 
     return ask_about_you
