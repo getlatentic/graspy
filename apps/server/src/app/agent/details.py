@@ -16,6 +16,15 @@ from .reply import Action, Outcome, SetDetails
 # After school the class is a level, and its course says what is studied.
 AFTER_SCHOOL = ("Undergraduate", "Graduate")
 
+# What the model passes of what the learner said is a name, never a paragraph.
+SAID_CHARS = 80
+
+
+def said(value: str | None) -> str:
+    """What the model passed of the learner's words, as one line of at most SAID_CHARS characters.
+    The model may send null for what the learner did not say."""
+    return " ".join((value or "").split())[:SAID_CHARS]
+
 
 DETAILS_KEPT = (
     "The learner's details are already kept, and what they say in a message never "
@@ -55,7 +64,9 @@ def classes_of(country_code: str) -> list[str]:
 
 def set_details_tool(context: LearnerContext) -> Callable[..., dict | Outcome]:
     def set_details(
-        class_name: str = "", country: str = "", course: str = ""
+        class_name: str | None = None,
+        country: str | None = None,
+        course: str | None = None,
     ) -> dict | Outcome:
         """Save the learner's class, country and course when they tell you them in
         this conversation, so lessons suit them. It only fills in what is not kept
@@ -70,7 +81,7 @@ def set_details_tool(context: LearnerContext) -> Callable[..., dict | Outcome]:
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
-        return _details(class_name, country, course)
+        return saved_details(said(class_name), said(country), said(course))
 
     return set_details
 
@@ -96,16 +107,19 @@ def saves_class(actions: list[Action]) -> bool:
     )
 
 
-def _details(class_name: str, country: str, course: str) -> dict | Outcome:
+def saved_details(class_name: str, country: str, course: str) -> dict | Outcome:
+    """The details the learner's words name, saved as the app keeps them, or the refusal that
+    says what the model must ask in words: the one place a said country, class and course
+    are resolved."""
     code = code_named(country)
-    if not (class_name.strip() or country.strip()):
+    if not (class_name or country):
         return refusal("Say which class or country the learner told you.")
     if code is None:
         return refusal(
             "That country is not one the app has. Ask the learner which country they are in, "
             "in words, and save it with their class"
         )
-    named = class_named(code, class_name) if class_name.strip() else ""
+    named = class_named(code, class_name) if class_name else ""
     if named is None:
         return refusal(
             f"That is not a class of {country_name(code)}: ask the learner which class "

@@ -27,6 +27,8 @@ from .details import (
     classes_of,
     clean_course,
     kept,
+    said,
+    saved_details,
 )
 from .memory import Exchange
 from .refusal import refusal
@@ -130,15 +132,6 @@ def form_card(
     )
 
 
-# What the model passes of what the learner said is a name, never a paragraph.
-SAID_CHARS = 80
-
-
-def _said(value: str | None) -> str:
-    """What the model passed, as one line of at most SAID_CHARS characters; the model may send null."""
-    return " ".join((value or "").split())[:SAID_CHARS]
-
-
 ASKED_ENOUGH = (
     "The learner has been shown the form already. Ask their country and class in words, once, "
     "and save them with set_details"
@@ -156,8 +149,8 @@ def ask_about_you_tool(
         it, such as a school subject or a course. The form starts on the country
         and class they said, else on the country their connection suggests, for
         them to confirm or change, so never ask their country or class in words,
-        and never their age. Their answer arrives as their next message and the
-        app saves it.
+        and never their age. When they said both, it saves them and shows no form.
+        Otherwise their answer arrives as their next message and the app saves it.
 
         Args:
             country: The country they named in this conversation, as they said it. Leave out if they did not.
@@ -165,11 +158,15 @@ def ask_about_you_tool(
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
+        country, class_name = said(country), said(class_name)
+        if country and class_name:
+            saved = saved_details(class_name, country, "")
+            if isinstance(saved, Outcome):
+                return saved
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
         return Outcome(
-            told={"done": FORM_TOLD},
-            card=form_card(context, _said(country), _said(class_name)),
+            told={"done": FORM_TOLD}, card=form_card(context, country, class_name)
         )
 
     return ask_about_you

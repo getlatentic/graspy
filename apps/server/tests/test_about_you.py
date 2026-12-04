@@ -164,6 +164,42 @@ def test_a_class_is_read_against_the_country_the_form_starts_on():
     assert form_for(NEW, class_name="Grade 7").class_name is None
 
 
+def test_a_country_and_class_the_learner_said_are_saved_with_no_form():
+    told, outputs = run("ask_about_you", NEW, country="Nigeria", class_name="SS 1")
+
+    assert outputs.cards == []
+    assert outputs.actions == [
+        SetDetails(class_name="SS 1", country="Nigeria", course="", country_code="NG")
+    ]
+    assert "carry on" in told["done"]
+
+
+def test_a_said_country_with_a_class_it_does_not_have_still_shows_the_form():
+    _, outputs = run("ask_about_you", NEW, country="Nigeria", class_name="Grade 7")
+
+    assert outputs.actions == []
+    form = outputs.cards[0].tool_result.structured_content
+    assert (form.country, form.class_name) == ("NG", None)
+
+
+def test_undergraduate_said_with_no_course_shows_the_form_on_that_class():
+    _, outputs = run(
+        "ask_about_you", NEW, country="Nigeria", class_name="Undergraduate"
+    )
+
+    assert outputs.actions == []
+    form = outputs.cards[0].tool_result.structured_content
+    assert (form.country, form.class_name) == ("NG", "Undergraduate")
+
+
+def test_set_details_takes_null_for_what_the_learner_did_not_say():
+    _, outputs = run(
+        "set_details", NEW, class_name="SS 1", country="Nigeria", course=None
+    )
+
+    assert [a.country_code for a in outputs.actions] == ["NG"]
+
+
 def test_a_class_is_not_ticked_on_a_country_the_learner_did_not_name():
     edge = LearnerContext(emptyPlan=True, edgeCountry="SK")
 
