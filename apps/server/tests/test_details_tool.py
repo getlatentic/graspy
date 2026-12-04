@@ -12,9 +12,13 @@ NIGERIA = LearnerContext(country="Nigeria", countryCode="NG", emptyPlan=True)
 
 
 def run(name: str, context: LearnerContext = NIGERIA, **arguments):
+    """A call whose arguments the learner's message holds, as when they said it in their words."""
     outputs = TurnOutputs()
+    said = " ".join(v for v in arguments.values() if isinstance(v, str))
     tool = next(
-        tool for tool in tools_for(Turn(context, ""), outputs) if tool.__name__ == name
+        tool
+        for tool in tools_for(Turn(context, said), outputs)
+        if tool.__name__ == name
     )
     return dspy.Tool(tool)(**arguments), outputs
 

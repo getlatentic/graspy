@@ -31,7 +31,12 @@ from .decision import (
     refused_beside_choice,
     withdraw_offers,
 )
-from .details import class_first, set_details_tool
+from .details import (
+    DETAILS_SAVED,
+    class_first,
+    details_saved,
+    set_details_tool,
+)
 from .lesson_start import start_lesson_tool
 from .passage import give_passage
 from .practice import give_practice
@@ -68,6 +73,12 @@ class Turn:
     # What the turn's tools that make things have made, by call, so that the turn run again after
     # a failed attempt reuses it and neither spends the budget nor waits a second time.
     made: dict = field(default_factory=dict)
+    # The learner's messages before this one, which a said country and class are held against.
+    earlier_messages: tuple[str, ...] = ()
+
+    def own_words(self) -> str:
+        """Everything the learner has written in this conversation, never the tutor's side."""
+        return "\n".join((*self.earlier_messages, self.message))
 
     def where(self) -> Where:
         return Where(
@@ -91,6 +102,8 @@ class ToolSpec:
     # Whether the tool spends the generation budget making something: it is not run for a turn
     # whose question is waiting for the learner's answer.
     makes: bool = False
+    # Whether the tool saves or asks the learner's details: once they are saved in a turn, it is not run again.
+    settles_details: bool = False
 
 
 def _as_is(tool: Tool) -> Callable[[Turn], Tool]:
@@ -125,11 +138,16 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("give_choice", _as_is(give_choice), ui=CHOICE_UI),
     ToolSpec(
         "ask_about_you",
-        _for_context(ask_about_you_tool),
+        lambda turn: ask_about_you_tool(turn.context, turn.own_words()),
         ui=DETAILS_UI,
         listed=False,
+        settles_details=True,
     ),
-    ToolSpec("set_details", _for_context(set_details_tool)),
+    ToolSpec(
+        "set_details",
+        lambda turn: set_details_tool(turn.context, turn.own_words()),
+        settles_details=True,
+    ),
     ToolSpec(
         "start_lesson",
         lambda turn: start_lesson_tool(turn.context, turn.added, turn.workshop),
@@ -248,6 +266,8 @@ def _refusal_before(
     def refused() -> dict | None:
         if spec.makes and asks_choice(outputs.cards):
             return refusal(WAITING)
+        if spec.settles_details and details_saved(outputs.actions):
+            return refusal(DETAILS_SAVED)
         if then is not None:
             return class_first(turn.context, outputs.actions, then)
         return None

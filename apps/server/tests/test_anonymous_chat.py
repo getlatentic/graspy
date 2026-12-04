@@ -256,7 +256,11 @@ def test_the_tutors_tools_only_return_what_the_app_does_and_touch_no_record():
     tools = {
         tool.__name__: tool
         for tool in tools_for(
-            Turn(context=LearnerContext(empty_plan=True), message="hi"), outputs
+            Turn(
+                context=LearnerContext(empty_plan=True),
+                message="I am in JSS 1 in Nigeria",
+            ),
+            outputs,
         )
     }
 

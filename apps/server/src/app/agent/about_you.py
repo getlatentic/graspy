@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Callable
 from functools import cache
 
-from ..education.catalogue import code_named, countries, country_name, of_country
+from ..education.catalogue import countries, country_name, of_country
 from ..education.route import descriptor
 from .cards import (
     FORM_DESCRIPTION,
@@ -23,12 +23,14 @@ from .context import LearnerContext
 from .details import (
     AFTER_SCHOOL,
     DETAILS_KEPT,
+    NOTHING_SAID,
+    Resolved,
     class_named,
     classes_of,
     clean_course,
     kept,
-    said,
-    saved_details,
+    resolve_said,
+    saved_outcome,
 )
 from .memory import Exchange
 from .refusal import refusal
@@ -93,23 +95,13 @@ def preselected(context: LearnerContext, named: str | None = None) -> str | None
     )
 
 
-def form_for(
-    context: LearnerContext, country: str = "", class_name: str = ""
-) -> AboutYou:
-    """The form, starting on what the learner said (`country`, `class_name`) where the catalogue
-    knows it. A class is chosen for them only when it is one of the starting country's classes,
-    and never when they named a country the catalogue lacks: their class is not one of the
-    country the form would fall back to."""
+def form_for(context: LearnerContext, resolved: Resolved = NOTHING_SAID) -> AboutYou:
+    """The form, starting on what the learner said where the catalogue knows it: the country they
+    named, and the class that country has."""
     lists, list_of = _class_lists()
-    named = code_named(country)
-    start = preselected(context, named)
-    said_other_country = bool(country.strip()) and named is None
-    chosen = (
-        class_named(start, class_name) if start and not said_other_country else None
-    )
     return AboutYou(
-        country=start,
-        class_name=chosen,
+        country=preselected(context, resolved.country_code),
+        class_name=resolved.class_name,
         countries=sorted(list_of),
         names={code: country_name(code) for code in list_of},
         class_lists=lists,
@@ -119,9 +111,9 @@ def form_for(
 
 
 def form_card(
-    context: LearnerContext, country: str = "", class_name: str = ""
+    context: LearnerContext, resolved: Resolved = NOTHING_SAID
 ) -> DetailsCard:
-    form = form_for(context, country, class_name)
+    form = form_for(context, resolved)
     return DetailsCard(
         tool_input={},
         tool_result=DetailsResult(
@@ -139,35 +131,32 @@ ASKED_ENOUGH = (
 
 
 def ask_about_you_tool(
-    context: LearnerContext,
+    context: LearnerContext, own_words: str = ""
 ) -> Callable[..., dict | Outcome]:
     def ask_about_you(
         country: str | None = None, class_name: str | None = None
     ) -> dict | Outcome:
         """Ask the learner their country and class on one short form shown below
         your answer. Use it when their class is not given and what they want needs
-        it, such as a school subject or a course. The form starts on the country
+        it, such as a school subject or a course. Pass only what the learner said
+        about themselves, never about someone else. The form starts on the country
         and class they said, else on the country their connection suggests, for
         them to confirm or change, so never ask their country or class in words,
         and never their age. When they said both, it saves them and shows no form.
         Otherwise their answer arrives as their next message and the app saves it.
 
         Args:
-            country: The country they named in this conversation, as they said it. Leave out if they did not.
+            country: The country they named, by its English name, e.g. "Nigeria" for "Nigerian". Leave out if they did not.
             class_name: The class they named, as they said it, e.g. "JSS 2". Leave out if they did not.
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
-        country, class_name = said(country), said(class_name)
-        if country and class_name:
-            saved = saved_details(class_name, country, "")
-            if isinstance(saved, Outcome):
-                return saved
+        resolved = resolve_said(class_name, country, None, own_words)
+        if resolved.has_class:
+            return saved_outcome(resolved)
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
-        return Outcome(
-            told={"done": FORM_TOLD}, card=form_card(context, country, class_name)
-        )
+        return Outcome(told={"done": FORM_TOLD}, card=form_card(context, resolved))
 
     return ask_about_you
 

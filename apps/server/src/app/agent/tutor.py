@@ -183,6 +183,7 @@ class Tutor:
             workshop_for(self._paths, caller, budget),
             earlier_path_in([e.get("card", "") for e in earlier.exchanges]),
             added,
+            earlier_messages=tuple(e["message"] for e in history),
         )
         async for item in _answered(this_turn, inputs, verdicts, said, saved):
             if isinstance(item, Answered):

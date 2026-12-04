@@ -29,6 +29,9 @@ NEW = LearnerContext(country="Nigeria", countryCode="NG", emptyPlan=True)
 WHICH = {"question": "Which do you mean?", "options": ["Python", "Rust"]}
 PRACTICE = CARD_ANSWERS[0]["next_tool_args"]
 
+# What the learner wrote, for the country and class a call saves to be theirs.
+LEARNER_SAYS = "I am in JSS 1 and SS 2 in Nigeria"
+
 
 def called(tool: dspy.Tool, **arguments) -> dict:
     """The tool as the model calls it, waited for when it is one that runs a while."""
@@ -40,7 +43,9 @@ class Built:
         self.outputs = TurnOutputs()
         self.tools = {
             t.__name__: dspy.Tool(t)
-            for t in tools_for(Turn(context, "x", workshop=workshop()), self.outputs)
+            for t in tools_for(
+                Turn(context, LEARNER_SAYS, workshop=workshop()), self.outputs
+            )
         }
 
     def __call__(self, name: str, **arguments) -> dict:
@@ -78,7 +83,9 @@ def test_a_path_is_not_planned_for_a_turn_whose_question_waits():
     outputs = TurnOutputs()
     tools = {
         t.__name__: dspy.Tool(t)
-        for t in tools_for(Turn(PLANNED, "x", workshop=workshop(planner)), outputs)
+        for t in tools_for(
+            Turn(PLANNED, LEARNER_SAYS, workshop=workshop(planner)), outputs
+        )
     }
 
     called(tools["give_choice"], **WHICH)
@@ -229,7 +236,7 @@ async def reply_to(context: LearnerContext, script: list[dict]) -> TutorReply:
             item
             async for item in Tutor(InMemoryConversationStore(), FakePlanner()).stream(
                 "c",
-                "Machine learning for students",
+                "Machine learning for students. I am in SS 2 in Nigeria",
                 context,
                 caller=Caller(None, keeping()),
             )

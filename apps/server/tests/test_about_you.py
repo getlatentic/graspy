@@ -73,8 +73,12 @@ async def reply_to(
 
 
 def run(name: str, context: LearnerContext, **arguments):
+    """A call whose arguments the learner's message holds, as when they said it in their words."""
     outputs = TurnOutputs()
-    tool = next(t for t in tools_for(Turn(context, ""), outputs) if t.__name__ == name)
+    said = " ".join(v for v in arguments.values() if isinstance(v, str))
+    tool = next(
+        t for t in tools_for(Turn(context, said), outputs) if t.__name__ == name
+    )
     return dspy.Tool(tool)(**arguments), outputs
 
 
@@ -107,156 +111,6 @@ def test_a_country_the_catalogue_does_not_have_is_never_preselected():
     assert form_for(LearnerContext(emptyPlan=True, countryCode="AQ")).country is None
     guessed = LearnerContext(emptyPlan=True, countryCode="AQ", deviceCountry="NG")
     assert form_for(guessed).country == "NG"
-
-
-def test_the_country_the_learner_named_wins_over_every_guess():
-    context = LearnerContext(
-        emptyPlan=True, countryCode="GH", edgeCountry="SK", deviceCountry="CZ"
-    )
-
-    assert form_for(context, country="Nigeria").country == "NG"
-    assert form_for(context).country == "GH"
-
-
-def test_a_country_the_catalogue_does_not_have_is_dropped_and_the_guess_stands():
-    edge = LearnerContext(emptyPlan=True, edgeCountry="SK")
-
-    assert form_for(edge, country="Narnia").country == "SK"
-    assert form_for(edge, country="  ").country == "SK"
-    assert form_for(NEW, country="Narnia").country is None
-
-
-@pytest.mark.parametrize(
-    ("country", "said", "class_name"),
-    [
-        ("Nigeria", "JSS 2", "JSS 2"),
-        ("Slovakia", "Grade 7", "Grade 7"),
-        ("Nigeria", "jss 2", "JSS 2"),
-        ("Nigeria", "undergraduate", "Undergraduate"),
-        ("Nigeria", "Graduate", "Graduate"),
-    ],
-)
-def test_a_class_of_the_named_country_is_where_the_form_starts(
-    country, said, class_name
-):
-    form = form_for(NEW, country=country, class_name=said)
-
-    assert form.class_name == class_name
-
-
-def test_high_school_in_nigeria_starts_on_the_country_with_no_class():
-    form = form_for(NEW, country="Nigeria", class_name="high school")
-
-    assert (form.country, form.class_name) == ("NG", None)
-
-
-def test_a_class_the_country_does_not_have_is_dropped():
-    form = form_for(NEW, country="Nigeria", class_name="Grade 7")
-
-    assert (form.country, form.class_name) == ("NG", None)
-
-
-def test_a_class_is_read_against_the_country_the_form_starts_on():
-    edge = LearnerContext(emptyPlan=True, edgeCountry="SK")
-
-    assert form_for(edge, class_name="Grade 7").class_name == "Grade 7"
-    assert form_for(edge, class_name="JSS 2").class_name is None
-    assert form_for(NEW, class_name="Grade 7").class_name is None
-
-
-def test_a_country_and_class_the_learner_said_are_saved_with_no_form():
-    told, outputs = run("ask_about_you", NEW, country="Nigeria", class_name="SS 1")
-
-    assert outputs.cards == []
-    assert outputs.actions == [
-        SetDetails(class_name="SS 1", country="Nigeria", course="", country_code="NG")
-    ]
-    assert "carry on" in told["done"]
-
-
-def test_a_said_country_with_a_class_it_does_not_have_still_shows_the_form():
-    _, outputs = run("ask_about_you", NEW, country="Nigeria", class_name="Grade 7")
-
-    assert outputs.actions == []
-    form = outputs.cards[0].tool_result.structured_content
-    assert (form.country, form.class_name) == ("NG", None)
-
-
-def test_undergraduate_said_with_no_course_shows_the_form_on_that_class():
-    _, outputs = run(
-        "ask_about_you", NEW, country="Nigeria", class_name="Undergraduate"
-    )
-
-    assert outputs.actions == []
-    form = outputs.cards[0].tool_result.structured_content
-    assert (form.country, form.class_name) == ("NG", "Undergraduate")
-
-
-def test_set_details_takes_null_for_what_the_learner_did_not_say():
-    _, outputs = run(
-        "set_details", NEW, class_name="SS 1", country="Nigeria", course=None
-    )
-
-    assert [a.country_code for a in outputs.actions] == ["NG"]
-
-
-def test_a_class_is_not_ticked_on_a_country_the_learner_did_not_name():
-    edge = LearnerContext(emptyPlan=True, edgeCountry="SK")
-
-    form = form_for(edge, country="Kenyan", class_name="Grade 7")
-
-    assert (form.country, form.class_name) == ("SK", None)
-
-
-def test_an_iso_code_names_the_country():
-    form = form_for(NEW, country="NG", class_name="JSS 2")
-
-    assert (form.country, form.class_name) == ("NG", "JSS 2")
-
-
-@pytest.mark.parametrize("sent", [None, "", "   "])
-def test_the_tool_takes_null_or_blank_for_what_the_learner_did_not_say(sent):
-    _, outputs = run("ask_about_you", NEW, country=sent, class_name=sent)
-
-    form = outputs.cards[0].tool_result.structured_content
-    assert (form.country, form.class_name) == (None, None)
-
-
-def test_the_tool_cuts_what_it_is_passed_before_resolving_it():
-    _, outputs = run(
-        "ask_about_you", NEW, country="Nigeria", class_name="JSS 2 " + "x" * 5000
-    )
-
-    form = outputs.cards[0].tool_result.structured_content
-    assert (form.country, form.class_name) == ("NG", None)
-
-
-def test_the_form_starts_on_no_class_when_none_was_said():
-    assert form_for(NEW, country="Nigeria").class_name is None
-
-
-def test_the_tool_passes_what_the_learner_said_to_the_form():
-    _, outputs = run("ask_about_you", NEW, country="Nigeria", class_name="high school")
-
-    form = outputs.cards[0].tool_result.structured_content
-    assert (form.country, form.class_name) == ("NG", None)
-
-
-def test_the_tool_schema_the_model_sees_names_the_country_and_class_it_takes():
-    tool = next(
-        t
-        for t in tools_for(Turn(NEW, ""), TurnOutputs())
-        if t.__name__ == "ask_about_you"
-    )
-    function = dspy.Tool(tool).format_as_litellm_function_call()["function"]
-
-    assert set(function["parameters"]["properties"]) == {"country", "class_name"}
-    assert function["parameters"]["required"] == []
-    assert "country: The country they named" in function["description"]
-    assert (
-        'class_name: The class they named, as they said it, e.g. "JSS 2"'
-        in (function["description"])
-    )
 
 
 def test_the_form_names_every_country_as_the_catalogue_does():
@@ -450,6 +304,7 @@ async def test_a_class_the_model_saves_in_words_needs_no_form():
             DONE,
             say("Thanks."),
         ],
+        "I am in JSS 2 in Nigeria",
     )
 
     assert reply.cards == []
