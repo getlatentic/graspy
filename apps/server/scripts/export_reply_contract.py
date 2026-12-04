@@ -162,6 +162,7 @@ CHOICE = give_choice(
 # The form for two countries, so the file stays small: the real one carries every country's classes.
 ABOUT_YOU = AboutYou(
     country="NG",
+    class_name="JSS 2",
     countries=["NG", "SK"],
     names={"NG": "Nigeria", "SK": "Slovakia"},
     class_lists=[

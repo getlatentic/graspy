@@ -94,6 +94,8 @@ class AboutYou(Wire):
 
     # The country's ISO code the form starts on; the learner confirms or changes it.
     country: str | None = None
+    # The class the form starts on, one of the starting country's classes; the learner confirms or changes it.
+    class_name: str | None = None
     countries: list[str]
     # Each country's English name, as the catalogue writes it: what the form shows and what is saved.
     names: dict[str, str]

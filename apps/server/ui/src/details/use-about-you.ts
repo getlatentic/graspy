@@ -35,6 +35,14 @@ export function answerText(form: AboutYou, answers: Answers): string {
 export const classesOf = (form: AboutYou, country: string): string[] =>
   form.classLists[form.classListOf[country]] ?? [];
 
+/** The class the form starts on: the one it was given, when the starting country has it. */
+const startingClass = ({ country, className, ...form }: AboutYou): string =>
+  country &&
+  className &&
+  classesOf({ country, className, ...form }, country).includes(className)
+    ? className
+    : "";
+
 /** The form's answers. They are sent to the chat once, as the learner's next message, and kept as
  * sent only once the host has taken the message: a form closed while it was being sent opens again
  * for another try. A form answered stays answered, showing what was chosen; one the host refuses
@@ -48,7 +56,7 @@ export function useAboutYou(app: App, viewUUID: string, form: AboutYou) {
         form.country && form.countries.includes(form.country)
           ? form.country
           : "",
-      className: "",
+      className: startingClass(form),
       course: "",
       sent: false,
     }),

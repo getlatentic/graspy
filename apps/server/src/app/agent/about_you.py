@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Callable
 from functools import cache
 
-from ..education.catalogue import countries, country_name, of_country
+from ..education.catalogue import code_named, countries, country_name, of_country
 from ..education.route import descriptor
 from .cards import (
     FORM_DESCRIPTION,
@@ -35,9 +35,10 @@ from .reply import Action, Outcome, SetDetails
 # What the model reads of the form it asked: the card is the whole of the question.
 FORM_TOLD = (
     "The app shows the learner a short form as a card below your answer, asking their "
-    "country and class. Write one short line and nothing else with it: no course, "
-    "subject or lesson, never that anything is ready, and never the form's questions "
-    "again. Their answer arrives as their next message."
+    "country and class, starting on the country and class you passed. Write one short "
+    "line and nothing else with it: no course, subject or lesson, never that anything is "
+    "ready, and never the form's questions again. Their answer arrives as their next "
+    "message."
 )
 # The line of a form the model did not ask for.
 DEFAULT_LINE = "First, tell me a little about you."
@@ -70,15 +71,16 @@ def _class_lists() -> tuple[list[list[str]], dict[str, int]]:
     return lists, list_of
 
 
-def preselected(context: LearnerContext) -> str | None:
-    """Where the form starts, whatever the learner has not confirmed: the country the plan holds,
-    else the one Cloudflare placed the connection in, else the device's guess, and none for a code
-    the catalogue does not have. A country the learner confirmed comes with a class, and then the
-    form is not asked at all."""
+def preselected(context: LearnerContext, named: str | None = None) -> str | None:
+    """Where the form starts, whatever the learner has not confirmed: the country they named in
+    this conversation, else the one the plan holds, else the one Cloudflare placed the connection
+    in, else the device's guess, and none for a code the catalogue does not have. A country the
+    learner confirmed comes with a class, and then the form is not asked at all."""
     return next(
         (
             code
             for code in (
+                named,
                 context.country_code,
                 context.edge_country,
                 context.device_country,
@@ -89,10 +91,17 @@ def preselected(context: LearnerContext) -> str | None:
     )
 
 
-def form_for(context: LearnerContext) -> AboutYou:
+def form_for(
+    context: LearnerContext, country: str = "", class_name: str = ""
+) -> AboutYou:
+    """The form, starting on what the learner said (`country`, `class_name`) where the catalogue
+    knows it. A class is chosen for them only when it is one of the starting country's classes."""
     lists, list_of = _class_lists()
+    start = preselected(context, code_named(country) if country.strip() else None)
+    chosen = class_named(start, class_name) if start and class_name.strip() else None
     return AboutYou(
-        country=preselected(context),
+        country=start,
+        class_name=chosen,
         countries=sorted(list_of),
         names={code: country_name(code) for code in list_of},
         class_lists=lists,
@@ -101,8 +110,10 @@ def form_for(context: LearnerContext) -> AboutYou:
     )
 
 
-def form_card(context: LearnerContext) -> DetailsCard:
-    form = form_for(context)
+def form_card(
+    context: LearnerContext, country: str = "", class_name: str = ""
+) -> DetailsCard:
+    form = form_for(context, country, class_name)
     return DetailsCard(
         tool_input={},
         tool_result=DetailsResult(
@@ -119,20 +130,29 @@ ASKED_ENOUGH = (
 )
 
 
-def ask_about_you_tool(context: LearnerContext) -> Callable[[], dict | Outcome]:
-    def ask_about_you() -> dict | Outcome:
+def ask_about_you_tool(
+    context: LearnerContext,
+) -> Callable[..., dict | Outcome]:
+    def ask_about_you(country: str = "", class_name: str = "") -> dict | Outcome:
         """Ask the learner their country and class on one short form shown below
         your answer. Use it when their class is not given and what they want needs
         it, such as a school subject or a course. The form starts on the country
-        their connection suggests, for them to confirm or change, so never ask
-        their country or class in words, and never their age. Their answer arrives
-        as their next message and the app saves it.
+        and class they said, else on the country their connection suggests, for
+        them to confirm or change, so never ask their country or class in words,
+        and never their age. Their answer arrives as their next message and the
+        app saves it.
+
+        Args:
+            country: The country they named in this conversation, as they said it. Leave out if they did not.
+            class_name: The class they named, as they said it, e.g. "JSS 2". Leave out if they did not.
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
-        return Outcome(told={"done": FORM_TOLD}, card=form_card(context))
+        return Outcome(
+            told={"done": FORM_TOLD}, card=form_card(context, country, class_name)
+        )
 
     return ask_about_you
 

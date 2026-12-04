@@ -25,6 +25,15 @@ describe("the server's reply contract", () => {
     expect(agentData(replyOf(contract.reply))).toEqual(contract.reply);
   });
 
+  it("keeps the country and class the About you form starts on", () => {
+    const sent = agentData(replyOf(contract.reply));
+    const form = sent?.cards.find(
+      (card) => card.resourceUri === "ui://graspy/details",
+    )?.toolResult.structuredContent;
+
+    expect(form).toMatchObject({ country: "NG", className: "JSS 2" });
+  });
+
   it("names every tool the server has, in every language", () => {
     const names = contract.tools.map((tool) => tool.name);
     expect([...TUTOR_TOOLS]).toEqual(names);

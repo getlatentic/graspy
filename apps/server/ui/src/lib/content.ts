@@ -52,6 +52,9 @@ export interface ChoiceSet {
 export interface AboutYou {
   /** The country code the form starts on; the learner confirms or changes it. */
   country: string | null;
+  /** The class the form starts on, one of that country's; the learner confirms or changes it.
+   * Absent on a form kept before it was sent. */
+  className?: string | null;
   countries: string[];
   /** Each country's English name, as the catalogue writes it. */
   names: Record<string, string>;
@@ -209,6 +212,7 @@ export function isAboutYou(value: unknown): value is AboutYou {
   const names = form?.names;
   return (
     (form?.country === null || isText(form?.country)) &&
+    (form?.className == null || isText(form.className)) &&
     typeof names === "object" &&
     names !== null &&
     isTexts(form.countries) &&
