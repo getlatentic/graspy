@@ -69,20 +69,26 @@ const REPLY: Components = {
     ),
 };
 
+export function FailureNote({ text }: { text: string }) {
+  return (
+    <p
+      role="alert"
+      className="flex items-start gap-2 text-sm text-danger"
+      dir="auto"
+    >
+      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {text}
+    </p>
+  );
+}
+
 export function ChatMessageItem({ message }: { message: ChatMessage }) {
   const { t } = useI18n();
   if (message.type === "complete") return <AppNote message={message} />;
   if (message.type === "error") {
     return (
       <div className="space-y-3">
-        <p
-          role="alert"
-          className="flex items-start gap-2 text-sm text-danger"
-          dir="auto"
-        >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {message.content}
-        </p>
+        <FailureNote text={message.content} />
         {message.metadata?.signInOffer === "continue" && <SignInNudge />}
       </div>
     );

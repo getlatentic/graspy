@@ -80,9 +80,7 @@ describe("the subjects cards the learner has answered", () => {
   it("answer a card by its own kind only", () => {
     const form = message("ai", "About you.", "ui://graspy/details");
 
-    expect(
-      answeredSubjects([form, said("I want to learn: AI.")]).size,
-    ).toBe(0);
+    expect(answeredSubjects([form, said("I want to learn: AI.")]).size).toBe(0);
   });
 
   it("reach the views as the goal, beside the forms' answers", () => {

@@ -54,6 +54,7 @@ vi.mock("@/features/learn/components/chat-message", () => ({
   ChatMessageItem: ({ message }: { message: ChatMessage }) => (
     <p>{message.content}</p>
   ),
+  FailureNote: ({ text }: { text: string }) => <p role="alert">{text}</p>,
 }));
 vi.mock("@/features/learn/ui-apps/app-frame", () => ({ AppFrame: () => null }));
 

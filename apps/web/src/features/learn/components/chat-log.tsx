@@ -6,14 +6,14 @@ import { cn } from "@/lib/cn";
 import { useI18n } from "@/lib/i18n-context";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/features/learn/lib/chat-turns";
-import {
-  answeredCards,
-  withAnswered,
-} from "@/features/learn/lib/card-answers";
+import { answeredCards, withAnswered } from "@/features/learn/lib/card-answers";
 import type { AnsweredMeta } from "@/features/learn/lib/answers-to";
 import { replacedPathCards } from "@/features/learn/lib/path-card";
 import type { ConversationScroll } from "@/features/learn/hooks/use-conversation-scroll";
-import { ChatMessageItem } from "@/features/learn/components/chat-message";
+import {
+  ChatMessageItem,
+  FailureNote,
+} from "@/features/learn/components/chat-message";
 import { AppFrame } from "@/features/learn/ui-apps/app-frame";
 import type { ViewHost } from "@/features/learn/ui-apps/view-bridge";
 import { TutorActivity } from "@/features/learn/components/tutor-activity";
@@ -54,6 +54,7 @@ export function ChatLog({
   const { t } = useI18n();
   const lastTurn = turns[turns.length - 1];
   const arriving = useArriving(ready, turns);
+  const unreadAtOpen = useUnreadAtOpen(ready, turns);
   const { replaced, answered } = useMemo(() => {
     const messages = turns.flatMap((turn) => turn.messages);
     return {
@@ -104,6 +105,11 @@ export function ChatLog({
               answered={answered}
             />
           ))}
+          {activity === undefined &&
+            unreadAtOpen !== null &&
+            unreadAtOpen === lastTurn?.messages.at(-1)?.id && (
+              <FailureNote text={t("chat.temporaryProblem")} />
+            )}
           {changingPlan && (
             <p className="flex items-center gap-2 text-sm text-muted motion-safe:animate-enter">
               <Spinner />
@@ -151,6 +157,17 @@ function useArriving(ready: boolean, turns: Turn[]) {
     setOpened(new Set(turns.flatMap((turn) => turn.messages.map((m) => m.id))));
   }
   return (id: string) => opened !== null && !opened.has(id);
+}
+
+/** The question a conversation opens on with no answer to it: its turn ended before the tutor
+ * replied, and a failure shown then is not kept, so the learner is told again. */
+function useUnreadAtOpen(ready: boolean, turns: Turn[]) {
+  const [unread, setUnread] = useState<string | null | undefined>(undefined);
+  if (ready && unread === undefined) {
+    const last = turns.at(-1)?.messages.at(-1);
+    setUnread(last?.sender === "user" ? last.id : null);
+  }
+  return unread ?? null;
 }
 
 interface TurnSectionProps {

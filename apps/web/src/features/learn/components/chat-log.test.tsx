@@ -27,6 +27,7 @@ vi.mock("./chat-message", () => ({
   ChatMessageItem: ({ message }: { message: { content: string } }) => (
     <p>{message.content}</p>
   ),
+  FailureNote: ({ text }: { text: string }) => <p role="alert">{text}</p>,
 }));
 vi.mock("./tutor-activity", () => ({
   TutorActivity: ({ tool }: { tool: string | null }) => (
@@ -206,6 +207,23 @@ describe("the subjects card in the chat", () => {
       { country: "NG", className: "SS 1", course: "" },
       { goal: "Biology" },
     ]);
+  });
+});
+
+describe("a conversation that opens on a question with no answer", () => {
+  it("says the turn did not get through, which was shown once and not kept", () => {
+    shown([
+      message("ai", "Hello"),
+      message("user", "I want to learn: Biology."),
+    ]);
+
+    expect(screen.getByRole("alert").textContent).toBe("chat.temporaryProblem");
+  });
+
+  it("says nothing when the tutor answered", () => {
+    shown([message("user", "hi"), message("ai", "Hello")]);
+
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
