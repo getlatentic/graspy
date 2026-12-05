@@ -207,8 +207,7 @@ def name_for_form(
     stage: str | None = None,
 ) -> Named:
     """The country, class and stage the model passed, resolved against the catalogue and held against
-    what the learner typed: a class is ticked only when a message of theirs holds it. The form is
-    always shown for them to confirm, so the country the model resolved is not held to their spelling."""
+    what the learner typed: a class is ticked only when a message of theirs holds it."""
     klass, land = one_line(class_name), one_line(country)
     code = code_named(land) if land else None
     named = class_named(code, klass) if code and klass else None
