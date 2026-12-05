@@ -163,3 +163,17 @@ def test_a_country_inside_a_longer_countrys_name_is_not_found_on_its_own(
 def test_a_bare_code_is_never_a_country_in_the_learners_words():
     assert countries_in("I am in Grade 5") == set()
     assert formed(NEW, "IN", "Grade 5", ("I am in Grade 5",)).class_name is None
+
+
+def test_a_class_said_with_the_country_misspelt_is_ticked_for_the_learner_to_confirm():
+    typed = ("I will like to learn in Yoruba, AI at SS3 nigerial level",)
+
+    form = formed(NEW, "Nigeria", "SS 3", typed)
+
+    assert (form.country, form.class_name) == ("NG", "SS 3")
+
+
+def test_a_class_said_beside_another_country_is_not_ticked_for_the_form_country():
+    typed = ("my cousin in Ghana is in SS 3",)
+
+    assert formed(NEW, "Nigeria", "SS 3", typed).class_name is None

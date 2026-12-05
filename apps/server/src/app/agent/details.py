@@ -15,7 +15,13 @@ from .context import LearnerContext
 from .course import clean_course
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
-from .said_words import countries_in, country_said, phrase_said, said_together
+from .said_words import (
+    countries_in,
+    country_said,
+    phrase_said,
+    said_together,
+    said_with_country_misspelt,
+)
 
 # After school the class is a level, and its course says what is studied.
 AFTER_SCHOOL = ("Undergraduate", "Graduate")
@@ -208,14 +214,19 @@ def name_for_form(
     stage: str | None = None,
 ) -> Named:
     """The country, class and stage the model passed, resolved against the catalogue and held against
-    what the learner typed: a class is ticked only when one message names its country and holds it."""
+    what the learner typed: a class is ticked only when one message names its country and holds it, or
+    when it is said with the country misspelt."""
     klass, land = one_line(class_name), one_line(country)
     code = code_named(land) if land else None
     named = class_named(code, klass) if code and klass else None
     return Named(
         code,
         named,
-        named is not None and said_together(code, klass, typed),
+        named is not None
+        and (
+            said_together(code, klass, typed)
+            or said_with_country_misspelt(code, klass, typed)
+        ),
         stage_named(stage),
     )
 
