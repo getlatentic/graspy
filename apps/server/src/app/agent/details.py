@@ -6,7 +6,8 @@ class then picks the plan's curriculum, and the tutor's stage."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+
+from pydantic import BaseModel, ConfigDict
 
 from ..education.catalogue import code_named, countries, country_name, of_country
 from ..education.stage import FormStage, form_stage, school_stage
@@ -186,10 +187,11 @@ def preselected(context: LearnerContext, named: str | None = None) -> str | None
     )
 
 
-@dataclass(frozen=True)
-class Named:
+class Named(BaseModel):
     """What the learner's words name in the catalogue, for the form to start on. `class_said` is
     whether a message of theirs holds the class, which is what lets the form tick it."""
+
+    model_config = ConfigDict(frozen=True)
 
     country_code: str | None = None
     class_name: str | None = None
@@ -212,10 +214,10 @@ def name_for_form(
     code = code_named(country_text) if country_text else None
     named = class_named(code, class_text) if code and class_text else None
     return Named(
-        code,
-        named,
-        named is not None and phrase_said(class_text, typed),
-        stage_named(stage),
+        country_code=code,
+        class_name=named,
+        class_said=named is not None and phrase_said(class_text, typed),
+        stage=stage_named(stage),
     )
 
 
