@@ -13,6 +13,7 @@ function host() {
     marks,
     onFinish,
     onObjectives: vi.fn(),
+    onOpen: vi.fn(),
   });
   return { view, marks, onFinish };
 }

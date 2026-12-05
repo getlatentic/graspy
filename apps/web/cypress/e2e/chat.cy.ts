@@ -320,6 +320,9 @@ it("offers a topic with a button, without leaving the conversation", () => {
     .should("have.attr", "href", "/app/learn/mathematics/lesson/2")
     .click();
   cy.location("pathname").should("eq", "/app/learn/mathematics/lesson/2");
+  cy.contains("button", "Back to Mathematics").should("not.exist");
+  cy.contains("button", "Back to the chat").click();
+  cy.location("pathname").should("eq", TOPIC_CHAT);
 });
 
 it("adds a topic the learner asks for to their plan", () => {

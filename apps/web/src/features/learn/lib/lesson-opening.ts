@@ -36,6 +36,14 @@ export function chatToReturnTo(
     : {};
 }
 
+/** Whether the browser's history holds an entry before this one in this app: the router numbers
+ * its entries from 0 in `history.state.idx`, so 0 is a page opened directly (a link, a new tab),
+ * where going back would leave the app. */
+export function hasEarlierEntry(historyState: unknown): boolean {
+  const idx = (historyState as { idx?: unknown } | null)?.idx;
+  return typeof idx === "number" && idx > 0;
+}
+
 /** The lesson the chat made for this topic, if the page was opened with one. */
 export function lessonMadeInChat(state: unknown): string | undefined {
   const id = (state as LessonOpening | null)?.lessonId;

@@ -1,5 +1,4 @@
 import { useLocation } from "react-router";
-import { buttonStyles } from "@/components/ui/button-styles";
 import { rememberChat } from "@/lib/account/chat-return";
 import { cn } from "@/lib/cn";
 import { useSignInOffered } from "../hooks/use-sign-in-offered";
@@ -16,8 +15,8 @@ export function SignInHere({ className }: { className?: string }) {
   );
 }
 
-/** A way to sign in at a moment it pays off, for someone who has not: the words that say why, if
- * any, and the button. Nothing is blocked by it, and nothing shows once signed in. */
+/** A way to sign in at a moment it pays off, for someone who has not: one quiet line, the words
+ * that say why, if any, then the link. Nothing is blocked by it, and nothing shows once signed in. */
 export function SignInNudge({
   message,
   className,
@@ -27,18 +26,9 @@ export function SignInNudge({
 }) {
   if (!useSignInOffered()) return null;
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-accent-soft px-4 py-3 text-sm text-ink",
-        className,
-      )}
-    >
-      {message && (
-        <span dir="auto" className="min-w-0 flex-1">
-          {message}
-        </span>
-      )}
-      <SignInHere className={buttonStyles("secondary", "sm")} />
-    </div>
+    <p className={cn("text-sm text-muted", className)}>
+      {message && <span dir="auto">{message} </span>}
+      <SignInHere className="rounded-control underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
+    </p>
   );
 }

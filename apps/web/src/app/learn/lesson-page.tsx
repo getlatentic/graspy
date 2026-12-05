@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BackLink } from "@/components/ui/back-link";
 import { useLocation, useNavigate } from "react-router";
 import {
   chatToReturnTo,
+  hasEarlierEntry,
   lessonMadeInChat,
 } from "@/features/learn/lib/lesson-opening";
 import { useI18n } from "@/lib/i18n-context";
@@ -27,26 +28,39 @@ export default function LessonPage() {
   const navigate = useNavigate();
   const { t } = useI18n();
   const lesson = useLessonTopic();
-  // Opened from a card in the chat: the way back to that chat, as it was left.
+  // Opened from a card in the chat: the way back is that chat, as it was left.
   const { state } = useLocation();
   const { backToChat } = chatToReturnTo(state);
-  const back = () => navigate(subjectPath(lesson.slug));
+  const toSubject = subjectPath(lesson.slug);
+  const back = () => navigate(toSubject);
+  const leaving = useRef(false);
+  // The card pushed this page onto the chat, so going back is the browser's own Back; a page
+  // opened directly has no chat behind it, so it goes to the chat's address. Once is enough.
+  const backFromChat = () => {
+    if (!backToChat || leaving.current) return;
+    leaving.current = true;
+    if (hasEarlierEntry(window.history.state)) navigate(-1);
+    else navigate(backToChat);
+  };
+  const openSubject = (url: string) => {
+    if (url === toSubject) navigate(url);
+  };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <nav className="flex flex-wrap gap-x-6 gap-y-2">
-        {backToChat && (
-          <BackLink onClick={() => navigate(backToChat)}>
-            {t("lesson.backToChat")}
+      <nav>
+        {backToChat ? (
+          <BackLink onClick={backFromChat}>{t("lesson.backToChat")}</BackLink>
+        ) : (
+          <BackLink onClick={back}>
+            {t("lesson.backTo", { subject: lesson.subjectName })}
           </BackLink>
         )}
-        <BackLink onClick={back}>
-          {t("lesson.backTo", { subject: lesson.subjectName })}
-        </BackLink>
       </nav>
       <LessonBody
         lesson={lesson}
         onBack={back}
+        onOpen={openSubject}
         madeInChat={lessonMadeInChat(state)}
       />
     </div>
@@ -56,10 +70,12 @@ export default function LessonPage() {
 function LessonBody({
   lesson: { slug, subject, subjectName, target, next },
   onBack,
+  onOpen,
   madeInChat,
 }: {
   lesson: LessonTopic;
   onBack: () => void;
+  onOpen: (url: string) => void;
   madeInChat: string | undefined;
 }) {
   const navigate = useNavigate();
@@ -106,6 +122,7 @@ function LessonBody({
       if (next?.target) void openLesson(next.target).catch(() => undefined);
     },
     onObjectives: setObjectives,
+    onOpen,
   });
   return <AppFrame card={card} host={host} />;
 }
