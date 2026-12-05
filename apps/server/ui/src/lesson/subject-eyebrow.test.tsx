@@ -22,16 +22,26 @@ function appOf(host: string | undefined) {
 afterEach(cleanup);
 
 describe("the subject above a lesson's title", () => {
-  it("is a link to the subject's page in graspy's own host, and asks the host to open it", () => {
-    const { app, openLink } = appOf("graspy");
-    render(<SubjectEyebrow app={app} target={target} />);
+  // The web app's lesson page (lesson-page.test.tsx) follows these same paths for these slugs.
+  it.each([
+    ["mathematics", "Mathematics", "/app/learn/mathematics"],
+    ["real analysis", "Real analysis", "/app/learn/real%20analysis"],
+  ])(
+    "is a link to the subject's page in graspy's own host for the slug %s, asking the host to open it",
+    (subjectSlug, subject, path) => {
+      const { app, openLink } = appOf("graspy");
+      render(
+        <SubjectEyebrow
+          app={app}
+          target={{ ...target, subjectSlug, subject }}
+        />,
+      );
 
-    const link = screen.getByRole("link", { name: "Real analysis" });
-    expect(fireEvent.click(link)).toBe(false);
-    expect(openLink).toHaveBeenCalledWith({
-      url: "/app/learn/real%20analysis",
-    });
-  });
+      const link = screen.getByRole("link", { name: subject });
+      expect(fireEvent.click(link)).toBe(false);
+      expect(openLink).toHaveBeenCalledWith({ url: path });
+    },
+  );
 
   it.each([
     ["another host", "claude"],

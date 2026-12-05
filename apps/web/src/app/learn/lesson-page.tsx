@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BackLink } from "@/components/ui/back-link";
 import { useLocation, useNavigate } from "react-router";
 import {
   chatToReturnTo,
+  hasEarlierEntry,
   lessonMadeInChat,
 } from "@/features/learn/lib/lesson-opening";
 import { useI18n } from "@/lib/i18n-context";
@@ -28,13 +29,22 @@ export default function LessonPage() {
   const { t } = useI18n();
   const lesson = useLessonTopic();
   // Opened from a card in the chat: the way back is that chat, as it was left.
-  const { state, key } = useLocation();
+  const { state } = useLocation();
   const { backToChat } = chatToReturnTo(state);
   const toSubject = subjectPath(lesson.slug);
   const back = () => navigate(toSubject);
-  // The card pushed this page onto the chat, so going back is the browser's own Back.
-  const backFromChat = () =>
-    key === "default" && backToChat ? navigate(backToChat) : navigate(-1);
+  const leaving = useRef(false);
+  // The card pushed this page onto the chat, so going back is the browser's own Back; a page
+  // opened directly has no chat behind it, so it goes to the chat's address. Once is enough.
+  const backFromChat = () => {
+    if (!backToChat || leaving.current) return;
+    leaving.current = true;
+    if (hasEarlierEntry(window.history.state)) navigate(-1);
+    else navigate(backToChat);
+  };
+  const openSubject = (url: string) => {
+    if (url === toSubject) navigate(url);
+  };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -50,7 +60,7 @@ export default function LessonPage() {
       <LessonBody
         lesson={lesson}
         onBack={back}
-        onOpen={(url) => url === toSubject && navigate(url)}
+        onOpen={openSubject}
         madeInChat={lessonMadeInChat(state)}
       />
     </div>

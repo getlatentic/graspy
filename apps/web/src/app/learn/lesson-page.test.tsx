@@ -13,6 +13,7 @@ import { I18nContext } from "@/lib/i18n-context";
 
 const mocks = vi.hoisted(() => ({
   useLessonCard: vi.fn(),
+  host: null as { open?: (url: string) => void } | null,
   topic: {
     slug: "real-analysis",
     subject: { name: "Real analysis", slug: "real-analysis" },
@@ -31,7 +32,12 @@ vi.mock("@/features/learn/learner-context", () => ({
   usePlan: () => ({ isLoaded: true }),
   useProgress: () => ({}),
 }));
-vi.mock("@/features/learn/ui-apps/app-frame", () => ({ AppFrame: () => null }));
+vi.mock("@/features/learn/ui-apps/app-frame", () => ({
+  AppFrame: ({ host }: { host: typeof mocks.host }) => {
+    mocks.host = host;
+    return null;
+  },
+}));
 
 const { default: LessonPage } = await import("./lesson-page");
 
@@ -43,10 +49,17 @@ function Where() {
   );
 }
 
-function open(state?: unknown, from?: string) {
+// `before` are the pages behind the lesson in the history. The router numbers each entry in the
+// browser's history state, and that number is what the page reads to tell a lesson opened directly.
+function open(
+  state?: unknown,
+  before: string[] = [],
+  card: object | null = null,
+) {
+  window.history.replaceState({ idx: before.length }, "");
   mocks.useLessonCard.mockReturnValue({
     key: "k",
-    card: null,
+    card,
     failure: null,
     retry: vi.fn(),
   });
@@ -60,9 +73,9 @@ function open(state?: unknown, from?: string) {
       }
     >
       <MemoryRouter
-        initialIndex={from ? 1 : 0}
+        initialIndex={before.length}
         initialEntries={[
-          ...(from ? [from] : []),
+          ...before,
           { pathname: "/app/learn/real-analysis/lesson/1", state },
         ]}
       >
@@ -78,9 +91,12 @@ function open(state?: unknown, from?: string) {
   );
 }
 
+const slug = mocks.topic.slug;
 afterEach(() => {
   cleanup();
   mocks.useLessonCard.mockReset();
+  mocks.topic.slug = slug;
+  mocks.host = null;
 });
 
 describe("a lesson opened from a card in the chat", () => {
@@ -95,9 +111,19 @@ describe("a lesson opened from a card in the chat", () => {
   });
 
   it("goes back to the chat as the browser's Back does, leaving no extra entry", async () => {
-    open({ backToChat: "/try" }, "/try");
+    open({ backToChat: "/try" }, ["/try"]);
 
     await userEvent.click(
+      screen.getByRole("button", { name: "lesson.backToChat" }),
+    );
+
+    expect(screen.getByTestId("where").textContent).toMatch(/^POP \/try /);
+  });
+
+  it("goes back once, however many times the link is pressed", async () => {
+    open({ backToChat: "/try" }, ["/earlier", "/try"]);
+
+    await userEvent.dblClick(
       screen.getByRole("button", { name: "lesson.backToChat" }),
     );
 
@@ -153,5 +179,30 @@ describe("a lesson opened from a card in the chat", () => {
     expect(
       screen.getByRole("button", { name: "lesson.backTo Real analysis" }),
     ).toBeTruthy();
+  });
+});
+
+describe("the subject opened from the eyebrow in the lesson view", () => {
+  // The view (apps/server/ui, subject-eyebrow.test.tsx) asks for these same paths.
+  it.each([
+    ["mathematics", "/app/learn/mathematics"],
+    ["real analysis", "/app/learn/real%20analysis"],
+  ])("is followed for the slug %s", async (slug, path) => {
+    mocks.topic.slug = slug;
+    open(undefined, [], { resourceUri: "ui://graspy/lesson" });
+
+    mocks.host?.open?.(path);
+
+    expect((await screen.findByTestId("where")).textContent).toMatch(
+      new RegExp(`^PUSH ${path} `),
+    );
+  });
+
+  it("is the only place the view can send the page to", () => {
+    open(undefined, [], { resourceUri: "ui://graspy/lesson" });
+
+    mocks.host?.open?.("/app/learn/subjects");
+
+    expect(screen.queryByTestId("where")).toBeNull();
   });
 });

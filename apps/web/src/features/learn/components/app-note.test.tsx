@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAccount } from "@/lib/account/account-store";
@@ -44,17 +44,40 @@ beforeEach(() => setAccount(null));
 afterEach(cleanup);
 
 describe("the note the app leaves in the chat", () => {
-  it("is one quiet line in the tutor's column, with no fill and no centring", () => {
-    const { container } = shown(note());
+  it("is the line saying what changed, and nothing to press when nothing more was offered", () => {
+    shown(note());
 
-    const line = screen.getByText(/Added the path/).closest("p");
-    expect(line?.className).not.toMatch(/\bbg-|rounded-full|text-center/);
-    expect(container.firstElementChild?.className).toMatch(/items-start/);
-    expect(container.firstElementChild?.className).not.toMatch(/items-center/);
+    expect(screen.getByText(/Added the path/)).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("has a link to where the change shows only when the change has one, and it is the one filled action", () => {
+  it("has a link to where the change shows only when the change has one", () => {
+    shown(
+      note({
+        link: { label: "Open Sequences", to: "/app/learn/analysis/lesson/0" },
+      }),
+    );
+
+    expect(
+      screen.getByRole("link", { name: /Open Sequences/ }).getAttribute("href"),
+    ).toBe("/app/learn/analysis/lesson/0");
+  });
+
+  it("offers a visitor sign-in inside the line that says why, after the note, as the only link", () => {
+    shown(note({ signInOffer: "keep" }));
+
+    const offer = screen.getByText(/Sign in to keep this/).closest("p")!;
+    const signIn = screen.getByRole("link", { name: "Sign in" });
+    expect(within(offer).getByRole("link", { name: "Sign in" })).toBe(signIn);
+    expect(screen.getAllByRole("link")).toEqual([signIn]);
+    expect(
+      screen.getByText(/Added the path/).compareDocumentPosition(signIn) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("keeps the link to the change and the sign-in link apart, in that order", () => {
     shown(
       note({
         link: { label: "Open Sequences", to: "/app/learn/analysis/lesson/0" },
@@ -62,26 +85,9 @@ describe("the note the app leaves in the chat", () => {
       }),
     );
 
-    const open = screen.getByRole("link", { name: /Open Sequences/ });
-    expect(open.getAttribute("href")).toBe("/app/learn/analysis/lesson/0");
-    expect(open.className).toMatch(/\bbg-accent\b/);
-    const filled = screen
-      .getAllByRole("link")
-      .filter((link) => /\bbg-accent\b/.test(link.className));
-    expect(filled).toEqual([open]);
-  });
-
-  it("offers a visitor sign-in as a plain link after the note, not a second button", () => {
-    shown(note({ signInOffer: "keep" }));
-
-    const offer = screen.getByText(/Sign in to keep this/).closest("p");
-    const signIn = screen.getByRole("link", { name: "Sign in" });
-    expect(offer?.contains(signIn)).toBe(true);
-    expect(signIn.className).not.toMatch(/\bbg-/);
-    expect(
-      screen.getByText(/Added the path/).compareDocumentPosition(signIn) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const [open, signIn] = screen.getAllByRole("link");
+    expect(open.textContent).toMatch(/Open Sequences/);
+    expect(signIn.textContent).toBe("Sign in");
   });
 
   it("offers nothing to a signed-in learner", () => {

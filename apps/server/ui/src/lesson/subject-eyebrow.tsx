@@ -5,6 +5,8 @@ const HOST = "graspy";
 const EYEBROW = "text-sm font-medium text-accent-ink";
 const LINK = `${EYEBROW} rounded-control hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`;
 
+// The web app's `subjectPath` (apps/web/src/lib/learn-paths.ts) names the same page and its lesson
+// page follows only that path; both tests pin the same paths for the same slugs.
 export const subjectPathOf = (target: LessonTarget) =>
   `/app/learn/${encodeURIComponent(target.subjectSlug)}`;
 
