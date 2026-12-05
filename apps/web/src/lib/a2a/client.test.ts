@@ -166,3 +166,78 @@ describe("a tutor turn that fails", () => {
     expect(rpcCalls).toBe(2);
   });
 });
+
+describe("a tutor turn that changes the plan before it answers", () => {
+  const CHANGE = { type: "rebuild_plan" };
+  const update = (state: string, parts: object[]) => ({
+    jsonrpc: "2.0",
+    id: 1,
+    result: {
+      statusUpdate: {
+        taskId: "task-1",
+        contextId: "chat-1",
+        status: {
+          state,
+          message: { messageId: "m", role: "ROLE_AGENT", parts },
+        },
+      },
+    },
+  });
+  const stream = (...events: object[]) =>
+    new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""), {
+      headers: { "Content-Type": "text/event-stream" },
+    });
+
+  it("tells the app the actions the moment they are sent, and once", async () => {
+    rpc = async () =>
+      stream(
+        update("TASK_STATE_WORKING", [{ data: { earlyActions: [CHANGE] } }]),
+        update("TASK_STATE_COMPLETED", [
+          { text: "Done." },
+          { data: { followUps: [], actions: [CHANGE], cards: [] } },
+        ]),
+      );
+    vi.resetModules();
+    const { askAgent } = await import("./client");
+    const onActions = vi.fn();
+
+    const reply = await askAgent({ text: "go" }, { onActions });
+
+    expect(onActions).toHaveBeenCalledTimes(1);
+    expect(onActions).toHaveBeenCalledWith([CHANGE]);
+    expect(reply.text).toBe("Done.");
+    expect(reply.actions).toEqual([CHANGE]);
+  });
+
+  it("takes the actions of a status that is not marked early for the reply's own, not for early ones", async () => {
+    rpc = async () =>
+      stream(
+        update("TASK_STATE_WORKING", [{ data: { actions: [CHANGE] } }]),
+        update("TASK_STATE_COMPLETED", [{ text: "Done." }]),
+      );
+    vi.resetModules();
+    const { askAgent } = await import("./client");
+    const onActions = vi.fn();
+
+    await askAgent({ text: "go" }, { onActions });
+
+    expect(onActions).not.toHaveBeenCalled();
+  });
+
+  it("does not take a tool's activity for actions", async () => {
+    rpc = async () =>
+      stream(
+        update("TASK_STATE_WORKING", [{ data: { activity: "calculate" } }]),
+        update("TASK_STATE_COMPLETED", [{ text: "Done." }]),
+      );
+    vi.resetModules();
+    const { askAgent } = await import("./client");
+    const onActions = vi.fn();
+    const onActivity = vi.fn();
+
+    await askAgent({ text: "go" }, { onActions, onActivity });
+
+    expect(onActions).not.toHaveBeenCalled();
+    expect(onActivity).toHaveBeenCalledWith("calculate");
+  });
+});

@@ -12,10 +12,10 @@ export function usePlanChanges({ addMessage, ...deps }: PlanChangeDeps) {
   const reportToRef = useRef<string | null>(null);
   const report = useCallback(
     (type: "complete" | "error") =>
-      (content: string, link?: ChatLink, signInOffer?: SignInOffer) => {
+      async (content: string, link?: ChatLink, signInOffer?: SignInOffer) => {
         const threadId = reportToRef.current;
         if (!threadId) return;
-        void addMessage(
+        await addMessage(
           {
             threadId,
             type,

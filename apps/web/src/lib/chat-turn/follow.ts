@@ -1,3 +1,4 @@
+import type { TutorAction } from "@/lib/a2a/reply-data";
 import { ApiError, UNREADABLE_ANSWER } from "@/lib/api/errors";
 import { Cursor, type Finished, type Frame } from "./frames";
 import { LinkFailed, type Link, type LinkKind } from "./links";
@@ -23,6 +24,8 @@ export interface FrameListener {
   /** What streamed is withdrawn: the tutor is writing the answer again. */
   onRestart: () => void;
   onActivity: (tool: string | null) => void;
+  /** What the learner's own answer changes in their plan, to carry out before the answer is read. */
+  onActions: (actions: TutorAction[]) => void;
   onReconnecting: (reconnecting: boolean) => void;
 }
 
@@ -115,6 +118,9 @@ function deliver(frame: Frame, listener: FrameListener): boolean {
       return false;
     case "tool.cancelled":
       listener.onActivity(null);
+      return false;
+    case "actions":
+      listener.onActions(frame.actions);
       return false;
     case "turn.finished":
       return true;

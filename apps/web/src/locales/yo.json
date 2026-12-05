@@ -37,6 +37,7 @@
     "newTutorMessage": "Ìfiránṣẹ́ tuntun láti ọ̀dọ̀ graspy",
     "suggestedQuestions": "Àwọn ìbéèrè tí o lè béèrè tẹ̀lé",
     "planChangeFailed": "Àwọn kókó-ẹ̀kọ́ rẹ kò yí padà. Tún gbìyànjú.",
+    "planChangeUnconfirmed": "A kò lè jẹ́rìí sí i pé a ti ṣe ìmúdójúìwọ̀n ètò rẹ. Jọ̀wọ́ ṣàyẹ̀wò rẹ̀.",
     "changingPlan": "À ń ṣe àtúnṣe ètò rẹ...",
     "confirmTitle": "Jẹ́rìí sí àtúnṣe sí ètò rẹ",
     "confirmRebuild": "Ṣé kí a tún ètò rẹ ṣe? Ìlọsíwájú rẹ yóò parẹ́.",
@@ -63,6 +64,8 @@
     "pathsFull": "A plan holds at most {count} subjects.",
     "pathReplaced": "Ọ̀nà tuntun ti rọ́pò èyí.",
     "pathAnswer": "Fi kún ètò mi: {subjects} ({count})",
+    "formAnswer": "{country} · {className}",
+    "formAnswerCourse": "{country} · {className} · {course}",
     "stop": "Dúró",
     "jumpToLatest": "Lọ sí ìfiránṣẹ́ tuntun",
     "activity": {

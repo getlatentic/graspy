@@ -42,6 +42,7 @@ from app.agent.passage import PassageQuestion, give_passage
 from app.agent.path_card import path_card
 from app.agent.practice import PracticeQuestion, give_practice
 from app.agent.reply import (
+    EARLY_ACTIONS_KEY,
     Action,
     AddedPath,
     AddPaths,
@@ -52,10 +53,13 @@ from app.agent.reply import (
     RebuildPlan,
     ReplyData,
     SetDetails,
+    actions_wire,
 )
 from app.agent.toolkit import TOOLS
 from app.agent.unanswered import PART_KEY as UNANSWERED_KEY
 from app.caller import Caller, Keeping
+from app.chatlog import kinds as event_kinds
+from app.chatlog.log import Event
 from app.domains.lesson.lesson import (
     CitedObjective,
     CitedPassage,
@@ -83,6 +87,7 @@ from app.lessons.store import InMemoryLessonStore
 from app.lessons.tools import LessonAsk, give_lesson
 from app.local_d1 import LocalD1
 from app.threads.store import ThreadStore
+from app.turns.frames import frame
 
 APPS = Path(__file__).resolve().parents[2]
 TARGET = APPS / "web/src/lib/a2a/reply-contract.json"
@@ -163,12 +168,15 @@ CHOICE = give_choice(
 ABOUT_YOU = AboutYou(
     country="NG",
     class_name="JSS 2",
+    stage="high_school",
     countries=["NG", "SK"],
     names={"NG": "Nigeria", "SK": "Slovakia"},
     class_lists=[
         ["JSS 1", "JSS 2", "Undergraduate", "Graduate"],
         ["Grade 1", "Grade 2", "Undergraduate", "Graduate"],
     ],
+    stages=["early_years", "primary", "high_school", "university"],
+    class_stage_counts=[[0, 0, 2, 2], [0, 2, 0, 2]],
     class_list_of={"NG": 0, "SK": 1},
     after_school=["Undergraduate", "Graduate"],
 )
@@ -228,6 +236,15 @@ EXAMPLE = ReplyData(
         pinned(START, "f4b6d8e0a2c3e5a7b9d1f3c5e7a9b2d4"),
     ],
 )
+
+
+# The plan changes of the learner's answer, ahead of the reply: the data part of a status update in
+# an A2A stream, and the frame of a durable turn. Neither is the reply's own `actions`.
+EARLY = actions_wire([AddPaths(paths=[CHOSEN])])
+EARLY_WIRE = {
+    "part": {EARLY_ACTIONS_KEY: EARLY},
+    "frame": frame(Event("chat", 3, event_kinds.ACTIONS, {"actions": EARLY}, 0), 2),
+}
 
 
 # What the app sends beside the learner's words: the JSON-RPC requests a
@@ -386,6 +403,7 @@ def contract() -> str:
         ],
         "reply": EXAMPLE.model_dump(by_alias=True),
         "request": REQUEST,
+        "early": EARLY_WIRE,
         "lesson": {"name": "give_lesson", "arguments": LESSON_ASK},
         "learner": RECORD,
     }

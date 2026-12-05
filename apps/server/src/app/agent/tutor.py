@@ -46,6 +46,7 @@ from .said import Said, said_by
 from .skills.active import in_effect, rendered, stamped
 from .skills.registry import catalogue
 from .streaming import (
+    ActionsReady,
     AnswerDelta,
     AnswerRestart,
     Silent,
@@ -136,6 +137,7 @@ class Tutor:
         | ToolActivity
         | ToolFinished
         | SkillLoaded
+        | ActionsReady
         | TutorReply
     ]:
         """Tools as they start, the answer as it is written, and last the
@@ -186,6 +188,8 @@ class Tutor:
             earlier_messages=tuple(e["message"] for e in history),
             form_shown=forms_shown(list(earlier.exchanges)) > 0,
         )
+        if chosen := tuple(a for a in (missed_add, added) if a):
+            yield ActionsReady(chosen)
         async for item in _answered(this_turn, inputs, verdicts, said, saved):
             if isinstance(item, Answered):
                 answered = item

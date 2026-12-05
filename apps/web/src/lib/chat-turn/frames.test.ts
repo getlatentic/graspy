@@ -41,6 +41,33 @@ describe("parseFrame", () => {
     expect(parseFrame({ kind: "reset" })).toEqual({ kind: "reset" });
   });
 
+  it("passes a kind it does not know, so the cursor moves on and nothing is shown", () => {
+    expect(
+      parseFrame({ seq: 9, prev: 8, kind: "something.new", x: 1 }),
+    ).toEqual({
+      seq: 9,
+      prev: 8,
+      kind: "unknown",
+    });
+    expect(parseFrame({ seq: 9, prev: 8 })).toBeNull();
+  });
+
+  it("reads the plan changes sent ahead of the answer, leaving out what is not one", () => {
+    expect(
+      parseFrame({
+        seq: 3,
+        prev: 2,
+        kind: "actions",
+        actions: [{ type: "rebuild_plan" }, { type: "nonsense" }, 7],
+      }),
+    ).toEqual({
+      seq: 3,
+      prev: 2,
+      kind: "actions",
+      actions: [{ type: "rebuild_plan" }],
+    });
+  });
+
   it("reads the end of a turn with its reply or its cause", () => {
     expect(
       parseFrame({
@@ -75,7 +102,7 @@ describe("parseFrame", () => {
     { seq: 4, prev: 3, kind: "text" },
     { seq: 4, prev: 3, kind: "tool" },
     { seq: 4, prev: 3, kind: "turn.finished", status: "done" },
-    { seq: 4, prev: 3, kind: "mystery" },
+    { seq: 4, prev: 3, kind: 7 },
   ])("drops what the server would not send: %j", (raw) => {
     expect(parseFrame(raw)).toBeNull();
   });
@@ -102,6 +129,14 @@ describe("Cursor", () => {
 
     expect(cursor.take(text(7, 6))).toBe("gap");
     expect(cursor.at).toBe(3);
+  });
+
+  it("moves past a frame of a kind it does not know, so the next one is not a gap", () => {
+    const cursor = new Cursor(3);
+    const unknown = parseFrame({ seq: 4, prev: 3, kind: "something.new" });
+
+    expect(cursor.take(unknown!)).toBe("apply");
+    expect(cursor.take(text(5, 4))).toBe("apply");
   });
 
   it("says reset", () => {

@@ -301,6 +301,7 @@
           "structuredContent": {
             "country": "NG",
             "className": "JSS 2",
+            "stage": "high_school",
             "countries": [
               "NG",
               "SK"
@@ -321,6 +322,26 @@
                 "Grade 2",
                 "Undergraduate",
                 "Graduate"
+              ]
+            ],
+            "stages": [
+              "early_years",
+              "primary",
+              "high_school",
+              "university"
+            ],
+            "classStageCounts": [
+              [
+                0,
+                0,
+                2,
+                2
+              ],
+              [
+                0,
+                2,
+                0,
+                2
               ]
             ],
             "classListOf": {
@@ -462,6 +483,59 @@
         }
       }
     ]
+  },
+  "early": {
+    "part": {
+      "earlyActions": [
+        {
+          "type": "add_paths",
+          "paths": [
+            {
+              "subject": "Real analysis",
+              "goal": "Real analysis",
+              "steps": [
+                {
+                  "title": "Limits",
+                  "level": "SS 3"
+                },
+                {
+                  "title": "Sequences",
+                  "level": "Undergraduate"
+                }
+              ],
+              "slug": "real-analysis"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "seq": 3,
+      "prev": 2,
+      "kind": "actions",
+      "actions": [
+        {
+          "type": "add_paths",
+          "paths": [
+            {
+              "subject": "Real analysis",
+              "goal": "Real analysis",
+              "steps": [
+                {
+                  "title": "Limits",
+                  "level": "SS 3"
+                },
+                {
+                  "title": "Sequences",
+                  "level": "Undergraduate"
+                }
+              ],
+              "slug": "real-analysis"
+            }
+          ]
+        }
+      ]
+    }
   },
   "lesson": {
     "name": "give_lesson",

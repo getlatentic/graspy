@@ -19,6 +19,7 @@ SHOWN = (
     kinds.TOOL_STARTED,
     kinds.TOOL,
     kinds.TOOL_CANCELLED,
+    kinds.ACTIONS,
     kinds.TURN_RESUMED,
     kinds.TURN_FINISHED,
 )

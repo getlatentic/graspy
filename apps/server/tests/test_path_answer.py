@@ -9,7 +9,7 @@ from app.agent.path_answer import (
     describe_added,
     path_answer,
 )
-from app.agent.reply import MAX_PATH_GOALS
+from app.agent.reply import MAX_PATH_GOALS, AddPaths
 from app.agent.title import MAX_GOAL, MAX_LEVEL, MAX_TITLE
 from app.utils.slug import slugify
 
@@ -192,3 +192,27 @@ def test_the_tutor_is_told_what_was_chosen_and_to_start_one_lesson_and_not_to_sa
     assert "Real analysis (Limits, Sequences)" in told
     assert "start_lesson" in told
     assert "Never say it is ready before it returns" in told
+    assert "We'll begin with Limits, the first of your 2." in told
+    assert "Never ask which to start with" in told
+
+
+def test_the_start_line_counts_every_topic_added_across_the_courses():
+    added = path_answer(
+        card_answer(
+            ("Real analysis", ["Limits", "Sequences"]),
+            ("Quantum computing", ["Qubits", "Gates", "Circuits"]),
+        ),
+        PLANNED,
+    )
+
+    told = describe_added(added)
+
+    assert "We'll begin with Limits, the first of your 5." in told
+
+
+def test_the_start_line_is_left_out_when_no_topic_was_kept():
+    told = describe_added(AddPaths(paths=[]))
+
+    assert "We'll begin with" not in told
+    assert "say so in your reply" not in told
+    assert not told.rstrip().endswith(":")

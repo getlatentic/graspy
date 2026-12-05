@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { TutorAction } from "@/lib/a2a/reply-data";
 import { ApiError } from "@/lib/api/errors";
 import {
   ChatGone,
@@ -10,19 +11,21 @@ import {
 import type { Finished, Frame } from "./frames";
 import { LinkFailed, type Link, type LinkKind } from "./links";
 
-// A scripted turn, as the server keeps it: seqs 1 (started) and 9 (the exchange) are not sent.
+// A scripted turn, as the server keeps it: seqs 1 (started) and 10 (the exchange) are not sent.
 const STARTED = 1;
+const CHANGE: TutorAction = { type: "rebuild_plan" };
 const SERVED: Frame[] = [
   { seq: 2, prev: 1, kind: "turn.resumed" },
-  { seq: 3, prev: 2, kind: "text", text: "Fort" },
-  { seq: 4, prev: 3, kind: "tool.started", tool: "calculate" },
-  { seq: 5, prev: 4, kind: "tool", tool: "calculate" },
-  { seq: 6, prev: 5, kind: "round.aborted", reason: "rewritten" },
-  { seq: 7, prev: 6, kind: "text", text: "Forty" },
-  { seq: 8, prev: 7, kind: "text", text: "-two" },
+  { seq: 3, prev: 2, kind: "actions", actions: [CHANGE] },
+  { seq: 4, prev: 3, kind: "text", text: "Fort" },
+  { seq: 5, prev: 4, kind: "tool.started", tool: "calculate" },
+  { seq: 6, prev: 5, kind: "tool", tool: "calculate" },
+  { seq: 7, prev: 6, kind: "round.aborted", reason: "rewritten" },
+  { seq: 8, prev: 7, kind: "text", text: "Forty" },
+  { seq: 9, prev: 8, kind: "text", text: "-two" },
   {
-    seq: 10,
-    prev: 8,
+    seq: 11,
+    prev: 9,
     kind: "turn.finished",
     status: "ok",
     reply: { answer: "Forty-two", data: {} },
@@ -47,6 +50,7 @@ class Page implements FrameListener {
   tool: string | null = null;
   rewrites = 0;
   words: string[] = [];
+  actions: TutorAction[][] = [];
   reconnecting: boolean[] = [];
 
   onText = (text: string) => {
@@ -60,6 +64,9 @@ class Page implements FrameListener {
   onActivity = (tool: string | null) => {
     this.tool = tool;
   };
+  onActions = (actions: TutorAction[]) => {
+    this.actions.push(actions);
+  };
   onReconnecting = (on: boolean) => {
     this.reconnecting.push(on);
   };
@@ -69,6 +76,7 @@ class Page implements FrameListener {
       tool: this.tool,
       rewrites: this.rewrites,
       words: this.words,
+      actions: this.actions,
     };
   }
 }
@@ -136,6 +144,7 @@ describe("followTurn", () => {
       tool: "calculate",
       rewrites: 1,
       words: ["Fort", "Forty", "-two"],
+      actions: [[CHANGE]],
     });
   });
 
@@ -176,6 +185,28 @@ describe("followTurn", () => {
     await follow(link).done;
 
     expect(opened.map((open) => open.after)).toEqual([1, 3, 5]);
+  });
+
+  it("moves past a frame of a kind it does not know, as if it were not there", async () => {
+    const whole = await uninterrupted();
+    const newer = (): Link => ({
+      async *frames(cursor) {
+        for (const frame of after(cursor)) {
+          if (frame.kind === "turn.finished") {
+            yield { seq: 10, prev: frame.prev, kind: "unknown" } as Frame;
+            yield { ...frame, prev: 10 };
+          } else {
+            yield frame;
+          }
+        }
+      },
+    });
+
+    const run = follow(newer);
+    const finished = await run.done;
+
+    expect(run.page.shown()).toEqual(whole.shown);
+    expect(finished).toMatchObject({ status: "ok" });
   });
 
   it("applies a frame sent twice once", async () => {

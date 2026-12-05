@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
-import type { AboutYou } from "@/lib/content";
+import type { AboutYou, FormAnswer } from "@/lib/content";
 import { readViewState, writeViewState } from "@/shared/view-state";
 import { finalCourse, limitCourse } from "./limit-course";
+import { classesOf, narrows, visibleClasses } from "./visible-classes";
 
 interface Answers {
   country: string;
@@ -31,10 +32,6 @@ export function answerText(form: AboutYou, answers: Answers): string {
   return answers.course ? `${where}. Course: ${answers.course}.` : `${where}.`;
 }
 
-/** The classes of a country, and none for one the form does not know. */
-export const classesOf = (form: AboutYou, country: string): string[] =>
-  form.classLists[form.classListOf[country]] ?? [];
-
 /** The country the form starts on; none when the form does not list it, and the select then starts
  * on its placeholder. */
 const startingCountry = (form: AboutYou): string =>
@@ -51,17 +48,26 @@ const startingClass = (form: AboutYou): string => {
 /** The form's answers. They are sent to the chat once, as the learner's next message, and kept as
  * sent only once the host has taken the message: a form closed while it was being sent opens again
  * for another try. A form answered stays answered, showing what was chosen; one the host refuses
- * is not. */
-export function useAboutYou(app: App, viewUUID: string, form: AboutYou) {
+ * is not. The host also says what was chosen when the conversation holds the answer, which wins
+ * over what this view kept: it survives a view that kept nothing. */
+export function useAboutYou(
+  app: App,
+  viewUUID: string,
+  form: AboutYou,
+  answered?: FormAnswer | null,
+) {
   const stateKey = `graspy.details.${viewUUID}`;
   const [answers, setAnswers] = useState<Kept>(() =>
-    readViewState(stateKey, isKept, {
-      country: startingCountry(form),
-      className: startingClass(form),
-      course: "",
-      sent: false,
-    }),
+    answered
+      ? { ...answered, sent: true }
+      : readViewState(stateKey, isKept, {
+          country: startingCountry(form),
+          className: startingClass(form),
+          course: "",
+          sent: false,
+        }),
   );
+  const [showAll, setShowAll] = useState(false);
   // Not the state: a second press in the same frame reads the state before it changes.
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
@@ -73,16 +79,22 @@ export function useAboutYou(app: App, viewUUID: string, form: AboutYou) {
     writeViewState(stateKey, next);
   };
 
-  const classes = classesOf(form, answers.country);
+  const classes = visibleClasses(
+    form,
+    answers.country,
+    answers.className,
+    showAll,
+  );
   const needsCourse = form.afterSchool.includes(answers.className);
   const ready =
-    classes.includes(answers.className) &&
+    classesOf(form, answers.country).includes(answers.className) &&
     (!needsCourse || finalCourse(answers.course) !== "");
   const locked = answers.sent || pending;
 
   const chooseCountry = (country: string) => {
     if (locked) return;
     const stays = classesOf(form, country).includes(answers.className);
+    setShowAll(false);
     keep({ ...answers, country, className: stays ? answers.className : "" });
   };
   const chooseClass = (className: string) =>
@@ -125,6 +137,10 @@ export function useAboutYou(app: App, viewUUID: string, form: AboutYou) {
     classes,
     needsCourse,
     ready,
+    answered: answers.sent,
+    narrowed: narrows(form, answers.country),
+    showAll,
+    toggleShowAll: () => setShowAll((all) => !all),
     refused,
     clipped,
     chooseCountry,

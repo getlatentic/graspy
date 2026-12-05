@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Created = {
@@ -54,6 +55,11 @@ const card = (form: object = FORM) => ({
   ],
   structuredContent: form,
   _meta: { viewUUID: "b".repeat(32) },
+});
+
+const withMeta = (meta: object, form: object = FORM) => ({
+  ...card(form),
+  _meta: { viewUUID: "b".repeat(32), ...meta },
 });
 
 function open(result: unknown = card()) {
@@ -400,8 +406,9 @@ describe("the About you form", () => {
     cleanup();
     open();
 
-    expect(cont().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     expect(country().disabled).toBe(true);
+    expect(pressed("Grade 7")).toBe("true");
   });
 
   it("starts with a placeholder and no classes for a country the form does not know", () => {
@@ -481,6 +488,73 @@ describe("the About you form", () => {
     expect(course.value).toBe("Law");
   });
 
+  it("shows an answered form as answered when the host says what was chosen, though the view kept nothing", () => {
+    open(
+      withMeta({ answered: { country: "NG", className: "JSS 2", course: "" } }),
+    );
+
+    expect(country().value).toBe("NG");
+    expect(country().disabled).toBe(true);
+    expect(pressed("JSS 2")).toBe("true");
+    expect(
+      screen
+        .getAllByRole("button")
+        .every((button) => (button as HTMLButtonElement).disabled),
+    ).toBe(true);
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  });
+
+  it("shows the course of an answered form too", () => {
+    open(
+      withMeta({
+        answered: { country: "SK", className: "Graduate", course: "Law" },
+      }),
+    );
+
+    expect(
+      (screen.getByLabelText("What do you study?") as HTMLInputElement).value,
+    ).toBe("Law");
+    expect(
+      (screen.getByLabelText("What do you study?") as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it("prefers what the host says was chosen to what the view kept", () => {
+    localStorage.setItem(
+      `graspy.details.${"b".repeat(32)}`,
+      JSON.stringify({
+        country: "SK",
+        className: "Grade 1",
+        course: "",
+        sent: false,
+      }),
+    );
+
+    open(
+      withMeta({
+        answered: { country: "SK", className: "Grade 7", course: "" },
+      }),
+    );
+
+    expect(pressed("Grade 7")).toBe("true");
+    expect(pressed("Grade 1")).toBe("false");
+  });
+
+  it("ignores an answer that is not well formed", () => {
+    open(withMeta({ answered: { country: "SK" } }));
+
+    expect(country().disabled).toBe(false);
+    expect(cont()).toBeTruthy();
+  });
+
+  it("ignores an answer with no country or no class", () => {
+    open(withMeta({ answered: { country: "", className: "", course: "" } }));
+
+    expect(country().disabled).toBe(false);
+    expect(cont()).toBeTruthy();
+  });
+
   it("is told to type instead when sending throws, and can be pressed again", async () => {
     app.sendMessage = vi.fn().mockRejectedValue(new Error("gone"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -493,5 +567,193 @@ describe("the About you form", () => {
 
     expect(screen.getByRole("status").textContent).toContain("Not now");
     expect(cont().disabled).toBe(false);
+  });
+});
+
+const STAGED = {
+  ...FORM,
+  stages: ["early_years", "primary", "high_school", "university"],
+  classLists: [
+    [
+      "Nursery 1",
+      "Primary 1",
+      "Primary 2",
+      "JSS 1",
+      "JSS 2",
+      "Undergraduate",
+      "Graduate",
+    ],
+    ["Grade 1", "Grade 2", "Grade 7", "Undergraduate", "Graduate"],
+  ],
+  classStageCounts: [
+    [1, 2, 2, 2],
+    [0, 2, 1, 2],
+  ],
+  country: "NG",
+};
+const control = () => screen.queryByRole("button", { name: /classes$/ });
+
+describe("the form narrowed to the stage the learner named", () => {
+  it("shows only that stage's classes, with one control for the rest", () => {
+    open(card({ ...STAGED, stage: "high_school" }));
+
+    expect(buttonNames()).toEqual(["JSS 1", "JSS 2", "Show all classes"]);
+    expect(control()?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("shows every class, and takes them away again, from the same control", () => {
+    open(card({ ...STAGED, stage: "high_school" }));
+
+    fireEvent.click(control()!);
+    expect(buttonNames()).toEqual([
+      "Nursery 1",
+      "Primary 1",
+      "Primary 2",
+      "JSS 1",
+      "JSS 2",
+      "Undergraduate",
+      "Graduate",
+      "Show all classes",
+    ]);
+    expect(control()?.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(control()!);
+    expect(buttonNames()).toEqual(["JSS 1", "JSS 2", "Show all classes"]);
+  });
+
+  it("keeps the focus on the control when it is pressed", () => {
+    open(card({ ...STAGED, stage: "high_school" }));
+    const button = control()!;
+    button.focus();
+
+    fireEvent.click(button);
+
+    expect(control()).toBe(button);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("has a label that does not change, and says what it controls", () => {
+    open(card({ ...STAGED, stage: "high_school" }));
+    const button = control()!;
+    const list = document.getElementById(button.getAttribute("aria-controls")!);
+
+    expect(list?.getAttribute("role")).toBe("group");
+    expect(list?.textContent).toContain("JSS 1");
+    fireEvent.click(button);
+    expect(control()?.textContent).toBe("Show all classes");
+  });
+
+  it.each([
+    ["Enter", "{Enter}"],
+    ["Space", " "],
+  ])("is toggled from the keyboard with %s", async (_name, key) => {
+    open(card({ ...STAGED, stage: "high_school" }));
+    const user = userEvent.setup();
+    await user.tab();
+    while (document.activeElement !== control()) await user.tab();
+
+    await user.keyboard(key);
+    expect(buttonNames()).toHaveLength(8);
+    expect(control()?.getAttribute("aria-expanded")).toBe("true");
+
+    await user.keyboard(key);
+    expect(buttonNames()).toEqual(["JSS 1", "JSS 2", "Show all classes"]);
+    expect(document.activeElement).toBe(control());
+  });
+
+  it("goes back to the stage's classes when the country changes", () => {
+    open(card({ ...STAGED, stage: "primary" }));
+    fireEvent.click(control()!);
+    expect(buttonNames()).toHaveLength(8);
+
+    fireEvent.change(country(), { target: { value: "SK" } });
+
+    expect(buttonNames()).toEqual(["Grade 1", "Grade 2", "Show all classes"]);
+    expect(control()?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("lists the new country's classes of the stage when the country changes", () => {
+    open(card({ ...STAGED, stage: "primary" }));
+    expect(buttonNames()).toEqual([
+      "Primary 1",
+      "Primary 2",
+      "Show all classes",
+    ]);
+
+    fireEvent.change(country(), { target: { value: "SK" } });
+
+    expect(buttonNames()).toEqual(["Grade 1", "Grade 2", "Show all classes"]);
+  });
+
+  it("keeps the learner's choice in view after it is narrowed away", () => {
+    open(card({ ...STAGED, stage: "high_school" }));
+    fireEvent.click(control()!);
+    choose("Primary 2");
+    fireEvent.click(control()!);
+
+    expect(buttonNames()).toContain("Primary 2");
+    expect(pressed("Primary 2")).toBe("true");
+  });
+
+  it("offers nothing to show when the country has no class of the stage", () => {
+    open(card({ ...STAGED, stage: "early_years", country: "SK" }));
+
+    expect(buttonNames()).toEqual([
+      "Grade 1",
+      "Grade 2",
+      "Grade 7",
+      "Undergraduate",
+      "Graduate",
+    ]);
+    expect(control()).toBeNull();
+  });
+
+  it("starts on the class it was given inside the stage", () => {
+    open(card({ ...STAGED, stage: "high_school", className: "JSS 2" }));
+
+    expect(pressed("JSS 2")).toBe("true");
+    expect(cont().disabled).toBe(false);
+  });
+
+  it("narrows nothing for a stage it does not know, or for a form that names none", () => {
+    open(card({ ...STAGED, stage: "nonsense" }));
+    expect(control()).toBeNull();
+    expect(buttonNames()).toHaveLength(7);
+    cleanup();
+
+    open(card({ ...STAGED, stage: null }));
+    expect(control()).toBeNull();
+    expect(buttonNames()).toHaveLength(7);
+  });
+
+  it("narrows nothing for a form kept before stages were sent", () => {
+    open(card({ ...FORM, country: "NG" }));
+
+    expect(control()).toBeNull();
+  });
+
+  it("sends the same words whatever the narrowing", async () => {
+    open(card({ ...STAGED, stage: "high_school" }));
+    choose("JSS 2");
+
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+
+    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
+      "Country: Nigeria (NG). Class: JSS 2.",
+    );
+  });
+
+  it("has no control once the form is answered", () => {
+    open(
+      withMeta(
+        { answered: { country: "NG", className: "JSS 2", course: "" } },
+        { ...STAGED, stage: "high_school" },
+      ),
+    );
+
+    expect(control()).toBeNull();
+    expect(buttonNames()).toEqual(["JSS 1", "JSS 2"]);
   });
 });

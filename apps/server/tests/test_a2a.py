@@ -179,6 +179,7 @@ async def turn(
         [],
         [],
     )
+    ready: list = []
     async for event in client.send_message(SendMessageRequest(message=message)):
         if event.HasField("task"):
             states.append("task")
@@ -191,7 +192,13 @@ async def turn(
             answer = said or answer
             parts = get_data_parts(status.message.parts)
             activities += [part["activity"] for part in parts if "activity" in part]
-            data = [part for part in parts if "activity" not in part] or data
+            ready += [part["earlyActions"] for part in parts if "earlyActions" in part]
+            replies = [
+                part
+                for part in parts
+                if "activity" not in part and "earlyActions" not in part
+            ]
+            data = replies or data
         elif event.HasField("artifact_update"):
             update = event.artifact_update
             states.append("ARTIFACT")
@@ -210,6 +217,7 @@ async def turn(
         "data": data,
         "streamed": streamed,
         "activities": activities,
+        "ready": ready,
     }
 
 

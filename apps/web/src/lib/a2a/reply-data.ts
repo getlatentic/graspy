@@ -252,12 +252,16 @@ const listOf = <T>(value: unknown, check: (item: unknown) => item is T) =>
 
 const isText = (value: unknown): value is string => typeof value === "string";
 
+/** The actions of a list the server sent, each checked: what is not one is left out. */
+export const actionsOf = (value: unknown): TutorAction[] =>
+  listOf(value, isTutorAction);
+
 /** Checked field by field: a malformed part must cost the extras, not the answer. */
 export function replyDataOf(value: unknown): ReplyData {
   if (!isObject(value)) return NO_DATA;
   return {
     followUps: listOf(value.followUps, isText),
-    actions: listOf(value.actions, isTutorAction),
+    actions: actionsOf(value.actions),
     cards: listOf(value.cards, isTutorCard),
   };
 }
@@ -266,6 +270,20 @@ export function agentData(message: AgentMessage | undefined): ReplyData {
   if (!message || message.role !== ROLE_AGENT) return NO_DATA;
   const part = (message.parts ?? []).find((p) => p.content?.$case === "data");
   return replyDataOf(part?.content?.value);
+}
+
+/** The plan changes sent ahead of the reply, in their own data part: never the reply's `actions`. */
+export function earlyActionsOf(
+  message: AgentMessage | undefined,
+): TutorAction[] {
+  if (!message || message.role !== ROLE_AGENT) return [];
+  for (const part of message.parts ?? []) {
+    const value = part.content?.value as { earlyActions?: unknown } | undefined;
+    if (part.content?.$case === "data" && value?.earlyActions !== undefined) {
+      return actionsOf(value.earlyActions);
+    }
+  }
+  return [];
 }
 
 export function agentText(message: AgentMessage | undefined): string {

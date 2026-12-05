@@ -1,6 +1,6 @@
 import { useId, useMemo } from "react";
 import { ChevronDown } from "lucide-react";
-import { isAboutYou, type AboutYou } from "@/lib/content";
+import { isAboutYou, isFormAnswer, type AboutYou } from "@/lib/content";
 import { cn } from "@/shared/cn";
 import { useToolResult, type Shown } from "@/shared/use-tool-result";
 import type { Words } from "@/shared/words";
@@ -23,7 +23,12 @@ export function DetailsView() {
 function Details({ shown }: { shown: Shown<AboutYou> }) {
   const { app, result, words, locale } = shown;
   const form = result.structuredContent;
-  const about = useAboutYou(app, result._meta.viewUUID, form);
+  const about = useAboutYou(
+    app,
+    result._meta.viewUUID,
+    form,
+    isFormAnswer(result._meta.answered) ? result._meta.answered : null,
+  );
   const countries = useMemo(
     () => countryOptions(form.names, form.countries, locale),
     [form.names, form.countries, locale],
@@ -51,6 +56,11 @@ function Details({ shown }: { shown: Shown<AboutYou> }) {
         value={about.className}
         disabled={about.sent}
         onChange={about.chooseClass}
+        more={
+          about.narrowed && !about.answered
+            ? { all: about.showAll, toggle: about.toggleShowAll }
+            : null
+        }
       />
       {about.needsCourse && (
         <CourseField
@@ -61,13 +71,15 @@ function Details({ shown }: { shown: Shown<AboutYou> }) {
           onChange={about.writeCourse}
         />
       )}
-      <button
-        type="submit"
-        disabled={!about.ready || about.sent}
-        className="rounded-full border-2 border-accent bg-accent px-5 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50 disabled:hover:bg-accent"
-      >
-        {words.details.continue}
-      </button>
+      {!about.answered && (
+        <button
+          type="submit"
+          disabled={!about.ready || about.sent}
+          className="rounded-full border-2 border-accent bg-accent px-5 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50 disabled:hover:bg-accent"
+        >
+          {words.details.continue}
+        </button>
+      )}
       {about.refused && (
         <p role="status" className="text-sm text-muted">
           {words.details.busy}
@@ -134,6 +146,9 @@ interface ClassFieldProps {
   value: string;
   disabled: boolean;
   onChange: (className: string) => void;
+  /** Set while the stage the learner named leaves classes out: the control that shows or hides
+   * them. */
+  more: { all: boolean; toggle: () => void } | null;
 }
 
 function ClassField({
@@ -142,8 +157,10 @@ function ClassField({
   value,
   disabled,
   onChange,
+  more,
 }: ClassFieldProps) {
   const id = useId();
+  const listId = useId();
   return (
     <div className="space-y-1">
       <p id={id} className={LABEL}>
@@ -151,6 +168,7 @@ function ClassField({
       </p>
       {/* A country's classes can be many, so they scroll inside the card. */}
       <div
+        id={listId}
         role="group"
         aria-labelledby={id}
         className="flex max-h-60 flex-wrap gap-2 overflow-y-auto p-1"
@@ -174,6 +192,17 @@ function ClassField({
           </button>
         ))}
       </div>
+      {more && (
+        <button
+          type="button"
+          aria-expanded={more.all}
+          aria-controls={listId}
+          onClick={more.toggle}
+          className="rounded-full px-2 py-1 text-sm font-semibold text-accent-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {words.details.showAll}
+        </button>
+      )}
     </div>
   );
 }

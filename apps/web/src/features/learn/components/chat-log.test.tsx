@@ -7,8 +7,20 @@ import type { Turn } from "../lib/chat-turns";
 import { PATH_UI } from "../lib/path-card";
 
 vi.mock("../ui-apps/app-frame", () => ({
-  AppFrame: ({ card }: { card: { resourceUri: string } }) => (
-    <div data-testid="card">{card.resourceUri}</div>
+  AppFrame: ({
+    card,
+  }: {
+    card: {
+      resourceUri: string;
+      toolResult: { _meta?: { answered?: unknown } };
+    };
+  }) => (
+    <div
+      data-testid="card"
+      data-answered={JSON.stringify(card.toolResult._meta?.answered ?? null)}
+    >
+      {card.resourceUri}
+    </div>
   ),
 }));
 vi.mock("./chat-message", () => ({
@@ -114,6 +126,33 @@ describe("the path cards in the chat", () => {
 
     expect(screen.getAllByTestId("card")).toHaveLength(3);
     expect(screen.queryByText("chat.pathReplaced")).toBeNull();
+  });
+});
+
+describe("the About you form in the chat", () => {
+  const FORM = "ui://graspy/details";
+
+  it("is shown what the learner chose once their next message answers it", () => {
+    shown([
+      message("ai", "Tell me about you.", FORM),
+      message(
+        "user",
+        "Country: Nigeria (NG). Class: Undergraduate. Course: Law.",
+      ),
+    ]);
+
+    expect(
+      JSON.parse(screen.getByTestId("card").dataset.answered ?? "null"),
+    ).toEqual({ country: "NG", className: "Undergraduate", course: "Law" });
+  });
+
+  it("is shown nothing chosen while the learner has not answered it", () => {
+    shown([
+      message("ai", "Tell me about you.", FORM),
+      message("user", "Why do you ask?"),
+    ]);
+
+    expect(screen.getByTestId("card").dataset.answered).toBe("null");
   });
 });
 

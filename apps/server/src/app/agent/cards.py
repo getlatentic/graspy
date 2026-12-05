@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
+from ..education.stage import FormStage
 from ..learner.record import Where
 from ..lessons.making import LessonTarget
 from ..wire import Wire
@@ -96,10 +97,17 @@ class AboutYou(Wire):
     country: str | None = None
     # The class the form starts on, one of the starting country's classes; the learner confirms or changes it.
     class_name: str | None = None
+    # The stage of school the learner named: the form shows that stage's classes, and the rest on
+    # request. None narrows nothing.
+    stage: FormStage | None = None
     countries: list[str]
     # Each country's English name, as the catalogue writes it: what the form shows and what is saved.
     names: dict[str, str]
     class_lists: list[list[str]]
+    # The stages in school order, and for each list how many of its classes each stage has, in that
+    # order: a list's classes run through the stages one after another.
+    stages: list[FormStage]
+    class_stage_counts: list[list[int]]
     class_list_of: dict[str, int]
     # The classes in a list that are levels after school, which ask for a course.
     after_school: list[str]

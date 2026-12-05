@@ -9,6 +9,8 @@ import anyio
 import dspy
 from dspy.streaming import StatusMessageProvider
 
+from .reply import Action
+
 
 @dataclass(frozen=True)
 class AnswerDelta:
@@ -30,6 +32,14 @@ class ToolFinished:
     """A tool the turn called has answered, or failed."""
 
     tool: str
+
+
+@dataclass(frozen=True)
+class ActionsReady:
+    """What the learner's own answer changes in their plan, ready for the app to carry out before
+    the tutor writes a word. The finished reply carries them again, so the app takes each once."""
+
+    actions: tuple[Action, ...]
 
 
 @dataclass(frozen=True)

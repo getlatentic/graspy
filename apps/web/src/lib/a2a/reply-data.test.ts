@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import contract from "@/lib/a2a/reply-contract.json";
+import { parseFrame } from "@/lib/chat-turn/frames";
 import {
   agentData,
+  earlyActionsOf,
   replyDataOf,
   ROLE_AGENT,
   TUTOR_TOOLS,
@@ -23,6 +25,20 @@ const replyOf = (data: unknown) => ({
 describe("the server's reply contract", () => {
   it("parses every kind of action and card the server sends, dropping none", () => {
     expect(agentData(replyOf(contract.reply))).toEqual(contract.reply);
+  });
+
+  it("reads the plan changes sent ahead of the reply from their own data part", () => {
+    const status = {
+      role: ROLE_AGENT,
+      parts: [{ content: { $case: "data", value: contract.early.part } }],
+    };
+
+    expect(earlyActionsOf(status)).toEqual(contract.early.part.earlyActions);
+    expect(agentData(status).actions).toEqual([]);
+  });
+
+  it("reads the frame that carries them in a durable turn", () => {
+    expect(parseFrame(contract.early.frame)).toEqual(contract.early.frame);
   });
 
   it("keeps the country and class the About you form starts on", () => {

@@ -82,6 +82,7 @@ export async function askTurn(
         onText: (text) => listener.onDelta?.(text),
         onRestart: () => listener.onRestart?.(),
         onActivity: (tool) => listener.onActivity?.(tool),
+        onActions: (actions) => listener.onActions?.(actions),
         onReconnecting: (on) => listener.onReconnecting?.(on),
       },
     });

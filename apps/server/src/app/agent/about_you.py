@@ -9,6 +9,7 @@ from functools import cache
 
 from ..education.catalogue import countries, country_name, of_country
 from ..education.route import descriptor
+from ..education.stage import FormStage
 from .app_written import ANSWER
 from .cards import (
     FORM_DESCRIPTION,
@@ -31,6 +32,7 @@ from .details import (
     kept,
     name_for_form,
     preselected,
+    stages_of,
 )
 from .memory import Exchange
 from .refusal import refusal
@@ -52,26 +54,43 @@ MAX_FORMS = 2
 
 
 @cache
-def _class_lists() -> tuple[list[list[str]], dict[str, int]]:
-    """Every catalogue country's classes. Countries mostly share a list, so each distinct list is
-    sent once and a country names the one it has."""
+def _class_lists() -> tuple[list[list[str]], list[list[int]], dict[str, int]]:
+    """Every catalogue country's classes, and how many of them each stage has. Countries mostly
+    share a list, so each distinct list is sent once and a country names the one it has."""
     lists: list[list[str]] = []
-    placed: dict[tuple[str, ...], int] = {}
+    counts: list[list[int]] = []
+    placed: dict[tuple[tuple[str, ...], tuple[int, ...]], int] = {}
     list_of: dict[str, int] = {}
     for code in sorted(countries()):
         names = tuple(classes_of(code))
-        if names not in placed:
-            placed[names] = len(lists)
+        kinds = stages_of(code)
+        sizes = tuple(kinds.count(stage) for stage in FormStage)
+        if (names, sizes) not in placed:
+            placed[(names, sizes)] = len(lists)
             lists.append(list(names))
-        list_of[code] = placed[names]
-    return lists, list_of
+            counts.append(list(sizes))
+        list_of[code] = placed[(names, sizes)]
+    return lists, counts, list_of
+
+
+def _stage_to_show(
+    start: str | None, named: Named, ticked: str | None
+) -> FormStage | None:
+    """The stage the form narrows to: the stage of the class it ticks, which is the more exact thing
+    the learner said, else the stage they named."""
+    if start and ticked:
+        classes = classes_of(start)
+        if ticked not in classes:
+            return None
+        return stages_of(start)[classes.index(ticked)]
+    return named.stage
 
 
 def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
     """The form, starting on the country the learner named, for them to confirm, and ticking the
     class they named only when a message of theirs names that country and it is where the form
-    starts."""
-    lists, list_of = _class_lists()
+    starts. It narrows the classes to the stage they named."""
+    lists, counts, list_of = _class_lists()
     start = preselected(context, named.country_code)
     ticked = (
         named.class_name if named.class_said and start == named.country_code else None
@@ -79,9 +98,12 @@ def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
     return AboutYou(
         country=start,
         class_name=ticked,
+        stage=_stage_to_show(start, named, ticked),
         countries=sorted(list_of),
         names={code: country_name(code) for code in list_of},
         class_lists=lists,
+        stages=list(FormStage),
+        class_stage_counts=counts,
         class_list_of=list_of,
         after_school=list(AFTER_SCHOOL),
     )
@@ -109,7 +131,9 @@ def ask_about_you_tool(
     context: LearnerContext, typed: tuple[str, ...] = ()
 ) -> Callable[..., dict | Outcome]:
     def ask_about_you(
-        country: str | None = None, class_name: str | None = None
+        country: str | None = None,
+        class_name: str | None = None,
+        stage: str | None = None,
     ) -> dict | Outcome:
         """Ask the learner their country and class on one short form shown below
         your answer. Use it when their class is not given and what they want needs
@@ -123,12 +147,13 @@ def ask_about_you_tool(
         Args:
             country: The country they named, by its English name, e.g. "Nigeria", never an abbreviation. Leave out if they did not.
             class_name: The class they named, as they said it, e.g. "JSS 2". Leave out if they did not.
+            stage: The stage of school they named, one of early_years, primary, high_school (the years between primary school and university) or university (college). Leave out if they did not, and for "student" alone.
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
-        named = name_for_form(class_name, country, typed)
+        named = name_for_form(class_name, country, typed, stage)
         return Outcome(told={"done": FORM_TOLD}, card=form_card(context, named))
 
     return ask_about_you

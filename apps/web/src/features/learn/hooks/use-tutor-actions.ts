@@ -21,8 +21,12 @@ export type TutorActionDeps = Pick<
   "curriculum" | "applyCurriculum" | "regenerate"
 > & {
   /** In the app's words: the model saying it changed something is no proof. */
-  onDone: (message: string, link?: ChatLink, offer?: SignInOffer) => void;
-  onFailure: (message: string) => void;
+  onDone: (
+    message: string,
+    link?: ChatLink,
+    offer?: SignInOffer,
+  ) => void | Promise<void>;
+  onFailure: (message: string) => void | Promise<void>;
 };
 
 /** Destructive changes wait for the learner: the model saying they agreed is not agreement. */

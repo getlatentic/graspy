@@ -81,3 +81,5 @@ Of 234's six items, two are met, one is met with a small gap, and three are not 
 - **Tool visibility** (`visibility: ["app"]`, "Host MUST reject `tools/call` for tools that lack `app`") is enforced by the server, not by the host code read here; the Kotlin app was not read.
 - **The Android app** hosts the same views in its own `AppView` and is not covered.
 - **Cloudflare Pages and the Worker.** The headers were read from the repository, not from a deployed response.
+
+The About you card's result carries a host-added `_meta.answered` (country code, class, course) once the learner has answered it. It is the host's own key beside the server's, read only by graspy's own view, and a host that never sets it leaves the form as before.

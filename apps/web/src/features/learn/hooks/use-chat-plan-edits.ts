@@ -6,6 +6,7 @@ import type { CurriculumData } from "@/lib/curriculum-record";
 import { useI18n, type Translate } from "@/lib/i18n-context";
 import { MAX_SUBJECTS, withPaths, withTopic } from "../lib/curriculum-edit";
 import { rebuildRequest } from "../lib/curriculum-request";
+import { safeNote } from "../lib/safe-note";
 import { lessonPath, subjectPath } from "@/lib/learn-paths";
 import type { LearnerPlan } from "./use-learner-plan";
 
@@ -17,8 +18,13 @@ export type ActionOf<K extends TutorAction["type"]> = Extract<
 type PlanEditDeps = Pick<LearnerPlan, "applyCurriculum" | "regenerate"> & {
   /** The plan as it is now, after the edits made before this one. */
   read: () => CurriculumData | null;
-  onDone: (message: string, link?: ChatLink, offer?: SignInOffer) => void;
-  onFailure: (message: string) => void;
+  /** Resolves once the note is in the chat, so what follows it is shown after it. */
+  onDone: (
+    message: string,
+    link?: ChatLink,
+    offer?: SignInOffer,
+  ) => void | Promise<void>;
+  onFailure: (message: string) => void | Promise<void>;
 };
 
 const lessonLink = (
@@ -31,10 +37,12 @@ const lessonLink = (
 });
 
 function planEdits(
-  { read, applyCurriculum, regenerate, onDone, onFailure }: PlanEditDeps,
+  { read, applyCurriculum, regenerate, ...notes }: PlanEditDeps,
   t: Translate,
   navigate: NavigateFunction,
 ) {
+  const onDone = safeNote(notes.onDone);
+  const onFailure = safeNote(notes.onFailure);
   return {
     openTopic: ({ topic, subjectSlug, topicIndex }: ActionOf<"open_topic">) =>
       onDone(
@@ -55,7 +63,7 @@ function planEdits(
       const added = current && withTopic(current, subjectSlug, topic);
       if (!added) return;
       await applyCurriculum(added.curriculum);
-      onDone(
+      await onDone(
         t("chat.topicAdded", { topic, subject }),
         lessonLink(t, subjectSlug, added.index),
         "keep",
@@ -77,7 +85,7 @@ function planEdits(
         const { subject } = outcome;
         if (told.has(subject.slug)) continue;
         told.add(subject.slug);
-        onDone(
+        await onDone(
           t(outcome.status === "added" ? "chat.pathAdded" : "chat.pathExists", {
             subject: subject.name,
           }),
@@ -86,10 +94,10 @@ function planEdits(
         );
       }
       if (outcomes.some(({ status }) => status === "unnamed")) {
-        onFailure(t("chat.pathUnnamed"));
+        await onFailure(t("chat.pathUnnamed"));
       }
       if (outcomes.some(({ status }) => status === "full")) {
-        onFailure(t("chat.pathsFull", { count: MAX_SUBJECTS }));
+        await onFailure(t("chat.pathsFull", { count: MAX_SUBJECTS }));
       }
     },
     rebuild: async () => {

@@ -37,6 +37,7 @@
     "newTutorMessage": "New message from graspy",
     "suggestedQuestions": "Questions wey you fit ask next",
     "planChangeFailed": "Your subjects no change. Try again.",
+    "planChangeUnconfirmed": "We no fit confirm say your plan don update. Abeg check am.",
     "changingPlan": "We dey update your plan...",
     "confirmTitle": "Confirm say you wan change your plan",
     "confirmRebuild": "Build your plan again? Your progress go clear.",
@@ -63,6 +64,8 @@
     "pathsFull": "A plan holds at most {count} subjects.",
     "pathReplaced": "Another path don replace this one.",
     "pathAnswer": "Add am to my plan: {subjects} ({count})",
+    "formAnswer": "{country} · {className}",
+    "formAnswerCourse": "{country} · {className} · {course}",
     "stop": "Stop",
     "jumpToLatest": "Go to the latest message",
     "activity": {

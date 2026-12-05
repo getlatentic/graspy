@@ -183,7 +183,7 @@ describe("socketLink", () => {
     sockets[0].onopen?.();
     sockets[0].receive("pong");
     sockets[0].receive("{not json");
-    sockets[0].receive({ seq: 2, prev: 1, kind: "mystery" });
+    sockets[0].receive({ seq: 2, prev: 1, kind: 7 });
     sockets[0].receive({ seq: 2, prev: 1, kind: "text", text: "Yes" });
     sockets[0].onclose?.();
 
