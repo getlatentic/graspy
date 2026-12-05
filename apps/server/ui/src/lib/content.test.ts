@@ -54,6 +54,14 @@ describe("the server's cards", () => {
     expect(isStartLesson({ ...start, target: null })).toBe(false);
   });
 
+  it("carry the class a form starts on, and are read without one", () => {
+    const form = contract.content[DETAILS] as AboutYou;
+    expect(form.className).toBe("JSS 2");
+    expect(isAboutYou({ ...form, className: null })).toBe(true);
+    expect(isAboutYou({ ...form, className: undefined })).toBe(true);
+    expect(isAboutYou({ ...form, className: 7 })).toBe(false);
+  });
+
   it("are refused as a form when a country has no classes", () => {
     const form = contract.content[DETAILS] as AboutYou;
     expect(isAboutYou({ ...form, classListOf: { NG: 0 } })).toBe(false);

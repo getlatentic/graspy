@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from ..learner.record import Where
 from .about_you import ask_about_you_tool
+from .app_written import is_form_answer, is_path_answer
 from .cards import (
     ASKING,
     CHOICE_UI,
@@ -31,7 +32,12 @@ from .decision import (
     refused_beside_choice,
     withdraw_offers,
 )
-from .details import class_first, set_details_tool
+from .details import (
+    DETAILS_SAVED,
+    class_first,
+    details_saved,
+    set_details_tool,
+)
 from .lesson_start import start_lesson_tool
 from .passage import give_passage
 from .practice import give_practice
@@ -68,6 +74,22 @@ class Turn:
     # What the turn's tools that make things have made, by call, so that the turn run again after
     # a failed attempt reuses it and neither spends the budget nor waits a second time.
     made: dict = field(default_factory=dict)
+    # The learner's messages before this one, which a said country and class are held against.
+    earlier_messages: tuple[str, ...] = ()
+    # Whether the learner has been shown the About you form in this conversation.
+    form_shown: bool = False
+
+    def typed_messages(self) -> tuple[str, ...]:
+        """What the learner typed in this conversation, one message each: never the tutor's side,
+        and not what a card wrote for them."""
+        written = (*self.earlier_messages, self.message)
+        return tuple(m for m in written if not (is_form_answer(m) or is_path_answer(m)))
+
+    def answered_messages(self) -> tuple[str, ...]:
+        """What the learner typed and what they answered on the form, which is what a save of
+        their details is held against."""
+        written = (*self.earlier_messages, self.message)
+        return tuple(m for m in written if not is_path_answer(m))
 
     def where(self) -> Where:
         return Where(
@@ -91,6 +113,8 @@ class ToolSpec:
     # Whether the tool spends the generation budget making something: it is not run for a turn
     # whose question is waiting for the learner's answer.
     makes: bool = False
+    # Whether the tool saves or asks the learner's details: once they are saved in a turn, it is not run again.
+    settles_details: bool = False
 
 
 def _as_is(tool: Tool) -> Callable[[Turn], Tool]:
@@ -125,11 +149,18 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("give_choice", _as_is(give_choice), ui=CHOICE_UI),
     ToolSpec(
         "ask_about_you",
-        _for_context(ask_about_you_tool),
+        lambda turn: ask_about_you_tool(turn.context, turn.typed_messages()),
         ui=DETAILS_UI,
         listed=False,
+        settles_details=True,
     ),
-    ToolSpec("set_details", _for_context(set_details_tool)),
+    ToolSpec(
+        "set_details",
+        lambda turn: set_details_tool(
+            turn.context, turn.answered_messages(), turn.form_shown
+        ),
+        settles_details=True,
+    ),
     ToolSpec(
         "start_lesson",
         lambda turn: start_lesson_tool(turn.context, turn.added, turn.workshop),
@@ -248,6 +279,8 @@ def _refusal_before(
     def refused() -> dict | None:
         if spec.makes and asks_choice(outputs.cards):
             return refusal(WAITING)
+        if spec.settles_details and details_saved(outputs.actions):
+            return refusal(DETAILS_SAVED)
         if then is not None:
             return class_first(turn.context, outputs.actions, then)
         return None

@@ -165,6 +165,66 @@ describe("the About you form", () => {
     expect(cont().disabled).toBe(false);
   });
 
+  it("starts on the country and class it was given, and sends them on Continue", async () => {
+    open(card({ ...FORM, country: "NG", className: "JSS 2" }));
+
+    expect(country().value).toBe("NG");
+    expect(pressed("JSS 2")).toBe("true");
+    expect(cont().disabled).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
+      "Country: Nigeria (NG). Class: JSS 2.",
+    );
+  });
+
+  it("lets the learner change a class it started on", () => {
+    open(card({ ...FORM, country: "NG", className: "JSS 2" }));
+    choose("JSS 1");
+
+    expect(pressed("JSS 1")).toBe("true");
+    expect(pressed("JSS 2")).toBe("false");
+  });
+
+  it("carries no class of the old country after the country changes", async () => {
+    open(card({ ...FORM, country: "NG", className: "JSS 2" }));
+    fireEvent.change(country(), { target: { value: "SK" } });
+
+    expect(pressed("Grade 7")).toBe("false");
+    expect(cont().disabled).toBe(true);
+    choose("Grade 7");
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
+      "Country: Slovakia (SK). Class: Grade 7.",
+    );
+  });
+
+  it("starts on no class when the country it was given is not one the form lists", () => {
+    open(card({ ...FORM, country: "AQ", className: "JSS 2" }));
+
+    expect(country().value).toBe("");
+    expect(cont().disabled).toBe(true);
+    expect(buttonNames()).toEqual([]);
+  });
+
+  it("asks for the course when it starts on Undergraduate", () => {
+    open(card({ ...FORM, country: "NG", className: "Undergraduate" }));
+
+    expect(screen.getByLabelText("What do you study?")).toBeTruthy();
+    expect(cont().disabled).toBe(true);
+  });
+
+  it("starts on no class when the one it was given is not the country's", () => {
+    open(card({ ...FORM, country: "NG", className: "Grade 7" }));
+
+    expect(country().value).toBe("NG");
+    expect(cont().disabled).toBe(true);
+  });
+
   it("sends the answers as the learner's message when Continue is pressed", async () => {
     open();
     choose("Grade 7");

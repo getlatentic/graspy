@@ -3,13 +3,13 @@ card, and what the server does with the answer."""
 
 from __future__ import annotations
 
-import re
 import uuid
 from collections.abc import Callable
 from functools import cache
 
 from ..education.catalogue import countries, country_name, of_country
 from ..education.route import descriptor
+from .app_written import ANSWER
 from .cards import (
     FORM_DESCRIPTION,
     AboutYou,
@@ -23,10 +23,14 @@ from .context import LearnerContext
 from .details import (
     AFTER_SCHOOL,
     DETAILS_KEPT,
+    NOTHING_NAMED,
+    Named,
     class_named,
     classes_of,
     clean_course,
     kept,
+    name_for_form,
+    preselected,
 )
 from .memory import Exchange
 from .refusal import refusal
@@ -35,23 +39,16 @@ from .reply import Action, Outcome, SetDetails
 # What the model reads of the form it asked: the card is the whole of the question.
 FORM_TOLD = (
     "The app shows the learner a short form as a card below your answer, asking their "
-    "country and class. Write one short line and nothing else with it: no course, "
-    "subject or lesson, never that anything is ready, and never the form's questions "
-    "again. Their answer arrives as their next message."
+    "country and class, starting on the country and class you passed. Write one short "
+    "line and nothing else with it: no course, subject or lesson, never that anything is "
+    "ready, and never the form's questions again. Their answer arrives as their next "
+    "message."
 )
 # The line of a form the model did not ask for.
 DEFAULT_LINE = "First, tell me a little about you."
 # A learner is shown the form this many times while they leave it unanswered; after that the tutor
 # asks in words, once.
 MAX_FORMS = 2
-
-# The message the form sends, in the words the server reads back, whatever the learner's language:
-# "Country: Slovakia (SK). Class: Grade 7." and, after school, "... Class: Undergraduate. Course: Law."
-# Only the code is read: the country's name is the catalogue's, never the text's.
-ANSWER = re.compile(
-    r"Country: .+? \((?P<code>[A-Z]{2})\)\. "
-    r"Class: (?P<class>.+?)(?:\. Course: (?P<course>.+))?\."
-)
 
 
 @cache
@@ -70,29 +67,18 @@ def _class_lists() -> tuple[list[list[str]], dict[str, int]]:
     return lists, list_of
 
 
-def preselected(context: LearnerContext) -> str | None:
-    """Where the form starts, whatever the learner has not confirmed: the country the plan holds,
-    else the one Cloudflare placed the connection in, else the device's guess, and none for a code
-    the catalogue does not have. A country the learner confirmed comes with a class, and then the
-    form is not asked at all."""
-    return next(
-        (
-            code
-            for code in (
-                context.country_code,
-                context.edge_country,
-                context.device_country,
-            )
-            if code in countries()
-        ),
-        None,
-    )
-
-
-def form_for(context: LearnerContext) -> AboutYou:
+def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
+    """The form, starting on the country the learner named, for them to confirm, and ticking the
+    class they named only when a message of theirs names that country and it is where the form
+    starts."""
     lists, list_of = _class_lists()
+    start = preselected(context, named.country_code)
+    ticked = (
+        named.class_name if named.class_said and start == named.country_code else None
+    )
     return AboutYou(
-        country=preselected(context),
+        country=start,
+        class_name=ticked,
         countries=sorted(list_of),
         names={code: country_name(code) for code in list_of},
         class_lists=lists,
@@ -101,8 +87,8 @@ def form_for(context: LearnerContext) -> AboutYou:
     )
 
 
-def form_card(context: LearnerContext) -> DetailsCard:
-    form = form_for(context)
+def form_card(context: LearnerContext, named: Named = NOTHING_NAMED) -> DetailsCard:
+    form = form_for(context, named)
     return DetailsCard(
         tool_input={},
         tool_result=DetailsResult(
@@ -119,20 +105,31 @@ ASKED_ENOUGH = (
 )
 
 
-def ask_about_you_tool(context: LearnerContext) -> Callable[[], dict | Outcome]:
-    def ask_about_you() -> dict | Outcome:
+def ask_about_you_tool(
+    context: LearnerContext, typed: tuple[str, ...] = ()
+) -> Callable[..., dict | Outcome]:
+    def ask_about_you(
+        country: str | None = None, class_name: str | None = None
+    ) -> dict | Outcome:
         """Ask the learner their country and class on one short form shown below
         your answer. Use it when their class is not given and what they want needs
-        it, such as a school subject or a course. The form starts on the country
-        their connection suggests, for them to confirm or change, so never ask
-        their country or class in words, and never their age. Their answer arrives
-        as their next message and the app saves it.
+        it, such as a school subject or a course. Pass only what the learner said
+        about themselves, never about someone else. The form starts on the country
+        and class they said, else on the country their connection suggests, for
+        them to confirm with one tap, so never ask their country or class in words,
+        and never their age. Their answer arrives as their next message and the
+        app saves it.
+
+        Args:
+            country: The country they named, by its English name, e.g. "Nigeria", never an abbreviation. Leave out if they did not.
+            class_name: The class they named, as they said it, e.g. "JSS 2". Leave out if they did not.
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
-        return Outcome(told={"done": FORM_TOLD}, card=form_card(context))
+        named = name_for_form(class_name, country, typed)
+        return Outcome(told={"done": FORM_TOLD}, card=form_card(context, named))
 
     return ask_about_you
 

@@ -35,6 +35,19 @@ export function answerText(form: AboutYou, answers: Answers): string {
 export const classesOf = (form: AboutYou, country: string): string[] =>
   form.classLists[form.classListOf[country]] ?? [];
 
+/** The country the form starts on; none when the form does not list it, and the select then starts
+ * on its placeholder. */
+const startingCountry = (form: AboutYou): string =>
+  form.country && form.countries.includes(form.country) ? form.country : "";
+
+/** The class the form starts on: the one it was given, when the starting country has it. */
+const startingClass = (form: AboutYou): string => {
+  const classes = classesOf(form, startingCountry(form));
+  return form.className && classes.includes(form.className)
+    ? form.className
+    : "";
+};
+
 /** The form's answers. They are sent to the chat once, as the learner's next message, and kept as
  * sent only once the host has taken the message: a form closed while it was being sent opens again
  * for another try. A form answered stays answered, showing what was chosen; one the host refuses
@@ -43,12 +56,8 @@ export function useAboutYou(app: App, viewUUID: string, form: AboutYou) {
   const stateKey = `graspy.details.${viewUUID}`;
   const [answers, setAnswers] = useState<Kept>(() =>
     readViewState(stateKey, isKept, {
-      // A country the form does not list is no country: the select starts on its placeholder.
-      country:
-        form.country && form.countries.includes(form.country)
-          ? form.country
-          : "",
-      className: "",
+      country: startingCountry(form),
+      className: startingClass(form),
       course: "",
       sent: false,
     }),
