@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..learner.record import Where
-from .about_you import ask_about_you_tool
+from .about_you import ANSWER, ask_about_you_tool
 from .cards import (
     ASKING,
     CHOICE_UI,
@@ -39,6 +39,7 @@ from .details import (
 )
 from .lesson_start import start_lesson_tool
 from .passage import give_passage
+from .path_answer import HEAD
 from .practice import give_practice
 from .refusal import refusal
 from .reply import Action, AddPaths, Outcome
@@ -56,6 +57,12 @@ from .turn_policy import admit
 from .workshop import Workshop
 
 Tool = Callable[..., "dict | Outcome"]
+
+
+def written_by_app(message: str) -> bool:
+    """Whether a card wrote the message for the learner, when they tapped it."""
+    text = message.strip()
+    return text.startswith(HEAD) or ANSWER.fullmatch(text) is not None
 
 
 @dataclass(frozen=True)
@@ -76,9 +83,11 @@ class Turn:
     # The learner's messages before this one, which a said country and class are held against.
     earlier_messages: tuple[str, ...] = ()
 
-    def own_words(self) -> str:
-        """Everything the learner has written in this conversation, never the tutor's side."""
-        return "\n".join((*self.earlier_messages, self.message))
+    def own_messages(self) -> tuple[str, ...]:
+        """What the learner wrote in this conversation, one message each: never the tutor's side,
+        and not what a card wrote for them (a form's answer, a path card's "Add to my plan")."""
+        written = (*self.earlier_messages, self.message)
+        return tuple(m for m in written if not written_by_app(m))
 
     def where(self) -> Where:
         return Where(
@@ -138,14 +147,14 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("give_choice", _as_is(give_choice), ui=CHOICE_UI),
     ToolSpec(
         "ask_about_you",
-        lambda turn: ask_about_you_tool(turn.context, turn.own_words()),
+        lambda turn: ask_about_you_tool(turn.context, turn.own_messages()),
         ui=DETAILS_UI,
         listed=False,
         settles_details=True,
     ),
     ToolSpec(
         "set_details",
-        lambda turn: set_details_tool(turn.context, turn.own_words()),
+        lambda turn: set_details_tool(turn.context, turn.own_messages()),
         settles_details=True,
     ),
     ToolSpec(

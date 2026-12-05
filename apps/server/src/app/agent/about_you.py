@@ -76,16 +76,16 @@ def _class_lists() -> tuple[list[list[str]], dict[str, int]]:
 
 
 def preselected(context: LearnerContext, named: str | None = None) -> str | None:
-    """Where the form starts: the country the learner named in this conversation, else the one the
-    plan holds, else the one Cloudflare placed the connection in, else the device's guess, and none
-    for a code the catalogue does not have. A country the learner confirmed comes with a class, and
-    then the form is not asked at all."""
+    """Where the form starts: the country the plan holds, else the one the learner named in this
+    conversation, else the one Cloudflare placed the connection in, else the device's guess, and
+    none for a code the catalogue does not have. The plan's country is never overridden. A country
+    the learner confirmed comes with a class, and then the form is not asked at all."""
     return next(
         (
             code
             for code in (
-                named,
                 context.country_code,
+                named,
                 context.edge_country,
                 context.device_country,
             )
@@ -96,12 +96,19 @@ def preselected(context: LearnerContext, named: str | None = None) -> str | None
 
 
 def form_for(context: LearnerContext, resolved: Resolved = NOTHING_SAID) -> AboutYou:
-    """The form, starting on what the learner said where the catalogue knows it: the country they
-    named, and the class that country has."""
+    """The form, starting on the country the learner named, for them to confirm, and ticking the
+    class they named only when a message of theirs names that country and it is where the form
+    starts."""
     lists, list_of = _class_lists()
+    start = preselected(context, resolved.country_code)
+    ticked = (
+        resolved.class_name
+        if resolved.country_said and start == resolved.country_code
+        else None
+    )
     return AboutYou(
-        country=preselected(context, resolved.country_code),
-        class_name=resolved.class_name,
+        country=start,
+        class_name=ticked,
         countries=sorted(list_of),
         names={code: country_name(code) for code in list_of},
         class_lists=lists,
@@ -131,7 +138,7 @@ ASKED_ENOUGH = (
 
 
 def ask_about_you_tool(
-    context: LearnerContext, own_words: str = ""
+    context: LearnerContext, messages: tuple[str, ...] = ()
 ) -> Callable[..., dict | Outcome]:
     def ask_about_you(
         country: str | None = None, class_name: str | None = None
@@ -146,12 +153,12 @@ def ask_about_you_tool(
         Otherwise their answer arrives as their next message and the app saves it.
 
         Args:
-            country: The country they named, by its English name, e.g. "Nigeria" for "Nigerian". Leave out if they did not.
+            country: The country they named, by its English name, e.g. "Nigeria", never an abbreviation. Leave out if they did not.
             class_name: The class they named, as they said it, e.g. "JSS 2". Leave out if they did not.
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
-        resolved = resolve_said(class_name, country, None, own_words)
+        resolved = resolve_said(class_name, country, None, messages)
         if resolved.has_class:
             return saved_outcome(resolved)
         if not context.forms_due:

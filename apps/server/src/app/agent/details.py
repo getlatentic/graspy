@@ -5,16 +5,15 @@ class then picks the plan's curriculum, and the tutor's stage."""
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import Enum
 
 from ..education.catalogue import code_named, country_name, of_country
 from .context import LearnerContext
 from .course import clean_course
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
+from .said_words import country_said, said_together
 
 # After school the class is a level, and its course says what is studied.
 AFTER_SCHOOL = ("Undergraduate", "Graduate")
@@ -66,7 +65,7 @@ def classes_of(country_code: str) -> list[str]:
 
 
 def set_details_tool(
-    context: LearnerContext, own_words: str = ""
+    context: LearnerContext, messages: tuple[str, ...] = ()
 ) -> Callable[..., dict | Outcome]:
     def set_details(
         class_name: str | None = None,
@@ -82,13 +81,13 @@ def set_details_tool(
 
         Args:
             class_name: Their class as they named it, e.g. "JSS 2", "Grade 5" or "Undergraduate".
-            country: Their country by its English name, e.g. "Nigeria" for "Nigerian" or "Naija".
+            country: Their country by its English name, e.g. "Nigeria", never an abbreviation.
             course: What an undergraduate or graduate studies, e.g. "Accounting".
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
         return saved_outcome(
-            resolve_said(class_name, country, course, own_words), country_alone=True
+            resolve_said(class_name, country, course, messages), country_alone=True
         )
 
     return set_details
@@ -114,8 +113,8 @@ DETAILS_SAVED = (
 
 
 def details_saved(actions: list[Action]) -> bool:
-    """Whether the turn already saves the learner's details."""
-    return any(isinstance(a, SetDetails) for a in actions)
+    """Whether the turn already saves the learner's class, and so their details."""
+    return any(isinstance(a, SetDetails) and a.class_name for a in actions)
 
 
 def saves_class(actions: list[Action]) -> bool:
@@ -126,21 +125,16 @@ def saves_class(actions: list[Action]) -> bool:
     )
 
 
-class Verdict(Enum):
-    SAVED = "saved"
-    REFUSED = "refused"
-    NOTHING_SAID = "nothing said"
-
-
 @dataclass(frozen=True)
 class Resolved:
     """What the learner's words name in the catalogue. The country and class are set whenever they
-    resolve, whether or not they can be saved, so a form can start on them: a class only against a
-    country the learner named. `saved` is set for a SAVED verdict, `why` for a REFUSED one."""
+    resolve, whether or not they can be saved, so a form can start on them. `country_said` is
+    whether a message of the learner's names that country. `saved` is set when the details can be
+    saved, `why` when they cannot; neither when nothing was said."""
 
-    verdict: Verdict
     country_code: str | None = None
     class_name: str | None = None
+    country_said: bool = False
     saved: SetDetails | None = None
     why: str = ""
 
@@ -149,69 +143,71 @@ class Resolved:
         return self.saved is not None and bool(self.saved.class_name)
 
 
-NOTHING_SAID = Resolved(Verdict.NOTHING_SAID)
+NOTHING_SAID = Resolved()
+
+NOT_THEIRS = (
+    "The learner has not said that about themselves. Call ask_about_you with it, so the "
+    "form starts there and they confirm"
+)
 
 
-# The endings that turn a country's name into what its people are called: Nigeria, Nigerian.
-DEMONYM_ENDINGS = "(?:n|ese|ish)?"
-
-
-def in_words(text: str, words: str, ending: str = "") -> bool:
-    """Whether the learner's own words hold what the model passed, as whole words in any case
-    ("SS 1" is found in "ss1" and not in "JSS 1"); `ending` is what may follow its last word."""
-    pattern = (
-        r"(?<!\w)" + r"\s*".join(map(re.escape, text.split())) + ending + r"(?!\w)"
-    )
-    return re.search(pattern, words, re.IGNORECASE) is not None
+def _problem(
+    code: str | None,
+    class_text: str,
+    named: str | None,
+    studies: str,
+    same_message: bool,
+) -> str:
+    """Why what was said cannot be saved, or nothing when it can."""
+    if code is None:
+        return (
+            "That country is not one the app has. Call ask_about_you, so they choose "
+            "it on the form"
+        )
+    if class_text and named is None:
+        return (
+            f"That is not a class of {country_name(code)}. Call ask_about_you, so they "
+            "choose their class on the form"
+        )
+    if not same_message:
+        return NOT_THEIRS
+    if named in AFTER_SCHOOL and not studies:
+        return "Ask what they study, in words, and save it as the course."
+    return ""
 
 
 def resolve_said(
-    class_name: str | None, country: str | None, course: str | None, own_words: str
+    class_name: str | None,
+    country: str | None,
+    course: str | None,
+    messages: tuple[str, ...],
 ) -> Resolved:
     """The one place a said country, class and course are resolved against the catalogue and held
-    against the learner's own messages of this conversation: a country and class are saved only
-    when the learner wrote them, so one about someone else, or the model's own guess, is not."""
+    against the learner's own messages: a country and class are saved only when one message of
+    theirs names the country and holds the class. The country is verified by what the catalogue
+    resolves it to, never by what the model wrote, so a code is as good as a name."""
     klass, land, studies = said(class_name), said(country), clean_course(said(course))
     if not (klass or land):
         return NOTHING_SAID
     code = code_named(land) if land else None
     named = class_named(code, klass) if code and klass else None
-
-    def refused(why: str) -> Resolved:
-        return Resolved(Verdict.REFUSED, code, named, why=why)
-
-    if code is None:
-        return refused(
-            "That country is not one the app has. Ask the learner which country they are in, "
-            "in words, and save it with their class"
-        )
-    if klass and named is None:
-        return refused(
-            f"That is not a class of {country_name(code)}: ask the learner which class "
-            "they are in, in words"
-        )
-    if not (
-        in_words(land, own_words, DEMONYM_ENDINGS)
-        and (not klass or in_words(klass, own_words))
-    ):
-        return refused(
-            "The learner has not said that about themselves. Ask them their country and "
-            "class in words, and save only what they say"
-        )
-    if named in AFTER_SCHOOL and not studies:
-        return refused("Ask what they study, in words, and save it as the course.")
+    named_in_words = code is not None and country_said(code, messages)
+    same_message = code is not None and said_together(code, klass, messages)
+    why = _problem(code, klass, named, studies, same_message)
+    if why:
+        return Resolved(code, named, named_in_words, why=why)
     saved = SetDetails(
         class_name=named or "",
-        country=country_name(code),
+        country=country_name(code or ""),
         course=studies if named in AFTER_SCHOOL else "",
-        country_code=code,
+        country_code=code or "",
     )
-    return Resolved(Verdict.SAVED, code, named, saved)
+    return Resolved(code, named, named_in_words, saved)
 
 
 def saved_outcome(resolved: Resolved, country_alone: bool = False) -> dict | Outcome:
     """What a call that saves details returns: the save, with the learner told what was saved, or
-    the reason the model must ask in words. A country alone is saved only when `country_alone`."""
+    the reason it is not saved. A country alone is saved only when `country_alone`."""
     saved = resolved.saved
     if saved is None or not (saved.class_name or country_alone):
         why = resolved.why or "Say which class or country the learner told you."

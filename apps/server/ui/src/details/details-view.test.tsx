@@ -203,6 +203,14 @@ describe("the About you form", () => {
     );
   });
 
+  it("starts on no class when the country it was given is not one the form lists", () => {
+    open(card({ ...FORM, country: "AQ", className: "JSS 2" }));
+
+    expect(country().value).toBe("");
+    expect(cont().disabled).toBe(true);
+    expect(buttonNames()).toEqual([]);
+  });
+
   it("asks for the course when it starts on Undergraduate", () => {
     open(card({ ...FORM, country: "NG", className: "Undergraduate" }));
 
