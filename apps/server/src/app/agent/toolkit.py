@@ -82,6 +82,8 @@ class Turn:
     made: dict = field(default_factory=dict)
     # The learner's messages before this one, which a said country and class are held against.
     earlier_messages: tuple[str, ...] = ()
+    # Whether the learner has been shown the About you form in this conversation.
+    form_shown: bool = False
 
     def own_messages(self) -> tuple[str, ...]:
         """What the learner wrote in this conversation, one message each: never the tutor's side,
@@ -154,7 +156,9 @@ TOOLS: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         "set_details",
-        lambda turn: set_details_tool(turn.context, turn.own_messages()),
+        lambda turn: set_details_tool(
+            turn.context, turn.own_messages(), turn.form_shown
+        ),
         settles_details=True,
     ),
     ToolSpec(

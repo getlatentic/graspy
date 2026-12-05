@@ -184,6 +184,7 @@ class Tutor:
             earlier_path_in([e.get("card", "") for e in earlier.exchanges]),
             added,
             earlier_messages=tuple(e["message"] for e in history),
+            form_shown=forms_shown(list(earlier.exchanges)) > 0,
         )
         async for item in _answered(this_turn, inputs, verdicts, said, saved):
             if isinstance(item, Answered):

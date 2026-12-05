@@ -259,6 +259,7 @@ def test_the_tutors_tools_only_return_what_the_app_does_and_touch_no_record():
             Turn(
                 context=LearnerContext(empty_plan=True),
                 message="I am in JSS 1 in Nigeria",
+                form_shown=True,
             ),
             outputs,
         )

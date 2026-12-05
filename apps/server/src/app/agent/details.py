@@ -13,7 +13,7 @@ from .context import LearnerContext
 from .course import clean_course
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
-from .said_words import country_said, said_together
+from .said_words import said_together
 
 # After school the class is a level, and its course says what is studied.
 AFTER_SCHOOL = ("Undergraduate", "Graduate")
@@ -32,6 +32,13 @@ DETAILS_KEPT = (
     "The learner's details are already kept, and what they say in a message never "
     "changes them. If they want them changed, tell them to open the You page and "
     "change their details there"
+)
+
+
+FORM_FIRST = (
+    "Nothing is saved from what they wrote before they have seen the form. Call "
+    "ask_about_you with the country and class they said, so it starts there and they "
+    "confirm"
 )
 
 
@@ -65,18 +72,20 @@ def classes_of(country_code: str) -> list[str]:
 
 
 def set_details_tool(
-    context: LearnerContext, messages: tuple[str, ...] = ()
+    context: LearnerContext,
+    messages: tuple[str, ...] = (),
+    form_shown: bool = False,
 ) -> Callable[..., dict | Outcome]:
     def set_details(
         class_name: str | None = None,
         country: str | None = None,
         course: str | None = None,
     ) -> dict | Outcome:
-        """Save the learner's class, country and course when they tell you them in
-        this conversation, so lessons suit them. It only fills in what is not kept
-        yet. Use it only for what the learner said about themselves, in their own
-        words, never for a guess or for someone else; leave out what they did not
-        say. A class of Undergraduate or Graduate needs the course they study.
+        """Save the learner's class, country and course once they have been shown
+        the form and told you them in words instead. It only fills in what is not
+        kept yet. Use it only for what the learner said about themselves, in their
+        own words, never for a guess or for someone else; leave out what they did
+        not say. A class of Undergraduate or Graduate needs the course they study.
         Then say in a few words what you saved.
 
         Args:
@@ -86,9 +95,9 @@ def set_details_tool(
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
-        return saved_outcome(
-            resolve_said(class_name, country, course, messages), country_alone=True
-        )
+        if not form_shown:
+            return refusal(FORM_FIRST)
+        return saved_outcome(resolve_said(class_name, country, course, messages))
 
     return set_details
 
@@ -128,19 +137,15 @@ def saves_class(actions: list[Action]) -> bool:
 @dataclass(frozen=True)
 class Resolved:
     """What the learner's words name in the catalogue. The country and class are set whenever they
-    resolve, whether or not they can be saved, so a form can start on them. `country_said` is
-    whether a message of the learner's names that country. `saved` is set when the details can be
-    saved, `why` when they cannot; neither when nothing was said."""
+    resolve, so a form can start on them; `class_said` is whether one message of the learner's
+    names that country and holds that class, which is what lets a form tick it. `saved` is set
+    when the details can be saved, `why` when they cannot; neither when nothing was said."""
 
     country_code: str | None = None
     class_name: str | None = None
-    country_said: bool = False
+    class_said: bool = False
     saved: SetDetails | None = None
     why: str = ""
-
-    @property
-    def has_class(self) -> bool:
-        return self.saved is not None and bool(self.saved.class_name)
 
 
 NOTHING_SAID = Resolved()
@@ -183,33 +188,33 @@ def resolve_said(
     messages: tuple[str, ...],
 ) -> Resolved:
     """The one place a said country, class and course are resolved against the catalogue and held
-    against the learner's own messages: a country and class are saved only when one message of
-    theirs names the country and holds the class. The country is verified by what the catalogue
+    against the learner's own messages: a class is held to be theirs only when one message of
+    theirs names the country and holds it. The country is verified by what the catalogue
     resolves it to, never by what the model wrote, so a code is as good as a name."""
     klass, land, studies = said(class_name), said(country), clean_course(said(course))
     if not (klass or land):
         return NOTHING_SAID
     code = code_named(land) if land else None
     named = class_named(code, klass) if code and klass else None
-    named_in_words = code is not None and country_said(code, messages)
     same_message = code is not None and said_together(code, klass, messages)
+    class_said = same_message and named is not None
     why = _problem(code, klass, named, studies, same_message)
     if why:
-        return Resolved(code, named, named_in_words, why=why)
+        return Resolved(code, named, class_said, why=why)
     saved = SetDetails(
         class_name=named or "",
         country=country_name(code or ""),
         course=studies if named in AFTER_SCHOOL else "",
         country_code=code or "",
     )
-    return Resolved(code, named, named_in_words, saved)
+    return Resolved(code, named, class_said, saved)
 
 
-def saved_outcome(resolved: Resolved, country_alone: bool = False) -> dict | Outcome:
+def saved_outcome(resolved: Resolved) -> dict | Outcome:
     """What a call that saves details returns: the save, with the learner told what was saved, or
-    the reason it is not saved. A country alone is saved only when `country_alone`."""
+    the reason it is not saved."""
     saved = resolved.saved
-    if saved is None or not (saved.class_name or country_alone):
+    if saved is None:
         why = resolved.why or "Say which class or country the learner told you."
         return refusal(why)
     said_back = ", ".join(filter(None, (saved.country, saved.class_name)))

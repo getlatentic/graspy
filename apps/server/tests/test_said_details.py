@@ -24,10 +24,11 @@ def run(
     context: LearnerContext = NEW,
     said: str = SAID,
     earlier: tuple[str, ...] = (),
+    form_shown: bool = True,
     **arguments,
 ):
     outputs = TurnOutputs()
-    turn = Turn(context, said, earlier_messages=earlier)
+    turn = Turn(context, said, earlier_messages=earlier, form_shown=form_shown)
     tool = next(t for t in tools_for(turn, outputs) if t.__name__ == name)
     return dspy.Tool(tool)(**arguments), outputs
 
@@ -167,7 +168,7 @@ def test_a_bare_code_is_never_a_country_in_the_learners_words():
     resolved = resolve_said("Grade 5", "IN", None, ("I am in Grade 5",))
 
     assert resolved.saved is None
-    assert resolved.country_said is False
+    assert resolved.class_said is False
 
 
 def test_a_code_the_model_passes_is_verified_by_the_countrys_english_name():
@@ -186,7 +187,7 @@ def test_the_country_and_class_must_be_in_the_same_message():
     resolved = resolve_said("SS 1", "Nigeria", None, apart)
 
     assert resolved.saved is None
-    assert resolved.country_said is True
+    assert resolved.class_said is False
     assert (resolved.country_code, resolved.class_name) == ("NG", "SS 1")
     assert said_together("NG", "SS 1", (SAID,))
     assert not said_together("NG", "SS 1", apart)
@@ -212,7 +213,7 @@ def test_a_country_or_class_the_catalogue_lacks_is_refused_toward_the_form():
 # What the check does and does not catch, pinned honestly.
 
 
-def test_a_cousins_class_in_the_same_message_as_the_learners_country_is_not_caught():
+def test_a_cousins_class_in_the_same_message_as_the_learners_country_is_pre_filled():
     said = "my cousin is in Grade 7, teach me fractions. I live in Slovakia"
     resolved = resolve_said("Grade 7", "Slovakia", None, (said,))
 
@@ -225,10 +226,18 @@ def test_a_cousins_class_in_another_message_than_the_country_is_not_saved():
     assert resolve_said("Grade 7", "Slovakia", None, messages).saved is None
 
 
-def test_a_teachers_class_in_the_same_message_as_their_country_is_not_caught():
+def test_a_teachers_class_in_the_same_message_passes_the_check_and_is_saved_after_the_form():
     said = "I'm a teacher in Nigeria teaching JSS 2, help me plan fractions"
 
     assert resolve_said("JSS 2", "Nigeria", None, (said,)).saved is not None
+
+
+def test_a_teachers_class_is_only_pre_filled_for_them_to_confirm():
+    said = "I'm a teacher in Nigeria teaching JSS 2, help me plan fractions"
+
+    form = formed(NEW, "Nigeria", "JSS 2", said)
+
+    assert (form.country, form.class_name) == ("NG", "JSS 2")
 
 
 def test_a_class_nowhere_in_the_learners_words_is_not_saved():
@@ -283,13 +292,21 @@ def test_the_answer_a_form_wrote_is_not_a_source_for_the_class():
 # The tools.
 
 
-def test_a_country_and_class_the_learner_said_are_saved_with_no_form():
-    told, outputs = run("ask_about_you", country="Nigeria", class_name="SS 1")
+def test_a_country_and_class_the_learner_said_start_the_form_and_save_nothing():
+    _, outputs = run("ask_about_you", country="Nigeria", class_name="SS 1")
 
-    assert outputs.cards == []
-    assert outputs.actions == [SS_1]
-    assert "Nigeria, SS 1" in told["done"]
-    assert "You page" in told["done"]
+    assert outputs.actions == []
+    form = shown(outputs)
+    assert (form.country, form.class_name) == ("NG", "SS 1")
+
+
+def test_nothing_is_saved_from_what_they_wrote_before_the_form_has_been_shown():
+    told, outputs = run(
+        "set_details", form_shown=False, country="Nigeria", class_name="SS 1"
+    )
+
+    assert "ask_about_you" in told["error"]
+    assert outputs.actions == []
 
 
 def test_a_country_and_class_not_in_the_learners_words_show_the_form_on_the_country():
@@ -379,26 +396,26 @@ def test_details_already_kept_win_over_a_country_and_class_said():
         assert outputs.actions == [] and outputs.cards == []
 
 
-def test_a_country_and_class_said_are_saved_even_when_the_form_was_shown_enough():
+def test_a_form_shown_enough_is_not_shown_again_whatever_was_said():
     spent = NEW.model_copy(update={"forms_due": False})
-    _, saved = run("ask_about_you", spent, country="Nigeria", class_name="SS 1")
-    told, shown_again = run(
-        "ask_about_you", spent, country="Nigeria", class_name="JSS 2"
-    )
 
-    assert saved.actions == [SS_1] and saved.cards == []
+    told, outputs = run("ask_about_you", spent, country="Nigeria", class_name="SS 1")
+
     assert "words" in told["error"]
-    assert shown_again.cards == []
+    assert outputs.cards == [] and outputs.actions == []
 
 
 def tools_of(outputs: TurnOutputs, said: str = SAID) -> dict[str, dspy.Tool]:
-    return {t.__name__: dspy.Tool(t) for t in tools_for(Turn(NEW, said), outputs)}
+    return {
+        t.__name__: dspy.Tool(t)
+        for t in tools_for(Turn(NEW, said, form_shown=True), outputs)
+    }
 
 
 def test_a_second_details_call_in_the_turn_is_refused_after_a_save_with_a_class():
     outputs = TurnOutputs()
     tools = tools_of(outputs)
-    tools["ask_about_you"](country="Nigeria", class_name="SS 1")
+    tools["set_details"](country="Nigeria", class_name="SS 1")
 
     again = tools["ask_about_you"](country="Nigeria", class_name="SS 1")
     other = tools["set_details"](country="Nigeria", class_name="SS 1")
@@ -426,7 +443,7 @@ def test_a_country_saved_alone_does_not_block_the_class_or_the_form():
     assert [a.class_name for a in other.actions] == [""]
 
 
-async def test_a_no_form_save_in_a_turn_the_safety_check_ends_is_not_kept(monkeypatch):
+async def test_a_turn_the_safety_check_ends_keeps_nothing_the_model_passed(monkeypatch):
     from app.agent import safety_judge
 
     async def unsafe(sentence, before, said):
@@ -478,7 +495,7 @@ async def test_the_tutor_does_not_pair_a_country_and_a_class_across_messages():
 
     assert reply.actions == []
     form = reply.cards[0].tool_result.structured_content
-    assert (form.country, form.class_name) == ("NG", "SS 1")
+    assert (form.country, form.class_name) == ("NG", None)
 
 
 async def test_the_tutor_refuses_a_country_and_class_no_message_of_the_learner_holds():

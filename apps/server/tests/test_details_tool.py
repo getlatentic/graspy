@@ -17,7 +17,7 @@ def run(name: str, context: LearnerContext = NIGERIA, **arguments):
     said = " ".join(v for v in arguments.values() if isinstance(v, str))
     tool = next(
         tool
-        for tool in tools_for(Turn(context, said), outputs)
+        for tool in tools_for(Turn(context, said, form_shown=True), outputs)
         if tool.__name__ == name
     )
     return dspy.Tool(tool)(**arguments), outputs

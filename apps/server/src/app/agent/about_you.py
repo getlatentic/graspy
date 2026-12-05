@@ -30,7 +30,6 @@ from .details import (
     clean_course,
     kept,
     resolve_said,
-    saved_outcome,
 )
 from .memory import Exchange
 from .refusal import refusal
@@ -103,7 +102,7 @@ def form_for(context: LearnerContext, resolved: Resolved = NOTHING_SAID) -> Abou
     start = preselected(context, resolved.country_code)
     ticked = (
         resolved.class_name
-        if resolved.country_said and start == resolved.country_code
+        if resolved.class_said and start == resolved.country_code
         else None
     )
     return AboutYou(
@@ -148,9 +147,9 @@ def ask_about_you_tool(
         it, such as a school subject or a course. Pass only what the learner said
         about themselves, never about someone else. The form starts on the country
         and class they said, else on the country their connection suggests, for
-        them to confirm or change, so never ask their country or class in words,
-        and never their age. When they said both, it saves them and shows no form.
-        Otherwise their answer arrives as their next message and the app saves it.
+        them to confirm with one tap, so never ask their country or class in words,
+        and never their age. Their answer arrives as their next message and the
+        app saves it.
 
         Args:
             country: The country they named, by its English name, e.g. "Nigeria", never an abbreviation. Leave out if they did not.
@@ -159,8 +158,6 @@ def ask_about_you_tool(
         if kept(context):
             return refusal(DETAILS_KEPT)
         resolved = resolve_said(class_name, country, None, messages)
-        if resolved.has_class:
-            return saved_outcome(resolved)
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
         return Outcome(told={"done": FORM_TOLD}, card=form_card(context, resolved))

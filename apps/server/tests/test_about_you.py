@@ -77,7 +77,9 @@ def run(name: str, context: LearnerContext, **arguments):
     outputs = TurnOutputs()
     said = " ".join(v for v in arguments.values() if isinstance(v, str))
     tool = next(
-        t for t in tools_for(Turn(context, said), outputs) if t.__name__ == name
+        t
+        for t in tools_for(Turn(context, said, form_shown=True), outputs)
+        if t.__name__ == name
     )
     return dspy.Tool(tool)(**arguments), outputs
 
@@ -296,7 +298,33 @@ async def test_a_learner_whose_class_is_known_is_never_given_the_form():
     assert reply.cards == []
 
 
-async def test_a_class_the_model_saves_in_words_needs_no_form():
+async def test_a_class_the_model_saves_in_words_after_the_form_needs_no_new_form():
+    memory = InMemoryConversationStore()
+    await memory.append(
+        "c",
+        Exchange(
+            message="Hi",
+            answer="First, tell me a little about you.",
+            card=form_card(NEW).describe(),
+        ),
+    )
+
+    reply = await reply_to(
+        NEW,
+        [
+            step("set_details", class_name="JSS 2", country="Nigeria"),
+            DONE,
+            say("Thanks."),
+        ],
+        "I am in JSS 2 in Nigeria",
+        memory,
+    )
+
+    assert reply.cards == []
+    assert [a.type for a in reply.actions] == ["set_details"]
+
+
+async def test_a_class_the_model_would_save_before_the_form_is_shown_opens_the_form():
     reply = await reply_to(
         NEW,
         [
@@ -307,8 +335,8 @@ async def test_a_class_the_model_saves_in_words_needs_no_form():
         "I am in JSS 2 in Nigeria",
     )
 
-    assert reply.cards == []
-    assert [a.type for a in reply.actions] == ["set_details"]
+    assert [type(c) for c in reply.cards] == [DetailsCard]
+    assert reply.actions == []
 
 
 # The answer.

@@ -9,11 +9,12 @@ from stand_in import stand_in
 from test_tutor import CARD_ANSWERS, finish
 from workshops import FakePlanner, keeping, workshop
 
+from app.agent.about_you import form_card
 from app.agent.answer_gate import AnswerGate
 from app.agent.cards import ChoiceCard, DetailsCard, PathCard, PracticeCard
 from app.agent.context import LearnerContext, SubjectRef
 from app.agent.decision import WAITING, WITHDRAWN
-from app.agent.memory import InMemoryConversationStore
+from app.agent.memory import Exchange, InMemoryConversationStore
 from app.agent.reply import SetDetails
 from app.agent.toolkit import Turn, TurnOutputs, tools_for
 from app.agent.tutor import Tutor, TutorReply
@@ -44,7 +45,8 @@ class Built:
         self.tools = {
             t.__name__: dspy.Tool(t)
             for t in tools_for(
-                Turn(context, LEARNER_SAYS, workshop=workshop()), self.outputs
+                Turn(context, LEARNER_SAYS, workshop=workshop(), form_shown=True),
+                self.outputs,
             )
         }
 
@@ -84,7 +86,8 @@ def test_a_path_is_not_planned_for_a_turn_whose_question_waits():
     tools = {
         t.__name__: dspy.Tool(t)
         for t in tools_for(
-            Turn(PLANNED, LEARNER_SAYS, workshop=workshop(planner)), outputs
+            Turn(PLANNED, LEARNER_SAYS, workshop=workshop(planner), form_shown=True),
+            outputs,
         )
     }
 
@@ -229,12 +232,18 @@ def say(answer: str) -> dict:
     return finish(answer)[1]
 
 
-async def reply_to(context: LearnerContext, script: list[dict]) -> TutorReply:
+async def reply_to(
+    context: LearnerContext,
+    script: list[dict],
+    memory: InMemoryConversationStore | None = None,
+) -> TutorReply:
     _, model = stand_in(script)
     with model:
         items = [
             item
-            async for item in Tutor(InMemoryConversationStore(), FakePlanner()).stream(
+            async for item in Tutor(
+                memory or InMemoryConversationStore(), FakePlanner()
+            ).stream(
                 "c",
                 "Machine learning for students. I am in SS 2 in Nigeria",
                 context,
@@ -276,7 +285,12 @@ async def test_the_choice_wins_whichever_order_the_model_calls_in():
     assert reply.actions == []
 
 
-async def test_the_tap_on_the_class_saves_it_and_offers_the_course_in_one_reply():
+async def test_the_class_said_after_the_form_saves_and_offers_the_course_in_one_reply():
+    memory = InMemoryConversationStore()
+    await memory.append(
+        "c",
+        Exchange(message="Hi", answer="First.", card=form_card(NEW).describe()),
+    )
     reply = await reply_to(
         NEW,
         [
@@ -285,6 +299,7 @@ async def test_the_tap_on_the_class_saves_it_and_offers_the_course_in_one_reply(
             DONE,
             say("Thanks. Here is the path to machine learning."),
         ],
+        memory,
     )
 
     assert [a.type for a in reply.actions] == ["set_details"]
