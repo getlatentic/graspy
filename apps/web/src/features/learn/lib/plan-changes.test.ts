@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TutorAction } from "@/lib/a2a/reply-data";
 import type { ChatThread } from "@/lib/chat-db";
 import { PlanChanges, PlanChangeUnconfirmed } from "./plan-changes";
@@ -11,6 +11,10 @@ const SECOND: TutorAction = {
   subject: "Maths",
 };
 const never = () => new Promise<void>(() => {});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("the plan changes of a turn", () => {
   it("still carries out the actions after one that failed, and reports the failure", async () => {
@@ -49,14 +53,38 @@ describe("the plan changes of a turn", () => {
   });
 
   it("waits for a change once, not once for each thing that waits", async () => {
+    vi.useFakeTimers();
     const changes = new PlanChanges(never, THREAD, 40);
     changes.hand([FIRST]);
 
-    const started = Date.now();
-    await changes.settled();
-    await changes.settled();
-    await changes.settled();
+    const first = changes.settled();
+    await vi.advanceTimersByTimeAsync(40);
+    await first;
 
-    expect(Date.now() - started).toBeLessThan(120);
+    // No timer is advanced from here: a second wait on the same change would never end.
+    await changes.settled();
+    await changes.settled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not call a change unconfirmed that finished after the wait ran out", async () => {
+    vi.useFakeTimers();
+    let finish = () => {};
+    const changes = new PlanChanges(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+      THREAD,
+      40,
+    );
+    const held = changes.carryOut([FIRST]);
+    const unconfirmed = expect(held).rejects.toBeInstanceOf(
+      PlanChangeUnconfirmed,
+    );
+    await vi.advanceTimersByTimeAsync(40);
+    await unconfirmed;
+
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(changes.carryOut([])).resolves.toBeUndefined();
   });
 });

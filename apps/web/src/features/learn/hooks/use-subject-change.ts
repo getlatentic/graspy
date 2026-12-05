@@ -5,6 +5,7 @@ import { useI18n } from "@/lib/i18n-context";
 import { SUBJECTS_PATH } from "@/lib/learn-paths";
 import { changeSubjects } from "../lib/change-subjects";
 import { namesAfter } from "../lib/curriculum-edit";
+import { safeNote } from "../lib/safe-note";
 import type { ActionOf } from "./use-chat-plan-edits";
 import type { LearnerPlan } from "./use-learner-plan";
 
@@ -38,13 +39,17 @@ export function useSubjectChange({
       setChanging(true);
       try {
         await applyCurriculum(await changeSubjects(current, names));
-        await onDone(t("chat.subjectsChanged"), {
+      } catch (error) {
+        console.error("Changing subjects from the chat failed:", error);
+        await safeNote(onFailure)(t("chat.planChangeFailed"));
+        setChanging(false);
+        return;
+      }
+      try {
+        await safeNote(onDone)(t("chat.subjectsChanged"), {
           label: t("chat.seeSubjects"),
           to: SUBJECTS_PATH,
         });
-      } catch (error) {
-        console.error("Changing subjects from the chat failed:", error);
-        await onFailure(t("chat.planChangeFailed"));
       } finally {
         setChanging(false);
       }

@@ -214,3 +214,5 @@ def test_the_start_line_is_left_out_when_no_topic_was_kept():
     told = describe_added(AddPaths(paths=[]))
 
     assert "We'll begin with" not in told
+    assert "say so in your reply" not in told
+    assert not told.rstrip().endswith(":")

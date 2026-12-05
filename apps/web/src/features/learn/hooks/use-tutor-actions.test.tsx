@@ -10,6 +10,9 @@ import { buildCurriculum } from "../lib/curriculum-accumulator";
 import { MAX_SUBJECTS, topicLevel } from "../lib/curriculum-edit";
 import { useTutorActions } from "./use-tutor-actions";
 
+const { changedSubjects } = vi.hoisted(() => ({ changedSubjects: vi.fn() }));
+vi.mock("../lib/change-subjects", () => ({ changeSubjects: changedSubjects }));
+
 const MATHS = { name: "Mathematics", slug: "mathematics" };
 const CURRICULUM = buildCurriculum({
   country: "NG",
@@ -353,6 +356,53 @@ describe("two writing actions in one reply", () => {
       "Surds",
       "Indices",
     ]);
+  });
+});
+
+describe("a note that could not be written", () => {
+  const unwritable = () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    return new Error("the chat store is full");
+  };
+
+  it("does not make a kept plan change a failed one", async () => {
+    const mounted = mount();
+    mounted.onDone.mockRejectedValue(unwritable());
+
+    await act(() => mounted.actions().carryOut([adding(REAL_ANALYSIS)]));
+
+    expect(mounted.applyCurriculum).toHaveBeenCalledOnce();
+    expect(mounted.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("does not say the subjects did not change when they did", async () => {
+    changedSubjects.mockResolvedValue(CURRICULUM);
+    const mounted = mount();
+    mounted.onDone.mockRejectedValue(unwritable());
+
+    await act(() =>
+      mounted
+        .actions()
+        .carryOut([{ type: "change_subjects", add: ["Physics"], remove: [] }]),
+    );
+
+    expect(mounted.applyCurriculum).toHaveBeenCalledOnce();
+    expect(mounted.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("still says the subjects did not change when they did not", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    changedSubjects.mockRejectedValue(new Error("no topics"));
+    const mounted = mount();
+
+    await act(() =>
+      mounted
+        .actions()
+        .carryOut([{ type: "change_subjects", add: ["Physics"], remove: [] }]),
+    );
+
+    expect(mounted.applyCurriculum).not.toHaveBeenCalled();
+    expect(mounted.onFailure).toHaveBeenCalledWith("chat.planChangeFailed");
   });
 });
 

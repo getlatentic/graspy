@@ -187,6 +187,28 @@ describe("followTurn", () => {
     expect(opened.map((open) => open.after)).toEqual([1, 3, 5]);
   });
 
+  it("moves past a frame of a kind it does not know, as if it were not there", async () => {
+    const whole = await uninterrupted();
+    const newer = (): Link => ({
+      async *frames(cursor) {
+        for (const frame of after(cursor)) {
+          if (frame.kind === "turn.finished") {
+            yield { seq: 10, prev: frame.prev, kind: "unknown" } as Frame;
+            yield { ...frame, prev: 10 };
+          } else {
+            yield frame;
+          }
+        }
+      },
+    });
+
+    const run = follow(newer);
+    const finished = await run.done;
+
+    expect(run.page.shown()).toEqual(whole.shown);
+    expect(finished).toMatchObject({ status: "ok" });
+  });
+
   it("applies a frame sent twice once", async () => {
     const whole = await uninterrupted();
     const doubled = (): Link => ({

@@ -6,6 +6,7 @@ import type { CurriculumData } from "@/lib/curriculum-record";
 import { useI18n, type Translate } from "@/lib/i18n-context";
 import { MAX_SUBJECTS, withPaths, withTopic } from "../lib/curriculum-edit";
 import { rebuildRequest } from "../lib/curriculum-request";
+import { safeNote } from "../lib/safe-note";
 import { lessonPath, subjectPath } from "@/lib/learn-paths";
 import type { LearnerPlan } from "./use-learner-plan";
 
@@ -36,10 +37,12 @@ const lessonLink = (
 });
 
 function planEdits(
-  { read, applyCurriculum, regenerate, onDone, onFailure }: PlanEditDeps,
+  { read, applyCurriculum, regenerate, ...notes }: PlanEditDeps,
   t: Translate,
   navigate: NavigateFunction,
 ) {
+  const onDone = safeNote(notes.onDone);
+  const onFailure = safeNote(notes.onFailure);
   return {
     openTopic: ({ topic, subjectSlug, topicIndex }: ActionOf<"open_topic">) =>
       onDone(

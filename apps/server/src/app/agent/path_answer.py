@@ -34,8 +34,11 @@ ADDED_TOLD = (
     "lesson, which takes a little while, and a button to open it appears below only when it is "
     "done. Never say it is ready before it returns, and never send them to it: they open it when "
     "they choose. Never ask which to start with. If they named a topic of their own, start that "
-    "one and say nothing of the order. Otherwise start the first, as the path is in the order to "
-    "learn it, and say so in your reply: {line} (write it in their language)"
+    "one and say nothing of the order."
+)
+START_FIRST = (
+    " Otherwise start the first, as the path is in the order to learn it, and say so in your "
+    "reply: {line} (write it in their language)"
 )
 START_LINE = "We'll begin with {topic}, the first of your {count}."
 
@@ -170,4 +173,5 @@ def describe_added(added: AddPaths) -> str:
     )
     steps = [step for path in added.paths for step in path.steps]
     line = START_LINE.format(topic=steps[0].title, count=len(steps)) if steps else ""
-    return ADDED_TOLD.format(chosen=chosen, line=line)
+    told = ADDED_TOLD.format(chosen=chosen)
+    return told + START_FIRST.format(line=line) if line else told

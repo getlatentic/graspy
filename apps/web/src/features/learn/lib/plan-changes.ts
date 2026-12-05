@@ -28,6 +28,7 @@ export class PlanChanges {
   // Never rejects: a failure is kept in `failure`.
   private pending: Promise<void> = Promise.resolve();
   private failure: unknown = null;
+  private outstanding = 0;
   private stalled = false;
 
   constructor(carry: CarryOut, thread: ChatThread, holdMs = PLAN_HOLD_MS) {
@@ -46,6 +47,7 @@ export class PlanChanges {
       fresh.push(action);
     }
     if (fresh.length > 0) {
+      this.outstanding += 1;
       this.pending = this.pending.then(() => this.run(fresh));
     }
   }
@@ -69,11 +71,15 @@ export class PlanChanges {
       await this.carry(actions, this.thread);
     } catch (error) {
       this.failure ??= error;
+    } finally {
+      this.outstanding -= 1;
     }
   }
 
-  /** False when the wait ran out; a plan that stalled once is not waited for again. */
+  /** False when the wait ran out with a change still running; a plan that stalled once is not
+   * waited for again, but a change that finished since counts as finished. */
   private async within(): Promise<boolean> {
+    if (this.outstanding === 0) return true;
     if (this.stalled) return false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ran = await Promise.race([
