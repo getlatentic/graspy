@@ -15,13 +15,7 @@ from .context import LearnerContext
 from .course import clean_course
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
-from .said_words import (
-    countries_in,
-    country_said,
-    phrase_said,
-    said_together,
-    said_with_country_misspelt,
-)
+from .said_words import countries_in, country_said, phrase_said, said_together
 
 # After school the class is a level, and its course says what is studied.
 AFTER_SCHOOL = ("Undergraduate", "Graduate")
@@ -195,8 +189,7 @@ def preselected(context: LearnerContext, named: str | None = None) -> str | None
 @dataclass(frozen=True)
 class Named:
     """What the learner's words name in the catalogue, for the form to start on. `class_said` is
-    whether one message of theirs names the country and holds the class, which is what lets the
-    form tick the class."""
+    whether a message of theirs holds the class, which is what lets the form tick it."""
 
     country_code: str | None = None
     class_name: str | None = None
@@ -214,19 +207,15 @@ def name_for_form(
     stage: str | None = None,
 ) -> Named:
     """The country, class and stage the model passed, resolved against the catalogue and held against
-    what the learner typed: a class is ticked only when one message names its country and holds it, or
-    when it is said with the country misspelt."""
+    what the learner typed: a class is ticked only when a message of theirs holds it. The form is
+    always shown for them to confirm, so the country the model resolved is not held to their spelling."""
     klass, land = one_line(class_name), one_line(country)
     code = code_named(land) if land else None
     named = class_named(code, klass) if code and klass else None
     return Named(
         code,
         named,
-        named is not None
-        and (
-            said_together(code, klass, typed)
-            or said_with_country_misspelt(code, klass, typed)
-        ),
+        named is not None and phrase_said(klass, typed),
         stage_named(stage),
     )
 
