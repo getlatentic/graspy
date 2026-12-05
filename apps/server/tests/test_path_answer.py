@@ -192,3 +192,5 @@ def test_the_tutor_is_told_what_was_chosen_and_to_start_one_lesson_and_not_to_sa
     assert "Real analysis (Limits, Sequences)" in told
     assert "start_lesson" in told
     assert "Never say it is ready before it returns" in told
+    assert "We'll begin with Limits, the first of your 2." in told
+    assert "Never ask which to start with" in told

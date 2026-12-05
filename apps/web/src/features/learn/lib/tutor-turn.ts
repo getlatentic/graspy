@@ -64,7 +64,8 @@ export async function runTurn(
   try {
     const thread = await deps.ensureThread(request.scope);
     events.onThread(thread.id);
-    shown = new StreamingMessage(deps.store, thread.id, deps.save);
+    const changes = new PlanChanges(deps.carryOut, thread);
+    shown = new StreamingMessage(deps.store, thread.id, deps.save, changes);
     const unanswered = unansweredIn(deps.store.messagesOf(thread.id));
     await deps.store.addMessage(questionOf(thread.id, request));
     const reply = await askTutor(
@@ -73,6 +74,7 @@ export async function runTurn(
       deps,
       events,
       shown,
+      changes,
     );
     await deps.recordTurn(thread.id, {
       agentContextId: reply.contextId,
@@ -84,7 +86,7 @@ export async function runTurn(
       ...(card ? { card } : {}),
       ...(reply.stopped ? { stopped: true } : {}),
     });
-    if (reply.actions.length > 0) await deps.carryOut(reply.actions, thread);
+    await changes.carryOut(reply.actions);
   } catch (error) {
     await failed(error, shown, deps.store, request.t);
   } finally {
@@ -92,10 +94,51 @@ export async function runTurn(
   }
 }
 
-/** Questions whose turns failed, so the tutor never read them. */
+/** What the learner's own answer changes in their plan reaches the page before the tutor's words,
+ * and again in the finished reply. Each action is carried out once, in the order it arrived, and
+ * what comes after waits for what came before. */
+class PlanChanges {
+  private readonly carried = new Set<string>();
+  private pending: Promise<void> = Promise.resolve();
+  private readonly carry: TurnDeps["carryOut"];
+  private readonly thread: ChatThread;
+
+  constructor(carry: TurnDeps["carryOut"], thread: ChatThread) {
+    this.carry = carry;
+    this.thread = thread;
+  }
+
+  /** Resolves when everything handed over is carried out; rejects if any carrying out failed. */
+  carryOut(actions: readonly TutorAction[]): Promise<void> {
+    const fresh: TutorAction[] = [];
+    for (const action of actions) {
+      const key = JSON.stringify(action);
+      if (this.carried.has(key)) continue;
+      this.carried.add(key);
+      fresh.push(action);
+    }
+    if (fresh.length > 0) {
+      this.pending = this.pending.then(() => this.carry(fresh, this.thread));
+      // Surfaces where the turn waits for its end, not as an unhandled rejection.
+      this.pending.catch(() => undefined);
+    }
+    return this.pending;
+  }
+
+  /** Resolves when what was handed over so far is carried out, whether or not it worked. */
+  settled(): Promise<void> {
+    return this.pending.catch(() => undefined);
+  }
+}
+
+/** Questions whose turns failed, so the tutor never read them. A note the app wrote is not an
+ * answer: it can come before the tutor's reply. */
 function unansweredIn(messages: readonly ChatMessage[]): string[] {
   const answered = messages.findLastIndex(
-    (message) => message.sender === "ai" && message.type !== "error",
+    (message) =>
+      message.sender === "ai" &&
+      message.type !== "error" &&
+      message.type !== "complete",
   );
   return messages
     .slice(answered + 1)
@@ -119,6 +162,7 @@ async function askTutor(
   deps: TurnDeps,
   events: TurnEvents,
   shown: StreamingMessage,
+  changes: PlanChanges,
 ): Promise<TutorReply> {
   const ask = deps.ask ?? askTurn;
   return ask(
@@ -132,6 +176,7 @@ async function askTutor(
     {
       signal: events.signal,
       onActivity: events.onActivity,
+      onActions: (actions) => void changes.carryOut(actions),
       onReconnecting: events.onReconnecting,
       onDelta: (delta) => {
         events.onActivity(null);
@@ -185,27 +230,39 @@ class StreamingMessage {
   readonly threadId: string;
   private readonly store: Store;
   private readonly save: typeof saveChatMessage;
+  private readonly changes: PlanChanges;
   private text = "";
   private created: Promise<ChatMessage> | null = null;
   private frame: number | null = null;
+  private finished = false;
 
-  constructor(store: Store, threadId: string, save = saveChatMessage) {
+  constructor(
+    store: Store,
+    threadId: string,
+    save: typeof saveChatMessage | undefined,
+    changes: PlanChanges,
+  ) {
     this.store = store;
     this.threadId = threadId;
-    this.save = save;
+    this.save = save ?? saveChatMessage;
+    this.changes = changes;
   }
 
+  /** The words show after the plan changes the learner's answer made, which the app has already
+   * said in a note. */
   append(delta: string) {
     this.text += delta;
-    this.created ??= this.store.addMessage(
-      {
-        threadId: this.threadId,
-        type: "system",
-        content: this.text,
-        sender: "ai",
-        metadata: { streaming: true },
-      },
-      { persist: false },
+    this.created ??= this.changes.settled().then(() =>
+      this.store.addMessage(
+        {
+          threadId: this.threadId,
+          type: "system",
+          content: this.text,
+          sender: "ai",
+          metadata: { streaming: true },
+        },
+        { persist: false },
+      ),
     );
     this.frame ??= requestAnimationFrame(this.flush);
   }
@@ -215,11 +272,14 @@ class StreamingMessage {
     this.frame ??= requestAnimationFrame(this.flush);
   }
 
-  /** Null `answer` keeps what streamed. */
+  /** Null `answer` keeps what streamed. The answer is kept once: a turn that fails after it was
+   * kept does not keep it again. */
   async finish(answer: string | null, metadata: ChatMessageMetadata) {
     this.dispose();
     const kept = (answer ?? this.text).trim();
-    if (!kept) return;
+    if (!kept || this.finished) return;
+    this.finished = true;
+    await this.changes.settled();
     const message: NewChatMessage = {
       threadId: this.threadId,
       type: "system",

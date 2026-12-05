@@ -54,6 +54,11 @@ async def relay_events(updater: TaskUpdater, events: AsyncIterator[Event]) -> di
                 [new_data_part({"activity": event.data["tool"]})]
             )
             await updater.update_status(TaskState.TASK_STATE_WORKING, message=activity)
+        elif event.kind == kinds.ACTIONS:
+            ready = updater.new_agent_message(
+                [new_data_part({"actions": event.data["actions"]})]
+            )
+            await updater.update_status(TaskState.TASK_STATE_WORKING, message=ready)
         elif event.kind == kinds.TURN_FINISHED:
             if event.data.get("status") in ("ok", "stopped"):
                 return event.data["reply"]

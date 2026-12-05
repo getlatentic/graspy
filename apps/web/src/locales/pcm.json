@@ -63,6 +63,8 @@
     "pathsFull": "A plan holds at most {count} subjects.",
     "pathReplaced": "Another path don replace this one.",
     "pathAnswer": "Add am to my plan: {subjects} ({count})",
+    "formAnswer": "{country} · {className}",
+    "formAnswerCourse": "{country} · {className} · {course}",
     "stop": "Stop",
     "jumpToLatest": "Go to the latest message",
     "activity": {

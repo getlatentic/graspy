@@ -63,6 +63,8 @@
     "pathsFull": "A plan holds at most {count} subjects.",
     "pathReplaced": "حلّ محلّه المسار المحدَّث.",
     "pathAnswer": "أضف إلى خطتي: {subjects} ({count})",
+    "formAnswer": "{country} · {className}",
+    "formAnswerCourse": "{country} · {className} · {course}",
     "stop": "إيقاف",
     "jumpToLatest": "انتقل إلى أحدث رسالة",
     "activity": {

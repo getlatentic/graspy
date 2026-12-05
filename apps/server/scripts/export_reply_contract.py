@@ -163,12 +163,15 @@ CHOICE = give_choice(
 ABOUT_YOU = AboutYou(
     country="NG",
     class_name="JSS 2",
+    stage="high_school",
     countries=["NG", "SK"],
     names={"NG": "Nigeria", "SK": "Slovakia"},
     class_lists=[
         ["JSS 1", "JSS 2", "Undergraduate", "Graduate"],
         ["Grade 1", "Grade 2", "Undergraduate", "Graduate"],
     ],
+    stages=["early_years", "primary", "high_school", "university"],
+    class_stage_counts=[[0, 0, 2, 2], [0, 2, 0, 2]],
     class_list_of={"NG": 0, "SK": 1},
     after_school=["Undergraduate", "Graduate"],
 )

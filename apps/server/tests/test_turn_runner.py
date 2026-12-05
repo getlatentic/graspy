@@ -5,7 +5,10 @@ import asyncio
 
 import pytest
 
+from app.agent.cards import PathStep
+from app.agent.reply import AddedPath, AddPaths
 from app.agent.streaming import (
+    ActionsReady,
     AnswerDelta,
     AnswerRestart,
     SkillLoaded,
@@ -151,6 +154,31 @@ async def test_a_turn_is_run_and_finished_with_its_reply(log, clock, alarm):
     finished = events[-1][1]
     assert finished["status"] == "ok" and finished["reply"]["answer"] == "Yes."
     assert script.called == [(JOB, "t1")]
+
+
+async def test_what_the_learners_answer_changes_is_kept_before_the_words(
+    log, clock, alarm
+):
+    chosen = AddPaths(
+        paths=[
+            AddedPath(
+                subject="Real analysis",
+                goal="Real analysis",
+                slug="real-analysis",
+                steps=[PathStep(title="Limits", level="SS 3")],
+            )
+        ]
+    )
+    await begin(log, clock)
+    script = Script([ActionsReady((chosen,)), AnswerDelta("Thanks"), REPLY])
+
+    await run_to_the_end(runner_for(log, clock, alarm, script), clock)
+
+    events = await seen(log)
+    assert kinds_seen(events)[1:4] == ["turn.resumed", "actions", "text"]
+    kept = events[2][1]["actions"]
+    assert kept[0]["type"] == "add_paths"
+    assert kept[0]["paths"][0]["slug"] == "real-analysis"
 
 
 async def test_a_finished_turn_asks_for_nothing_more(log, clock, alarm):

@@ -16,7 +16,16 @@ export interface ToolResult<C> {
   _meta: {
     viewUUID: string;
     where?: Where | null;
+    /** Added by the host to a form the learner has answered, from the conversation: what they chose. */
+    answered?: FormAnswer | null;
   };
+}
+
+/** What the learner chose on the "About you" form. */
+export interface FormAnswer {
+  country: string;
+  className: string;
+  course: string;
 }
 
 interface Choices {
@@ -55,6 +64,13 @@ export interface AboutYou {
   /** The class the form starts on, one of that country's; the learner confirms or changes it.
    * Absent on a form kept before it was sent. */
   className?: string | null;
+  /** The stage of school the learner named: only that stage's classes are shown, the rest one
+   * press away. Absent or null narrows nothing. */
+  stage?: string | null;
+  /** The stages in school order, and for each of `classLists` how many of its classes each stage
+   * has, in that order. Absent on a form kept before they were sent. */
+  stages?: string[];
+  classStageCounts?: number[][];
   countries: string[];
   /** Each country's English name, as the catalogue writes it. */
   names: Record<string, string>;
@@ -205,6 +221,17 @@ export function helpOf(value: unknown): Help | null {
 const isTexts = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(isText);
 
+export function isFormAnswer(value: unknown): value is FormAnswer {
+  const answer = value as Partial<FormAnswer> | null;
+  return (
+    isText(answer?.country) && isText(answer.className) && isText(answer.course)
+  );
+}
+
+const isCounts = (value: unknown): value is number[] =>
+  Array.isArray(value) &&
+  value.every((count) => Number.isInteger(count) && count >= 0);
+
 export function isAboutYou(value: unknown): value is AboutYou {
   const form = value as Partial<AboutYou> | null;
   const lists = form?.classLists;
@@ -213,6 +240,11 @@ export function isAboutYou(value: unknown): value is AboutYou {
   return (
     (form?.country === null || isText(form?.country)) &&
     (form?.className == null || isText(form.className)) &&
+    (form?.stage == null || isText(form.stage)) &&
+    (form?.stages == null || isTexts(form.stages)) &&
+    (form?.classStageCounts == null ||
+      (Array.isArray(form.classStageCounts) &&
+        form.classStageCounts.every(isCounts))) &&
     typeof names === "object" &&
     names !== null &&
     isTexts(form.countries) &&

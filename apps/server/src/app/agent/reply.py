@@ -4,8 +4,9 @@ types are checked against."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
@@ -85,6 +86,12 @@ class ReplyData(Wire):
     follow_ups: list[str] = Field(default_factory=list)
     actions: list[Action] = Field(default_factory=list)
     cards: list[Card] = Field(default_factory=list)
+
+
+def actions_wire(actions: Iterable[Action]) -> list[dict[str, Any]]:
+    """The actions as the app reads them, in a reply or on their own."""
+    data = ReplyData(actions=list(actions))
+    return data.model_dump(by_alias=True, mode="json")["actions"]
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,7 @@ import {
   MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS,
 } from "@/features/learn/lib/markdown-plugins";
-import { pathAnswerSummary } from "@/features/learn/lib/path-card";
+import { answerLine } from "@/features/learn/lib/answer-line";
 
 const heading = ({ children }: { children?: ReactNode }) => (
   <p className="font-semibold">{children}</p>
@@ -88,15 +88,15 @@ export function ChatMessageItem({ message }: { message: ChatMessage }) {
     );
   }
   if (message.sender === "user") {
-    // A path card's answer names every topic kept; the learner reads the courses and how many.
-    const answer = pathAnswerSummary(message.content);
+    // A card's answer is words for the server; the learner reads a line of their own.
+    const answer = answerLine(message.content, t);
     return (
       <div className="flex justify-end">
         <p
           dir="auto"
           className="max-w-5/6 whitespace-pre-wrap wrap-anywhere rounded-2xl rounded-ee-md bg-accent-soft px-4 py-2.5 text-base text-ink lg:text-sm"
         >
-          {answer ? t("chat.pathAnswer", answer) : message.content}
+          {answer ?? message.content}
         </p>
       </div>
     );

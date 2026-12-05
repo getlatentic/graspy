@@ -252,12 +252,16 @@ const listOf = <T>(value: unknown, check: (item: unknown) => item is T) =>
 
 const isText = (value: unknown): value is string => typeof value === "string";
 
+/** The actions of a list the server sent, each checked: what is not one is left out. */
+export const actionsOf = (value: unknown): TutorAction[] =>
+  listOf(value, isTutorAction);
+
 /** Checked field by field: a malformed part must cost the extras, not the answer. */
 export function replyDataOf(value: unknown): ReplyData {
   if (!isObject(value)) return NO_DATA;
   return {
     followUps: listOf(value.followUps, isText),
-    actions: listOf(value.actions, isTutorAction),
+    actions: actionsOf(value.actions),
     cards: listOf(value.cards, isTutorCard),
   };
 }

@@ -21,6 +21,7 @@ import {
   NO_DATA,
   ROLE_AGENT,
   type ReplyData,
+  type TutorAction,
 } from "./reply-data";
 import { messageParts, type AppCallRequest } from "./request-data";
 import { rpcFailureIn, sdkFailure } from "./rpc-errors";
@@ -129,6 +130,9 @@ export interface TurnListener {
   /** What streamed is withdrawn: the tutor is writing the answer again. */
   onRestart?: () => void;
   onActivity?: (tool: string | null) => void;
+  /** What the learner's own answer changes in their plan, sent before the answer: the app carries
+   * it out then. The finished reply carries the same actions again. */
+  onActions?: (actions: TutorAction[]) => void;
   /** The connection to the turn is down, and opened again when it can be. */
   onReconnecting?: (reconnecting: boolean) => void;
   /** Aborting stops the turn: askAgent rejects with TurnStopped, and askTutor resolves with the words
@@ -220,6 +224,11 @@ const ON_EVENT = new Map<string, OnEvent>(
       if (status?.state === STATE_COMPLETED) heard.finished = true;
       const tool = activityOf(status?.message);
       if (tool) listener.onActivity?.(tool);
+      // The reply's own data, in the last update, is not an early one.
+      if (status?.state !== STATE_COMPLETED) {
+        const { actions } = agentData(status?.message);
+        if (actions.length > 0) listener.onActions?.(actions);
+      }
       keepSaid(heard, status?.message);
     },
     message: (value, heard) => keepSaid(heard, value),

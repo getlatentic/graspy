@@ -1,3 +1,5 @@
+import { actionsOf, type TutorAction } from "@/lib/a2a/reply-data";
+
 // A turn's events as the server sends them (apps/server/src/app/turns/frames.py): each carries the
 // seq it has in the chat and `prev`, the seq of the frame before it. The page keeps the seq of the last
 // frame it applied, so a connection that drops and is opened again from that seq shows each frame once.
@@ -21,6 +23,7 @@ export type Frame =
       kind: "tool.started" | "tool" | "tool.cancelled";
       tool: string;
     })
+  | (Placed & { kind: "actions"; actions: TutorAction[] })
   | (Placed & { kind: "turn.resumed" })
   | (Placed & {
       kind: "turn.finished";
@@ -64,6 +67,8 @@ export function parseFrame(raw: unknown): Frame | null {
       return typeof raw.tool === "string"
         ? { ...placed, kind, tool: raw.tool }
         : null;
+    case "actions":
+      return { ...placed, kind, actions: actionsOf(raw.actions) };
     case "turn.resumed":
       return { ...placed, kind };
     case "turn.finished":

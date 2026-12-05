@@ -41,6 +41,22 @@ describe("parseFrame", () => {
     expect(parseFrame({ kind: "reset" })).toEqual({ kind: "reset" });
   });
 
+  it("reads the plan changes sent ahead of the answer, leaving out what is not one", () => {
+    expect(
+      parseFrame({
+        seq: 3,
+        prev: 2,
+        kind: "actions",
+        actions: [{ type: "rebuild_plan" }, { type: "nonsense" }, 7],
+      }),
+    ).toEqual({
+      seq: 3,
+      prev: 2,
+      kind: "actions",
+      actions: [{ type: "rebuild_plan" }],
+    });
+  });
+
   it("reads the end of a turn with its reply or its cause", () => {
     expect(
       parseFrame({

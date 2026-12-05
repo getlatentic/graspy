@@ -13,7 +13,9 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Protocol
 
+from ..agent.reply import actions_wire
 from ..agent.streaming import (
+    ActionsReady,
     AnswerDelta,
     AnswerRestart,
     SkillLoaded,
@@ -45,7 +47,7 @@ RECENT_TURNS = 100
 class TurnSource(Protocol):
     def stream(self, job: dict, turn: str) -> AsyncIterator[Any]:
         """What the tutor does for the turn, as `AnswerDelta`, `AnswerRestart`, `ToolActivity`,
-        `ToolFinished` and, last, the `TutorReply`."""
+        `ToolFinished`, `SkillLoaded`, `ActionsReady` and, last, the `TutorReply`."""
         ...
 
     async def keep_stopped(
@@ -214,6 +216,8 @@ class TurnRunner:
                     await keep(kinds.TOOL, tool=item.tool)
                 elif isinstance(item, SkillLoaded):
                     await keep(kinds.SKILL_LOADED, skill=item.skill)
+                elif isinstance(item, ActionsReady):
+                    await keep(kinds.ACTIONS, actions=actions_wire(item.actions))
                 else:
                     reply = item
         except asyncio.CancelledError:

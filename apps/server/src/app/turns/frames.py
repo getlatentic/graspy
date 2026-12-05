@@ -24,6 +24,7 @@ _FIELDS: dict[str, tuple[str, ...]] = {
     kinds.TOOL_STARTED: ("tool",),
     kinds.TOOL: ("tool",),
     kinds.TOOL_CANCELLED: ("tool",),
+    kinds.ACTIONS: ("actions",),
     kinds.TURN_RESUMED: (),
     kinds.TURN_FINISHED: ("status", "cause", "reply"),
 }

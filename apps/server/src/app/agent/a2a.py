@@ -46,8 +46,14 @@ from .app_tools import app_calls
 from .context import LearnerContext, with_kept_lesson
 from .durable_relay import TurnFailed, payload_parts, relay_events
 from .edge_country import edge_country_of
-from .reply import ReplyData
-from .streaming import AnswerDelta, AnswerRestart, ToolActivity, ToolFinished
+from .reply import ReplyData, actions_wire
+from .streaming import (
+    ActionsReady,
+    AnswerDelta,
+    AnswerRestart,
+    ToolActivity,
+    ToolFinished,
+)
 from .tutor import Tutor, TutorReply
 from .unanswered import unanswered
 from .workshop import GenerationBudget
@@ -239,6 +245,11 @@ async def _relay(updater: TaskUpdater, turn: AsyncIterator) -> TutorReply:
                 [new_data_part({"activity": item.tool})]
             )
             await updater.update_status(TaskState.TASK_STATE_WORKING, message=activity)
+        elif isinstance(item, ActionsReady):
+            ready = updater.new_agent_message(
+                [new_data_part({"actions": actions_wire(item.actions)})]
+            )
+            await updater.update_status(TaskState.TASK_STATE_WORKING, message=ready)
         elif isinstance(item, ToolFinished):
             continue
         else:

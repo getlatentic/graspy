@@ -64,6 +64,19 @@ describe("the learner's messages", () => {
     expect(screen.queryByText(/Limits/)).toBeNull();
   });
 
+  it("show the answer to the About you form as the country and class, not the words the server reads", () => {
+    shown(user("Country: Nigeria (NG). Class: SS 3."));
+
+    expect(screen.getByText("Nigeria · SS 3")).toBeTruthy();
+    expect(screen.queryByText(/Country:/)).toBeNull();
+  });
+
+  it("show the course too when the form was answered after school", () => {
+    shown(user("Country: Nigeria (NG). Class: Undergraduate. Course: Law."));
+
+    expect(screen.getByText("Nigeria · Undergraduate · Law")).toBeTruthy();
+  });
+
   it("show anything else as it was written", () => {
     shown(user("Add to my plan: real analysis"));
 

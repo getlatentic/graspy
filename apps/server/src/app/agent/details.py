@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..education.catalogue import code_named, countries, country_name, of_country
+from ..education.stage import FormStage, form_stage, school_stage
 from .app_written import class_answered
 from .context import LearnerContext
 from .course import clean_course
@@ -76,6 +77,24 @@ def classes_of(country_code: str) -> list[str]:
     levels after school. Never an age and never "not in school"."""
     system = of_country(country_code)[0]
     return [level.name.en for level in system.levels] + list(AFTER_SCHOOL)
+
+
+def stages_of(country_code: str) -> list[FormStage]:
+    """The stage each of `classes_of(country_code)` belongs to, in the same order, by the same
+    rule that places a learner's class in the tutor's stages."""
+    system = of_country(country_code)[0]
+    voice_only = {stage.id: stage.voice_only for stage in system.stages}
+    return [
+        form_stage(school_stage(level, voice_only[level.stage]))
+        for level in system.levels
+    ] + [FormStage.UNIVERSITY] * len(AFTER_SCHOOL)
+
+
+def stage_named(value: str | None) -> FormStage | None:
+    """The stage the model passed, if it is one of the closed set; anything else is None, never an
+    error: the form then narrows nothing."""
+    wanted = one_line(value).casefold().replace(" ", "_").replace("-", "_")
+    return next((stage for stage in FormStage if stage.value == wanted), None)
 
 
 def set_details_tool(
@@ -176,20 +195,29 @@ class Named:
     country_code: str | None = None
     class_name: str | None = None
     class_said: bool = False
+    stage: FormStage | None = None
 
 
 NOTHING_NAMED = Named()
 
 
 def name_for_form(
-    class_name: str | None, country: str | None, typed: tuple[str, ...]
+    class_name: str | None,
+    country: str | None,
+    typed: tuple[str, ...],
+    stage: str | None = None,
 ) -> Named:
-    """The country and class the model passed, resolved against the catalogue and held against
+    """The country, class and stage the model passed, resolved against the catalogue and held against
     what the learner typed: a class is ticked only when one message names its country and holds it."""
     klass, land = one_line(class_name), one_line(country)
     code = code_named(land) if land else None
     named = class_named(code, klass) if code and klass else None
-    return Named(code, named, named is not None and said_together(code, klass, typed))
+    return Named(
+        code,
+        named,
+        named is not None and said_together(code, klass, typed),
+        stage_named(stage),
+    )
 
 
 def next_step(context: LearnerContext) -> str:

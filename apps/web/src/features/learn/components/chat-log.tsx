@@ -1,10 +1,16 @@
 import { useMemo, useState } from "react";
 import { ArrowDown } from "lucide-react";
+import type { TutorCard } from "@/lib/a2a/reply-data";
 import type { ChatMessage } from "@/lib/chat-db";
 import { cn } from "@/lib/cn";
 import { useI18n } from "@/lib/i18n-context";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/features/learn/lib/chat-turns";
+import {
+  answeredForms,
+  withAnswer,
+  type FormAnswer,
+} from "@/features/learn/lib/form-answer";
 import { replacedPathCards } from "@/features/learn/lib/path-card";
 import type { ConversationScroll } from "@/features/learn/hooks/use-conversation-scroll";
 import { ChatMessageItem } from "@/features/learn/components/chat-message";
@@ -48,10 +54,13 @@ export function ChatLog({
   const { t } = useI18n();
   const lastTurn = turns[turns.length - 1];
   const arriving = useArriving(ready, turns);
-  const replaced = useMemo(
-    () => replacedPathCards(turns.flatMap((turn) => turn.messages)),
-    [turns],
-  );
+  const { replaced, answered } = useMemo(() => {
+    const messages = turns.flatMap((turn) => turn.messages);
+    return {
+      replaced: replacedPathCards(messages),
+      answered: answeredForms(messages),
+    };
+  }, [turns]);
 
   return (
     <div
@@ -92,6 +101,7 @@ export function ChatLog({
               activity={turn === lastTurn ? activity : undefined}
               arriving={arriving}
               replaced={replaced}
+              answered={answered}
             />
           ))}
           {changingPlan && (
@@ -152,6 +162,8 @@ interface TurnSectionProps {
   activity: string | null | undefined;
   /** The messages whose path card a newer one has replaced. */
   replaced: ReadonlySet<string>;
+  /** The messages whose form the learner has answered, and what they chose. */
+  answered: ReadonlyMap<string, FormAnswer>;
 }
 
 function TurnSection({
@@ -161,6 +173,7 @@ function TurnSection({
   activity,
   arriving,
   replaced,
+  answered,
 }: TurnSectionProps) {
   const { t } = useI18n();
   return (
@@ -182,7 +195,10 @@ function TurnSection({
             (replaced.has(message.id) ? (
               <p className="text-sm text-muted">{t("chat.pathReplaced")}</p>
             ) : (
-              <AppFrame card={message.metadata.card} host={hostFor(message)} />
+              <AppFrame
+                card={cardOf(message.metadata.card, answered.get(message.id))}
+                host={hostFor(message)}
+              />
             ))}
         </div>
       ))}
@@ -190,6 +206,9 @@ function TurnSection({
     </section>
   );
 }
+
+const cardOf = (card: TutorCard, answer: FormAnswer | undefined) =>
+  answer ? withAnswer(card, answer) : card;
 
 function JumpToLatest({ onJump }: { onJump: () => void }) {
   const { t } = useI18n();

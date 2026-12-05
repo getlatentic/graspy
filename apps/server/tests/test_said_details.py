@@ -287,12 +287,17 @@ def test_the_tool_schema_the_model_sees_names_the_country_and_class_it_takes():
     function = dspy.Tool(tool).format_as_litellm_function_call()["function"]
     text = function["description"]
 
-    assert set(function["parameters"]["properties"]) == {"country", "class_name"}
+    assert set(function["parameters"]["properties"]) == {
+        "country",
+        "class_name",
+        "stage",
+    }
     assert function["parameters"]["required"] == []
     assert (
         'country: The country they named, by its English name, e.g. "Nigeria"' in text
     )
     assert 'class_name: The class they named, as they said it, e.g. "JSS 2"' in text
+    assert "stage: The stage of school they named, one of" in text
     assert "never about someone else" in text
 
 

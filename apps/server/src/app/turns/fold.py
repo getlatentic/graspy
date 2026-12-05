@@ -9,6 +9,7 @@ A turn is one message and its answer. Its events carry the turn's id in `data["t
     tool.started   {turn, run, tool}      a tool was called
     tool           {turn, run, tool}      the tool answered
     skill.loaded   {turn, run, skill}     the run loaded a skill
+    actions        {turn, run, actions}   what the learner's answer changes in their plan, for the app to do now
     round.aborted  {turn, run, reason}    what the run wrote of the answer is withdrawn
     assistant      {turn, text, card?}    the answer, kept
     turn.stop      {turn}                 the learner stopped the turn

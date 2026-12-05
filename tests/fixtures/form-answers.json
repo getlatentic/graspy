@@ -1,0 +1,39 @@
+{
+  "answers": [
+    {
+      "text": "Country: Nigeria (NG). Class: SS 3.",
+      "country": "Nigeria",
+      "code": "NG",
+      "className": "SS 3",
+      "course": ""
+    },
+    {
+      "text": "Country: Slovakia (SK). Class: Grade 7.",
+      "country": "Slovakia",
+      "code": "SK",
+      "className": "Grade 7",
+      "course": ""
+    },
+    {
+      "text": "Country: Nigeria (NG). Class: Undergraduate. Course: Law.",
+      "country": "Nigeria",
+      "code": "NG",
+      "className": "Undergraduate",
+      "course": "Law"
+    },
+    {
+      "text": "Country: United Kingdom (GB). Class: Graduate. Course: Bachelor of Science in Electrical and Electronic Engineering.",
+      "country": "United Kingdom",
+      "code": "GB",
+      "className": "Graduate",
+      "course": "Bachelor of Science in Electrical and Electronic Engineering"
+    }
+  ],
+  "notAnswers": [
+    "Country: Nigeria. Class: SS 3.",
+    "My country is Nigeria and my class is SS 3",
+    "Country: Nigeria (NG). Class: SS 3",
+    "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3",
+    "JSS 1"
+  ]
+}

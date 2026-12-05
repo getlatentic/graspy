@@ -38,6 +38,8 @@
     "coursePlaceholder": "مثلًا: المحاسبة",
     "courseClipped": "تمت إزالة بعض الرموز.",
     "continue": "متابعة",
+    "showAll": "عرض كل الصفوف",
+    "showFewer": "عرض صفوف أقل",
     "busy": "ليس الآن. اكتب إجابتك في الأسفل."
   },
   "path": {
