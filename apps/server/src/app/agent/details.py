@@ -208,13 +208,13 @@ def name_for_form(
 ) -> Named:
     """The country, class and stage the model passed, resolved against the catalogue and held against
     what the learner typed: a class is ticked only when a message of theirs holds it."""
-    klass, land = one_line(class_name), one_line(country)
-    code = code_named(land) if land else None
-    named = class_named(code, klass) if code and klass else None
+    class_text, country_text = one_line(class_name), one_line(country)
+    code = code_named(country_text) if country_text else None
+    named = class_named(code, class_text) if code and class_text else None
     return Named(
         code,
         named,
-        named is not None and phrase_said(klass, typed),
+        named is not None and phrase_said(class_text, typed),
         stage_named(stage),
     )
 
@@ -234,26 +234,29 @@ def _step_after(why: str, context: LearnerContext) -> str:
 
 
 def _country_for(
-    context: LearnerContext, land: str, klass: str, messages: tuple[str, ...]
+    context: LearnerContext,
+    country_text: str,
+    class_text: str,
+    messages: tuple[str, ...],
 ) -> tuple[str | None, str]:
     """The country to save: the one the learner said, which their words must hold, or else the one
     the form started on, unless their words name another. A country the plan holds is replaced only
     by one named in the same message as the class: a country alone may be someone else's. With the
     reason it is none."""
-    if not land:
+    if not country_text:
         code = preselected(context)
         if code is None:
             return None, "Their country is not known"
         if any(countries_in(m) - {code} for m in messages):
             return None, f"They named another country than {country_name(code)}"
         return code, ""
-    code = code_named(land)
+    code = code_named(country_text)
     if code is None:
         return None, "That country is not one the app has"
     if (
         context.country_code
         and code != context.country_code
-        and not (klass and said_together(code, klass, messages))
+        and not (class_text and said_together(code, class_text, messages))
     ):
         return None, f"Their country is kept as {country_name(context.country_code)}"
     if not country_said(code, messages):
@@ -262,21 +265,21 @@ def _country_for(
 
 
 def _class_for(
-    code: str, klass: str, studies: str, messages: tuple[str, ...]
+    code: str, class_text: str, studies: str, messages: tuple[str, ...]
 ) -> tuple[str | None, str]:
     """The class to save, which the learner's words or their form answer must hold: the one named,
     or after school the one the form answered when they only name what they study."""
-    if not klass:
+    if not class_text:
         if not studies:
             return None, ""
         after = class_answered(messages)
         if after in AFTER_SCHOOL:
             return after, ""
         return None, "Their class is not known"
-    named = class_named(code, klass)
+    named = class_named(code, class_text)
     if named is None:
-        return None, f"{klass} is not a class of {country_name(code)}"
-    if not (phrase_said(klass, messages) or named == class_answered(messages)):
+        return None, f"{class_text} is not a class of {country_name(code)}"
+    if not (phrase_said(class_text, messages) or named == class_answered(messages)):
         return None, "The learner has not said that class"
     return named, ""
 
