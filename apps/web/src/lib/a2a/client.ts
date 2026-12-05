@@ -17,6 +17,7 @@ import { chatTokens } from "@/lib/api/chat-session";
 import {
   activityOf,
   agentData,
+  earlyActionsOf,
   agentText,
   NO_DATA,
   ROLE_AGENT,
@@ -224,11 +225,8 @@ const ON_EVENT = new Map<string, OnEvent>(
       if (status?.state === STATE_COMPLETED) heard.finished = true;
       const tool = activityOf(status?.message);
       if (tool) listener.onActivity?.(tool);
-      // The reply's own data, in the last update, is not an early one.
-      if (status?.state !== STATE_COMPLETED) {
-        const { actions } = agentData(status?.message);
-        if (actions.length > 0) listener.onActions?.(actions);
-      }
+      const early = earlyActionsOf(status?.message);
+      if (early.length > 0) listener.onActions?.(early);
       keepSaid(heard, status?.message);
     },
     message: (value, heard) => keepSaid(heard, value),

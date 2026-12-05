@@ -224,7 +224,11 @@ const isTexts = (value: unknown): value is string[] =>
 export function isFormAnswer(value: unknown): value is FormAnswer {
   const answer = value as Partial<FormAnswer> | null;
   return (
-    isText(answer?.country) && isText(answer.className) && isText(answer.course)
+    isText(answer?.country) &&
+    answer.country !== "" &&
+    isText(answer.className) &&
+    answer.className !== "" &&
+    isText(answer.course)
   );
 }
 

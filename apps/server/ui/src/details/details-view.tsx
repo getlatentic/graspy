@@ -160,6 +160,7 @@ function ClassField({
   more,
 }: ClassFieldProps) {
   const id = useId();
+  const listId = useId();
   return (
     <div className="space-y-1">
       <p id={id} className={LABEL}>
@@ -167,6 +168,7 @@ function ClassField({
       </p>
       {/* A country's classes can be many, so they scroll inside the card. */}
       <div
+        id={listId}
         role="group"
         aria-labelledby={id}
         className="flex max-h-60 flex-wrap gap-2 overflow-y-auto p-1"
@@ -194,10 +196,11 @@ function ClassField({
         <button
           type="button"
           aria-expanded={more.all}
+          aria-controls={listId}
           onClick={more.toggle}
           className="rounded-full px-2 py-1 text-sm font-semibold text-accent-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          {more.all ? words.details.showFewer : words.details.showAll}
+          {words.details.showAll}
         </button>
       )}
     </div>

@@ -30,12 +30,12 @@ ANSWER_CHARS = 1900
 
 ADDED_TOLD = (
     "The learner chose these topics on the path card, and the app is adding them to their plan "
-    "now: {chosen}. Thank them in a few words and call start_lesson straight away for their own "
-    "pick if they named one and otherwise for the first: it makes the lesson, which takes a "
-    "little while, and a button to open it appears below only when it is done. Never say it is "
-    "ready before it returns, and never send them to it: they open it when they choose. Never "
-    "ask which to start with. When they named none, the path is in the order to learn it, so "
-    "tell them in your reply, in their language and in these words: {line}"
+    "now: {chosen}. Thank them in a few words and call start_lesson straight away: it makes the "
+    "lesson, which takes a little while, and a button to open it appears below only when it is "
+    "done. Never say it is ready before it returns, and never send them to it: they open it when "
+    "they choose. Never ask which to start with. If they named a topic of their own, start that "
+    "one and say nothing of the order. Otherwise start the first, as the path is in the order to "
+    "learn it, and say so in your reply: {line} (write it in their language)"
 )
 START_LINE = "We'll begin with {topic}, the first of your {count}."
 
@@ -168,6 +168,6 @@ def describe_added(added: AddPaths) -> str:
         f"{path.subject} ({', '.join(step.title for step in path.steps)})"
         for path in added.paths
     )
-    first = added.paths[0]
-    line = START_LINE.format(topic=first.steps[0].title, count=len(first.steps))
+    steps = [step for path in added.paths for step in path.steps]
+    line = START_LINE.format(topic=steps[0].title, count=len(steps)) if steps else ""
     return ADDED_TOLD.format(chosen=chosen, line=line)

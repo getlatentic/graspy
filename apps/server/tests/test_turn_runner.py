@@ -181,6 +181,30 @@ async def test_what_the_learners_answer_changes_is_kept_before_the_words(
     assert kept[0]["paths"][0]["slug"] == "real-analysis"
 
 
+async def test_a_run_again_does_not_keep_the_plan_changes_a_second_time(
+    log, clock, alarm
+):
+    chosen = AddPaths(
+        paths=[
+            AddedPath(
+                subject="Real analysis",
+                goal="Real analysis",
+                slug="real-analysis",
+                steps=[PathStep(title="Limits", level="SS 3")],
+            )
+        ]
+    )
+    await begin(log, clock)
+    script = Script(
+        [ActionsReady((chosen,)), RuntimeError("provider down")],
+        [ActionsReady((chosen,)), AnswerDelta("Thanks"), REPLY],
+    )
+
+    await run_to_the_end(runner_for(log, clock, alarm, script), clock)
+
+    assert kinds_seen(await seen(log)).count("actions") == 1
+
+
 async def test_a_finished_turn_asks_for_nothing_more(log, clock, alarm):
     await begin(log, clock)
     runner = runner_for(log, clock, alarm, Script())

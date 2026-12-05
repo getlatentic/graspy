@@ -25,6 +25,8 @@ export type Frame =
     })
   | (Placed & { kind: "actions"; actions: TutorAction[] })
   | (Placed & { kind: "turn.resumed" })
+  // A kind this page does not know: the cursor moves past it and nothing is shown.
+  | (Placed & { kind: "unknown" })
   | (Placed & {
       kind: "turn.finished";
       status: TurnStatus;
@@ -82,7 +84,7 @@ export function parseFrame(raw: unknown): Frame | null {
           }
         : null;
     default:
-      return null;
+      return typeof kind === "string" ? { ...placed, kind: "unknown" } : null;
   }
 }
 

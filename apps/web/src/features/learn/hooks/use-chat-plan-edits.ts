@@ -17,8 +17,13 @@ export type ActionOf<K extends TutorAction["type"]> = Extract<
 type PlanEditDeps = Pick<LearnerPlan, "applyCurriculum" | "regenerate"> & {
   /** The plan as it is now, after the edits made before this one. */
   read: () => CurriculumData | null;
-  onDone: (message: string, link?: ChatLink, offer?: SignInOffer) => void;
-  onFailure: (message: string) => void;
+  /** Resolves once the note is in the chat, so what follows it is shown after it. */
+  onDone: (
+    message: string,
+    link?: ChatLink,
+    offer?: SignInOffer,
+  ) => void | Promise<void>;
+  onFailure: (message: string) => void | Promise<void>;
 };
 
 const lessonLink = (
@@ -55,7 +60,7 @@ function planEdits(
       const added = current && withTopic(current, subjectSlug, topic);
       if (!added) return;
       await applyCurriculum(added.curriculum);
-      onDone(
+      await onDone(
         t("chat.topicAdded", { topic, subject }),
         lessonLink(t, subjectSlug, added.index),
         "keep",
@@ -77,7 +82,7 @@ function planEdits(
         const { subject } = outcome;
         if (told.has(subject.slug)) continue;
         told.add(subject.slug);
-        onDone(
+        await onDone(
           t(outcome.status === "added" ? "chat.pathAdded" : "chat.pathExists", {
             subject: subject.name,
           }),
@@ -86,10 +91,10 @@ function planEdits(
         );
       }
       if (outcomes.some(({ status }) => status === "unnamed")) {
-        onFailure(t("chat.pathUnnamed"));
+        await onFailure(t("chat.pathUnnamed"));
       }
       if (outcomes.some(({ status }) => status === "full")) {
-        onFailure(t("chat.pathsFull", { count: MAX_SUBJECTS }));
+        await onFailure(t("chat.pathsFull", { count: MAX_SUBJECTS }));
       }
     },
     rebuild: async () => {

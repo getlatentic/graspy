@@ -15,6 +15,7 @@ import {
 } from "@/lib/chat-db";
 import en from "@/locales/en.json";
 import { MessageStore } from "./message-store";
+import { PLAN_HOLD_MS } from "./plan-changes";
 import { runTurn, type TurnDeps } from "./tutor-turn";
 
 const SCOPE: ThreadScope = {
@@ -97,6 +98,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -347,10 +349,10 @@ describe("a turn whose answer changes the plan", () => {
     ]);
   });
 
-  it("does not take the app's note for the tutor's answer when it reads what was left unanswered", async () => {
+  it("does not ask again for a path the app already added when the tutor's turn failed", async () => {
     let turn: ReturnType<typeof turnWith>;
-    const { carryOut } = noting(() => turn);
-    let sent: string[] | undefined;
+    const { carried, carryOut } = noting(() => turn);
+    const sent: (string[] | undefined)[] = [];
     let attempt = 0;
     turn = turnWith(async (asked, listener) => {
       attempt += 1;
@@ -358,13 +360,58 @@ describe("a turn whose answer changes the plan", () => {
         listener.onActions?.([ADD]);
         throw new ApiError("Failed", 0);
       }
+      sent.push(asked.unanswered);
+      return { ...REPLY, cards: [] };
+    }, carryOut);
+
+    await turn.run(PATH_ANSWER);
+    await turn.run("Hello?");
+
+    expect(sent).toEqual([[]]);
+    expect(carried).toEqual([[ADD]]);
+    expect(turn.shown().filter((m) => m.type === "complete")).toHaveLength(1);
+  });
+
+  it("still tells the tutor of a question that no note followed", async () => {
+    let turn: ReturnType<typeof turnWith>;
+    const { carryOut } = noting(() => turn);
+    let sent: string[] | undefined;
+    let attempt = 0;
+    turn = turnWith(async (asked) => {
+      attempt += 1;
+      if (attempt === 1) throw new ApiError("Failed", 0);
       sent = asked.unanswered;
       return { ...REPLY, cards: [] };
     }, carryOut);
 
-    await turn.run("Add to my plan: Artificial Intelligence (1)");
+    await turn.run("What is a fraction?");
     await turn.run("Hello?");
 
-    expect(sent).toEqual(["Add to my plan: Artificial Intelligence (1)"]);
+    expect(sent).toEqual(["What is a fraction?"]);
+  });
+
+  it("shows the tutor's words without waiting for ever for a plan write that stalls", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const turn = turnWith(
+      async (_, listener) => {
+        listener.onActions?.([ADD]);
+        listener.onDelta?.("Starting.");
+        return { ...REPLY, text: "Starting.", actions: [ADD], cards: [] };
+      },
+      () => new Promise<void>(() => {}),
+    );
+
+    const running = turn.run(PATH_ANSWER);
+    await vi.advanceTimersByTimeAsync(PLAN_HOLD_MS + 1);
+    await running;
+
+    expect(turn.shown().map((m) => [m.type, m.content])).toEqual([
+      ["user", PATH_ANSWER],
+      ["system", "Starting."],
+      ["error", en.chat.planChangeUnconfirmed],
+    ]);
   });
 });
+
+const PATH_ANSWER =
+  "Add to my plan:\nCourse: Artificial Intelligence\n- Introduction | SS 3";

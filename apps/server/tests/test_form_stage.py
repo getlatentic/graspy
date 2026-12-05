@@ -4,8 +4,8 @@ classes through the catalogue, and carried on the About you card so the form sta
 import pytest
 from test_said_details import EDGE_SK, NEW, form_of, run
 
-from app.agent.about_you import answer_in, form_for
-from app.agent.details import classes_of, stage_named, stages_of
+from app.agent.about_you import _stage_to_show, answer_in, form_for
+from app.agent.details import NOTHING_NAMED, classes_of, stage_named, stages_of
 from app.agent.reply import SetDetails
 from app.education.catalogue import countries
 from app.education.stage import FormStage
@@ -161,3 +161,7 @@ def test_the_answer_the_form_sends_is_read_exactly_as_before():
     ) == SetDetails(
         class_name="Undergraduate", country="Nigeria", course="Law", country_code="NG"
     )
+
+
+def test_a_ticked_class_the_country_lacks_narrows_nothing_and_does_not_raise():
+    assert _stage_to_show("NG", NOTHING_NAMED, "Grade 99") is None

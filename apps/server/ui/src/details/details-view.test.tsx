@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Created = {
@@ -547,6 +548,13 @@ describe("the About you form", () => {
     expect(cont()).toBeTruthy();
   });
 
+  it("ignores an answer with no country or no class", () => {
+    open(withMeta({ answered: { country: "", className: "", course: "" } }));
+
+    expect(country().disabled).toBe(false);
+    expect(cont()).toBeTruthy();
+  });
+
   it("is told to type instead when sending throws, and can be pressed again", async () => {
     app.sendMessage = vi.fn().mockRejectedValue(new Error("gone"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -605,7 +613,7 @@ describe("the form narrowed to the stage the learner named", () => {
       "JSS 2",
       "Undergraduate",
       "Graduate",
-      "Show fewer classes",
+      "Show all classes",
     ]);
     expect(control()?.getAttribute("aria-expanded")).toBe("true");
 
@@ -624,11 +632,44 @@ describe("the form narrowed to the stage the learner named", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("works from the keyboard like any button", () => {
+  it("has a label that does not change, and says what it controls", () => {
     open(card({ ...STAGED, stage: "high_school" }));
+    const button = control()!;
+    const list = document.getElementById(button.getAttribute("aria-controls")!);
 
-    expect(control()?.tagName).toBe("BUTTON");
-    expect((control() as HTMLButtonElement).type).toBe("button");
+    expect(list?.getAttribute("role")).toBe("group");
+    expect(list?.textContent).toContain("JSS 1");
+    fireEvent.click(button);
+    expect(control()?.textContent).toBe("Show all classes");
+  });
+
+  it.each([
+    ["Enter", "{Enter}"],
+    ["Space", " "],
+  ])("is toggled from the keyboard with %s", async (_name, key) => {
+    open(card({ ...STAGED, stage: "high_school" }));
+    const user = userEvent.setup();
+    await user.tab();
+    while (document.activeElement !== control()) await user.tab();
+
+    await user.keyboard(key);
+    expect(buttonNames()).toHaveLength(8);
+    expect(control()?.getAttribute("aria-expanded")).toBe("true");
+
+    await user.keyboard(key);
+    expect(buttonNames()).toEqual(["JSS 1", "JSS 2", "Show all classes"]);
+    expect(document.activeElement).toBe(control());
+  });
+
+  it("goes back to the stage's classes when the country changes", () => {
+    open(card({ ...STAGED, stage: "primary" }));
+    fireEvent.click(control()!);
+    expect(buttonNames()).toHaveLength(8);
+
+    fireEvent.change(country(), { target: { value: "SK" } });
+
+    expect(buttonNames()).toEqual(["Grade 1", "Grade 2", "Show all classes"]);
+    expect(control()?.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("lists the new country's classes of the stage when the country changes", () => {

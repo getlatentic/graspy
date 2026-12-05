@@ -94,6 +94,7 @@ export function useAboutYou(
   const chooseCountry = (country: string) => {
     if (locked) return;
     const stays = classesOf(form, country).includes(answers.className);
+    setShowAll(false);
     keep({ ...answers, country, className: stays ? answers.className : "" });
   };
   const chooseClass = (className: string) =>

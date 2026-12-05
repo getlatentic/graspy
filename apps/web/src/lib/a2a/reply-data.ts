@@ -272,6 +272,20 @@ export function agentData(message: AgentMessage | undefined): ReplyData {
   return replyDataOf(part?.content?.value);
 }
 
+/** The plan changes sent ahead of the reply, in their own data part: never the reply's `actions`. */
+export function earlyActionsOf(
+  message: AgentMessage | undefined,
+): TutorAction[] {
+  if (!message || message.role !== ROLE_AGENT) return [];
+  for (const part of message.parts ?? []) {
+    const value = part.content?.value as { earlyActions?: unknown } | undefined;
+    if (part.content?.$case === "data" && value?.earlyActions !== undefined) {
+      return actionsOf(value.earlyActions);
+    }
+  }
+  return [];
+}
+
 export function agentText(message: AgentMessage | undefined): string {
   if (!message || message.role !== ROLE_AGENT) return "";
   return (message.parts ?? [])

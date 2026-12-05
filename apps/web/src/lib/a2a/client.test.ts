@@ -191,7 +191,7 @@ describe("a tutor turn that changes the plan before it answers", () => {
   it("tells the app the actions the moment they are sent, and once", async () => {
     rpc = async () =>
       stream(
-        update("TASK_STATE_WORKING", [{ data: { actions: [CHANGE] } }]),
+        update("TASK_STATE_WORKING", [{ data: { earlyActions: [CHANGE] } }]),
         update("TASK_STATE_COMPLETED", [
           { text: "Done." },
           { data: { followUps: [], actions: [CHANGE], cards: [] } },
@@ -207,6 +207,21 @@ describe("a tutor turn that changes the plan before it answers", () => {
     expect(onActions).toHaveBeenCalledWith([CHANGE]);
     expect(reply.text).toBe("Done.");
     expect(reply.actions).toEqual([CHANGE]);
+  });
+
+  it("takes the actions of a status that is not marked early for the reply's own, not for early ones", async () => {
+    rpc = async () =>
+      stream(
+        update("TASK_STATE_WORKING", [{ data: { actions: [CHANGE] } }]),
+        update("TASK_STATE_COMPLETED", [{ text: "Done." }]),
+      );
+    vi.resetModules();
+    const { askAgent } = await import("./client");
+    const onActions = vi.fn();
+
+    await askAgent({ text: "go" }, { onActions });
+
+    expect(onActions).not.toHaveBeenCalled();
   });
 
   it("does not take a tool's activity for actions", async () => {

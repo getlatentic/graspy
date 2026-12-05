@@ -37,6 +37,7 @@
     "newTutorMessage": "New message from graspy",
     "suggestedQuestions": "Questions wey you fit ask next",
     "planChangeFailed": "Your subjects no change. Try again.",
+    "planChangeUnconfirmed": "We no fit confirm say your plan don update. Abeg check am.",
     "changingPlan": "We dey update your plan...",
     "confirmTitle": "Confirm say you wan change your plan",
     "confirmRebuild": "Build your plan again? Your progress go clear.",

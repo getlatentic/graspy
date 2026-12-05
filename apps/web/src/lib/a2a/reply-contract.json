@@ -484,6 +484,59 @@
       }
     ]
   },
+  "early": {
+    "part": {
+      "earlyActions": [
+        {
+          "type": "add_paths",
+          "paths": [
+            {
+              "subject": "Real analysis",
+              "goal": "Real analysis",
+              "steps": [
+                {
+                  "title": "Limits",
+                  "level": "SS 3"
+                },
+                {
+                  "title": "Sequences",
+                  "level": "Undergraduate"
+                }
+              ],
+              "slug": "real-analysis"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "seq": 3,
+      "prev": 2,
+      "kind": "actions",
+      "actions": [
+        {
+          "type": "add_paths",
+          "paths": [
+            {
+              "subject": "Real analysis",
+              "goal": "Real analysis",
+              "steps": [
+                {
+                  "title": "Limits",
+                  "level": "SS 3"
+                },
+                {
+                  "title": "Sequences",
+                  "level": "Undergraduate"
+                }
+              ],
+              "slug": "real-analysis"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "lesson": {
     "name": "give_lesson",
     "arguments": {

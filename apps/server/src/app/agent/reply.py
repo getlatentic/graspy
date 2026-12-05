@@ -94,6 +94,12 @@ def actions_wire(actions: Iterable[Action]) -> list[dict[str, Any]]:
     return data.model_dump(by_alias=True, mode="json")["actions"]
 
 
+# The key of the data part that carries the plan changes of the learner's answer ahead of the
+# reply, in a status update. The reply's own `actions` is another key, so no client takes one for
+# the other.
+EARLY_ACTIONS_KEY = "earlyActions"
+
+
 @dataclass(frozen=True)
 class Outcome:
     """What a tool gives back: what the model reads, and what reaches the

@@ -24,6 +24,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..chatlog.kinds import (
+    ACTIONS,
     ASSISTANT,
     ROUND_ABORTED,
     SKILL_LOADED,
@@ -48,6 +49,7 @@ FOLDED = (
     ROUND_ABORTED,
     TOOL_CANCELLED,
     SKILL_LOADED,
+    ACTIONS,
     *PROGRESS,
 )
 
@@ -72,6 +74,9 @@ class TurnState:
     stop_requested: bool
     # The skills the run loaded that nothing has withdrawn, in the order loaded.
     skills: tuple[str, ...]
+    # An earlier run kept the plan changes of the learner's answer: a run again does not send them
+    # to the app a second time.
+    actions_kept: bool
 
 
 def _note_run(stalled: int, progressed: bool) -> int:
@@ -100,6 +105,7 @@ def folded(events: Iterable[Event]) -> dict[str, TurnState]:
                 "answer": "",
                 "stop": False,
                 "skills": [],
+                "actions_kept": False,
             }
             continue
         state = states.get(turn)
@@ -124,6 +130,8 @@ def folded(events: Iterable[Event]) -> dict[str, TurnState]:
                 text=False,
                 skills=[],
             )
+        elif event.kind == ACTIONS:
+            state["actions_kept"] = True
         elif event.kind == SKILL_LOADED:
             skill = event.data.get("skill")
             if isinstance(skill, str) and skill not in state["skills"]:
@@ -162,6 +170,7 @@ def folded(events: Iterable[Event]) -> dict[str, TurnState]:
             answer=kept["answer"],
             stop_requested=kept["stop"],
             skills=tuple(kept["skills"]),
+            actions_kept=kept["actions_kept"],
         )
         for turn, kept in states.items()
     }

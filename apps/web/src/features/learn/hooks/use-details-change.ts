@@ -10,7 +10,7 @@ import type { LearnerPlan } from "./use-learner-plan";
 interface DetailsChangeDeps extends Pick<LearnerPlan, "applyCurriculum"> {
   /** The plan as it is now. */
   read: () => CurriculumData | null;
-  onFailure: (message: string) => void;
+  onFailure: (message: string) => void | Promise<void>;
 }
 
 /** What the learner tells the tutor of their school is kept as the details page keeps it, so
@@ -33,7 +33,7 @@ export function useDetailsChange({
       const result = kept
         ? await saveDetails(kept.details, kept.voiceOnly, applyCurriculum)
         : "failed";
-      if (result === "failed") onFailure(t("chat.detailsNotKept"));
+      if (result === "failed") await onFailure(t("chat.detailsNotKept"));
     },
     [applyCurriculum, onFailure, read, t],
   );

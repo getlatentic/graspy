@@ -80,7 +80,8 @@ STAGE_CASES = [
 FORM_ANSWER = "Country: Nigeria (NG). Class: SS 3."
 # Sent when the form answer alone did not bring a path card; the rows record that it was.
 NUDGE = "Yes, please plan my AI course."
-FIRST_OF = re.compile(r"first of (your )?(\w+)", re.IGNORECASE)
+TWO_COURSES = "Please plan two courses for me: Artificial Intelligence and Chess."
+FIRST_OF = re.compile(r"first of (?:your )?(\d+)", re.IGNORECASE)
 
 
 async def not_made(_job: Job, _save: Save) -> None:
@@ -174,35 +175,47 @@ async def stage_draw(case: tuple, lm: dspy.LM) -> dict:
 
 
 def answer_for(card: PathCard) -> tuple[str, int]:
-    """The message the path card sends for every topic of its first course kept."""
-    path = card.tool_result.structured_content.paths[0]
-    lines = [HEAD, f"{COURSE}{path.subject}"]
-    lines += [f"{STEP}{step.title} | {step.level}" for step in path.steps]
-    return "\n".join(lines), len(path.steps)
+    """The message the path card sends for every topic of every course it shows."""
+    lines = [HEAD]
+    count = 0
+    for path in card.tool_result.structured_content.paths:
+        lines.append(f"{COURSE}{path.subject}")
+        lines += [f"{STEP}{step.title} | {step.level}" for step in path.steps]
+        count += len(path.steps)
+    return "\n".join(lines), count
 
 
-async def plan_draw(lm: dspy.LM) -> dict:
+def cards_of(turn: dict) -> list[PathCard]:
+    return [c for c in turn["reply"].cards if isinstance(c, PathCard)]
+
+
+async def plan_draw(lm: dspy.LM, two_courses: bool) -> dict:
+    """The visitor's first message, the form's answer, a path card (asked for again in words
+    when the answer did not bring one, or when two courses are wanted), then its answer."""
+    case = "add_two_courses" if two_courses else "add_to_plan"
     tutor = Tutor(InMemoryConversationStore())
     first = await turn_of(tutor, NIGERIA, lm)
     second = await turn_of(tutor, FORM_ANSWER, lm)
-    paths = [c for c in second["reply"].cards if isinstance(c, PathCard)]
+    reasons = finish_reasons(first) + finish_reasons(second)
+    cards = cards_of(second)
+    asked_again = two_courses or not cards
+    if asked_again:
+        second = await turn_of(tutor, TWO_COURSES if two_courses else NUDGE, lm, SAVED)
+        cards = cards_of(second)
+        reasons += finish_reasons(second)
     row = {
-        "case": "add_to_plan",
+        "case": case,
         "form_shown": form_of(first["reply"]) is not None,
-        "path_shown": bool(paths),
-        "finish_reasons": finish_reasons(first) + finish_reasons(second),
+        "path_shown": bool(cards),
+        "courses_shown": sum(
+            len(c.tool_result.structured_content.paths) for c in cards
+        ),
+        "asked_again": asked_again,
+        "finish_reasons": reasons,
     }
-    nudged = False
-    if not paths:
-        second = await turn_of(tutor, NUDGE, lm, SAVED)
-        paths = [c for c in second["reply"].cards if isinstance(c, PathCard)]
-        nudged = True
-        row["finish_reasons"] += finish_reasons(second)
-        row["path_shown"] = bool(paths)
-    row["nudged"] = nudged
-    if not paths:
+    if not cards:
         return {**row, "second_answer": second["reply"].answer}
-    message, count = answer_for(paths[0])
+    message, count = answer_for(cards[-1])
     third = await turn_of(tutor, message, lm, SAVED)
     said = third["reply"].answer
     found = FIRST_OF.search(said)
@@ -212,10 +225,11 @@ async def plan_draw(lm: dspy.LM) -> dict:
         "topics": count,
         "answer": said,
         "says_first_of": bool(found),
+        "count_right": bool(found) and int(found.group(1)) == count,
         "starts_lesson": any(
             card.tool_name == "start_lesson" for card in third["reply"].cards
         ),
-        "finish_reasons": row["finish_reasons"] + finish_reasons(third),
+        "finish_reasons": reasons + finish_reasons(third),
     }
 
 
@@ -224,15 +238,22 @@ async def measure(lm: dspy.LM, draws: int, plan_only: bool) -> list[dict]:
 
     async def one(case: tuple | None) -> dict:
         async with gate:
-            return await (plan_draw(lm) if case is None else stage_draw(case, lm))
+            if case is None:
+                return await plan_draw(lm, False)
+            if case[0] == "two":
+                return await plan_draw(lm, True)
+            return await stage_draw(case, lm)
 
     stage_cases = [] if plan_only else STAGE_CASES
     jobs: list[tuple | None] = [case for case in stage_cases for _ in range(draws)]
-    jobs += [None] * draws
+    jobs += [None] * draws + [("two",)] * draws
     drawn = await asyncio.gather(*(one(case) for case in jobs), return_exceptions=True)
     return [
         {
-            "case": case[0] if case else "add_to_plan",
+            "case": {None: "add_to_plan", "two": "add_two_courses"}.get(
+                case and case[0]
+            )
+            or case[0],
             "error": repr(result)[:300],
             "trace": "".join(traceback.format_exception(result))[-1500:],
         }
@@ -248,7 +269,7 @@ def summary(rows: list[dict]) -> str:
         mine = [row for row in rows if row["case"] == case_id]
         ok = [row for row in mine if "error" not in row]
         lines.append(f"{case_id}: {len(ok)} draws, {len(mine) - len(ok)} errors")
-        if case_id == "add_to_plan":
+        if case_id.startswith("add_"):
             lines += plan_lines(ok)
         else:
             lines += stage_lines(ok)
@@ -284,6 +305,8 @@ def plan_lines(rows: list[dict]) -> list[str]:
         ),
         f"  add-to-plan turns reached: {len(reached)}",
         f"  reply says it begins with the first of N: {sum(r['says_first_of'] for r in reached)} of {len(reached)}",
+        f"  ... and N is the number of topics added: {sum(r['count_right'] for r in reached)} of {len(reached)}",
+        f"  courses on the card: {Counter(r['courses_shown'] for r in reached)}",
         f"  reply starts the lesson: {sum(r['starts_lesson'] for r in reached)} of {len(reached)}",
     ]
 

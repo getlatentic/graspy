@@ -11,6 +11,7 @@ from a2a.types import TaskState
 
 from ..chatlog import kinds
 from ..chatlog.log import Event
+from .reply import EARLY_ACTIONS_KEY
 
 ANSWER_ARTIFACT = "answer"
 
@@ -56,7 +57,7 @@ async def relay_events(updater: TaskUpdater, events: AsyncIterator[Event]) -> di
             await updater.update_status(TaskState.TASK_STATE_WORKING, message=activity)
         elif event.kind == kinds.ACTIONS:
             ready = updater.new_agent_message(
-                [new_data_part({"actions": event.data["actions"]})]
+                [new_data_part({EARLY_ACTIONS_KEY: event.data["actions"]})]
             )
             await updater.update_status(TaskState.TASK_STATE_WORKING, message=ready)
         elif event.kind == kinds.TURN_FINISHED:

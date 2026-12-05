@@ -17,6 +17,8 @@ import {
   type ThreadScope,
 } from "@/lib/chat-db";
 import type { MessageStore } from "./message-store";
+import { pathAnswerSummary } from "./path-card";
+import { PlanChanges, PlanChangeUnconfirmed } from "./plan-changes";
 import type { Translate } from "@/lib/i18n-context";
 
 type Store = Pick<
@@ -94,45 +96,9 @@ export async function runTurn(
   }
 }
 
-/** What the learner's own answer changes in their plan reaches the page before the tutor's words,
- * and again in the finished reply. Each action is carried out once, in the order it arrived, and
- * what comes after waits for what came before. */
-class PlanChanges {
-  private readonly carried = new Set<string>();
-  private pending: Promise<void> = Promise.resolve();
-  private readonly carry: TurnDeps["carryOut"];
-  private readonly thread: ChatThread;
-
-  constructor(carry: TurnDeps["carryOut"], thread: ChatThread) {
-    this.carry = carry;
-    this.thread = thread;
-  }
-
-  /** Resolves when everything handed over is carried out; rejects if any carrying out failed. */
-  carryOut(actions: readonly TutorAction[]): Promise<void> {
-    const fresh: TutorAction[] = [];
-    for (const action of actions) {
-      const key = JSON.stringify(action);
-      if (this.carried.has(key)) continue;
-      this.carried.add(key);
-      fresh.push(action);
-    }
-    if (fresh.length > 0) {
-      this.pending = this.pending.then(() => this.carry(fresh, this.thread));
-      // Surfaces where the turn waits for its end, not as an unhandled rejection.
-      this.pending.catch(() => undefined);
-    }
-    return this.pending;
-  }
-
-  /** Resolves when what was handed over so far is carried out, whether or not it worked. */
-  settled(): Promise<void> {
-    return this.pending.catch(() => undefined);
-  }
-}
-
 /** Questions whose turns failed, so the tutor never read them. A note the app wrote is not an
- * answer: it can come before the tutor's reply. */
+ * answer: it can come before the tutor's reply. A path the learner chose that the app has already
+ * added, as its note says, is not asked again. */
 function unansweredIn(messages: readonly ChatMessage[]): string[] {
   const answered = messages.findLastIndex(
     (message) =>
@@ -140,9 +106,16 @@ function unansweredIn(messages: readonly ChatMessage[]): string[] {
       message.type !== "error" &&
       message.type !== "complete",
   );
-  return messages
-    .slice(answered + 1)
-    .filter((message) => message.sender === "user")
+  const since = messages.slice(answered + 1);
+  return since
+    .filter(
+      (message, index) =>
+        message.sender === "user" &&
+        !(
+          pathAnswerSummary(message.content) &&
+          since[index + 1]?.type === "complete"
+        ),
+    )
     .map((message) => message.content);
 }
 
@@ -176,7 +149,7 @@ async function askTutor(
     {
       signal: events.signal,
       onActivity: events.onActivity,
-      onActions: (actions) => void changes.carryOut(actions),
+      onActions: (actions) => changes.hand(actions),
       onReconnecting: events.onReconnecting,
       onDelta: (delta) => {
         events.onActivity(null);
@@ -217,6 +190,8 @@ async function failed(
 }
 
 function failureText(error: unknown, t: Translate): string {
+  if (error instanceof PlanChangeUnconfirmed)
+    return t("chat.planChangeUnconfirmed");
   if (error instanceof ApiError && error.code === TRY_LIMIT) {
     return t("chat.tryLimit");
   }

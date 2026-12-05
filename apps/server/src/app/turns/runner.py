@@ -217,7 +217,8 @@ class TurnRunner:
                 elif isinstance(item, SkillLoaded):
                     await keep(kinds.SKILL_LOADED, skill=item.skill)
                 elif isinstance(item, ActionsReady):
-                    await keep(kinds.ACTIONS, actions=actions_wire(item.actions))
+                    if not state.actions_kept:
+                        await keep(kinds.ACTIONS, actions=actions_wire(item.actions))
                 else:
                     reply = item
         except asyncio.CancelledError:

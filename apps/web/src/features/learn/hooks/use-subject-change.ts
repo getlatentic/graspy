@@ -11,8 +11,8 @@ import type { LearnerPlan } from "./use-learner-plan";
 interface SubjectChangeDeps extends Pick<LearnerPlan, "applyCurriculum"> {
   /** The plan as it is now, after the edits made before this one. */
   read: () => CurriculumData | null;
-  onDone: (message: string, link?: ChatLink) => void;
-  onFailure: (message: string) => void;
+  onDone: (message: string, link?: ChatLink) => void | Promise<void>;
+  onFailure: (message: string) => void | Promise<void>;
   confirmDrop: (change: {
     type: "change_subjects";
     names: string[];
@@ -38,13 +38,13 @@ export function useSubjectChange({
       setChanging(true);
       try {
         await applyCurriculum(await changeSubjects(current, names));
-        onDone(t("chat.subjectsChanged"), {
+        await onDone(t("chat.subjectsChanged"), {
           label: t("chat.seeSubjects"),
           to: SUBJECTS_PATH,
         });
       } catch (error) {
         console.error("Changing subjects from the chat failed:", error);
-        onFailure(t("chat.planChangeFailed"));
+        await onFailure(t("chat.planChangeFailed"));
       } finally {
         setChanging(false);
       }

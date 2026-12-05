@@ -79,7 +79,10 @@ def _stage_to_show(
     """The stage the form narrows to: the stage of the class it ticks, which is the more exact thing
     the learner said, else the stage they named."""
     if start and ticked:
-        return stages_of(start)[classes_of(start).index(ticked)]
+        classes = classes_of(start)
+        if ticked not in classes:
+            return None
+        return stages_of(start)[classes.index(ticked)]
     return named.stage
 
 
