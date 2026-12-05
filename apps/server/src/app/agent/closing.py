@@ -19,7 +19,7 @@ from .memory import Exchange
 from .path_answer import describe_added
 from .reply import AddPaths
 from .toolkit import Turn, TurnOutputs
-from .workshop import GenerationBudget, PathPlanner, Workshop
+from .workshop import GenerationBudget, PathPlanner, SubjectLister, Workshop
 
 NO_APP_CALLS = "None: the learner did nothing in the app with this message."
 
@@ -67,12 +67,15 @@ def verdicts_of(
 
 
 def workshop_for(
-    paths: PathPlanner, caller: Caller | None, budget: GenerationBudget | None
+    paths: PathPlanner,
+    subjects: SubjectLister,
+    caller: Caller | None,
+    budget: GenerationBudget | None,
 ) -> Workshop | None:
     """What the turn can plan and make, for the learner it is for; none for a turn with no one."""
     if caller is None:
         return None
-    return Workshop(paths, caller, budget or GenerationBudget(None, None))
+    return Workshop(paths, subjects, caller, budget or GenerationBudget(None, None))
 
 
 def app_told(calls: list[AppCall] | None, added: AddPaths | None) -> str:

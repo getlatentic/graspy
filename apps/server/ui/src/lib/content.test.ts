@@ -8,6 +8,8 @@ import {
   isPathChoice,
   isPracticeSet,
   isStartLesson,
+  isSubjectAnswer,
+  isSubjectPick,
   practiceAnswer,
   type AboutYou,
   type PathChoice,
@@ -21,6 +23,7 @@ const CHOICE = "ui://graspy/choice";
 const DETAILS = "ui://graspy/details";
 const PATH = "ui://graspy/path";
 const START = "ui://graspy/start";
+const SUBJECTS = "ui://graspy/subjects";
 
 describe("the server's cards", () => {
   it("are what each view shows", () => {
@@ -30,6 +33,21 @@ describe("the server's cards", () => {
     expect(isAboutYou(contract.content[DETAILS])).toBe(true);
     expect(isPathChoice(contract.content[PATH])).toBe(true);
     expect(isStartLesson(contract.content[START])).toBe(true);
+    expect(isSubjectPick(contract.content[SUBJECTS])).toBe(true);
+  });
+
+  it("are refused as subjects with none, or with a blank one", () => {
+    expect(isSubjectPick({ subjects: [] })).toBe(false);
+    expect(isSubjectPick({ subjects: ["Biology", " "] })).toBe(false);
+    expect(isSubjectPick({ subjects: ["Biology", 7] })).toBe(false);
+    expect(isSubjectPick({})).toBe(false);
+  });
+
+  it("read a subjects answer as a goal that is not blank", () => {
+    expect(isSubjectAnswer({ goal: "AI" })).toBe(true);
+    expect(isSubjectAnswer({ goal: " " })).toBe(false);
+    expect(isSubjectAnswer({ country: "NG" })).toBe(false);
+    expect(isSubjectAnswer(null)).toBe(false);
   });
 
   it("are refused as a path with no topic, or a topic with no title", () => {

@@ -156,6 +156,59 @@ describe("the About you form in the chat", () => {
   });
 });
 
+describe("the subjects card in the chat", () => {
+  const SUBJECTS = "ui://graspy/subjects";
+
+  it("is shown the subject the learner tapped once their next message answers it", () => {
+    shown([
+      message("ai", "I've saved your details.", SUBJECTS),
+      message("user", "I want to learn: Biology."),
+    ]);
+
+    expect(
+      JSON.parse(screen.getByTestId("card").dataset.answered ?? "null"),
+    ).toEqual({ goal: "Biology" });
+  });
+
+  it("is shown the goal the learner typed, whatever it is", () => {
+    shown([
+      message("ai", "I've saved your details.", SUBJECTS),
+      message("user", "I want to learn: quantum computing."),
+    ]);
+
+    expect(
+      JSON.parse(screen.getByTestId("card").dataset.answered ?? "null"),
+    ).toEqual({ goal: "quantum computing" });
+  });
+
+  it("is shown nothing chosen while the learner has not answered it", () => {
+    shown([
+      message("ai", "I've saved your details.", SUBJECTS),
+      message("user", "Why do you ask?"),
+    ]);
+
+    expect(screen.getByTestId("card").dataset.answered).toBe("null");
+  });
+
+  it("keeps a form and a subjects card each with its own answer", () => {
+    shown([
+      message("ai", "Tell me about you.", "ui://graspy/details"),
+      message("user", "Country: Nigeria (NG). Class: SS 1."),
+      message("ai", "Saved.", SUBJECTS),
+      message("user", "I want to learn: Biology."),
+    ]);
+
+    expect(
+      screen
+        .getAllByTestId("card")
+        .map((card) => JSON.parse(card.dataset.answered ?? "null")),
+    ).toEqual([
+      { country: "NG", className: "SS 1", course: "" },
+      { goal: "Biology" },
+    ]);
+  });
+});
+
 describe("the quiet line under the welcome", () => {
   it("is there while nothing has been said", () => {
     shown([], "Your chats stay on this device until you sign in.");

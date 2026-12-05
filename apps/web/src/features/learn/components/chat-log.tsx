@@ -7,10 +7,10 @@ import { useI18n } from "@/lib/i18n-context";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/features/learn/lib/chat-turns";
 import {
-  answeredForms,
-  withAnswer,
-  type FormAnswer,
-} from "@/features/learn/lib/form-answer";
+  answeredCards,
+  withAnswered,
+} from "@/features/learn/lib/card-answers";
+import type { AnsweredMeta } from "@/features/learn/lib/answers-to";
 import { replacedPathCards } from "@/features/learn/lib/path-card";
 import type { ConversationScroll } from "@/features/learn/hooks/use-conversation-scroll";
 import { ChatMessageItem } from "@/features/learn/components/chat-message";
@@ -58,7 +58,7 @@ export function ChatLog({
     const messages = turns.flatMap((turn) => turn.messages);
     return {
       replaced: replacedPathCards(messages),
-      answered: answeredForms(messages),
+      answered: answeredCards(messages),
     };
   }, [turns]);
 
@@ -162,8 +162,8 @@ interface TurnSectionProps {
   activity: string | null | undefined;
   /** The messages whose path card a newer one has replaced. */
   replaced: ReadonlySet<string>;
-  /** The messages whose form the learner has answered, and what they chose. */
-  answered: ReadonlyMap<string, FormAnswer>;
+  /** The messages whose card the learner has answered, and what they chose. */
+  answered: ReadonlyMap<string, AnsweredMeta>;
 }
 
 function TurnSection({
@@ -207,8 +207,8 @@ function TurnSection({
   );
 }
 
-const cardOf = (card: TutorCard, answer: FormAnswer | undefined) =>
-  answer ? withAnswer(card, answer) : card;
+const cardOf = (card: TutorCard, answer: AnsweredMeta | undefined) =>
+  answer ? withAnswered(card, answer) : card;
 
 function JumpToLatest({ onJump }: { onJump: () => void }) {
   const { t } = useI18n();

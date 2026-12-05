@@ -66,6 +66,7 @@
     "pathAnswer": "Add to my plan: {subjects} ({count})",
     "formAnswer": "{country} · {className}",
     "formAnswerCourse": "{country} · {className} · {course}",
+    "subjectAnswer": "I want to learn {subject}",
     "stop": "Stop",
     "jumpToLatest": "Go to the latest message",
     "activity": {
@@ -80,6 +81,7 @@
       "give_passage": "Writing a passage for you...",
       "give_choice": "Asking you a question...",
       "ask_about_you": "Getting to know you...",
+      "offer_subjects": "Looking at your subjects...",
       "set_details": "Saving your details...",
       "start_lesson": "Making your lesson...",
       "load_skill": "Choosing how to teach this..."

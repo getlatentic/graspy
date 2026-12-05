@@ -1,0 +1,27 @@
+{
+  "head": "I want to learn:",
+  "answers": [
+    { "typed": "Mathematics", "goal": "Mathematics", "text": "I want to learn: Mathematics." },
+    { "typed": "AI", "goal": "AI", "text": "I want to learn: AI." },
+    {
+      "typed": "  quantum   computing. ",
+      "goal": "quantum computing",
+      "text": "I want to learn: quantum computing."
+    },
+    {
+      "typed": "Further Mathematics (Further Maths)",
+      "goal": "Further Mathematics (Further Maths)",
+      "text": "I want to learn: Further Mathematics (Further Maths)."
+    },
+    { "typed": "Ìṣirò", "goal": "Ìṣirò", "text": "I want to learn: Ìṣirò." }
+  ],
+  "notAnswers": [
+    "I want to learn AI",
+    "I want to learn: AI",
+    "I want to learn: .",
+    "Learn: AI.",
+    "Country: Nigeria (NG). Class: SS 3.",
+    "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3",
+    "Mathematics"
+  ]
+}

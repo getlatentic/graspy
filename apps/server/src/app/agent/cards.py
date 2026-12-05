@@ -18,12 +18,16 @@ CHOICE_UI = "ui://graspy/choice"
 DETAILS_UI = "ui://graspy/details"
 PATH_UI = "ui://graspy/path"
 START_UI = "ui://graspy/start"
+SUBJECTS_UI = "ui://graspy/subjects"
 DESCRIBED_PASSAGE = 600
 # How the model's history names the form, so a turn can tell the learner was asked.
 FORM_DESCRIPTION = "A form asking the learner their"
 # How the model's history names a path card, so a later turn can revise the path it showed.
 PATH_DESCRIPTION = "A learning path the learner is choosing topics from"
 START_DESCRIPTION = "A button to open the lesson on"
+# How the model's history names the subjects card, so a later turn can tell a subject from the card
+# from a goal the learner typed.
+SUBJECTS_DESCRIPTION = "A card of the subjects of the learner's class to tap, and a field for any other goal"
 
 
 class Question(Wire):
@@ -114,6 +118,16 @@ class AboutYou(Wire):
 
     def describe(self) -> str:
         return f"{FORM_DESCRIPTION} country and class."
+
+
+class SubjectPick(Wire):
+    """The school subjects of the learner's class, each one to tap, and a field for any other goal.
+    The view's words are its own, in the learner's language."""
+
+    subjects: list[str]
+
+    def describe(self) -> str:
+        return f"{SUBJECTS_DESCRIPTION}: {', '.join(self.subjects)}."
 
 
 class PathStep(Wire):
@@ -211,6 +225,12 @@ class PathResult(Wire):
     meta: ResultMeta = Field(alias="_meta")
 
 
+class SubjectsResult(Wire):
+    content: list[TextContent]
+    structured_content: SubjectPick
+    meta: ResultMeta = Field(alias="_meta")
+
+
 class StartResult(Wire):
     content: list[TextContent]
     structured_content: StartLesson
@@ -270,6 +290,16 @@ class PathCard(Wire):
         return self.tool_result.structured_content.describe()
 
 
+class SubjectsCard(Wire):
+    resource_uri: Literal["ui://graspy/subjects"] = SUBJECTS_UI
+    tool_name: Literal["offer_subjects"] = "offer_subjects"
+    tool_input: dict[str, Any]
+    tool_result: SubjectsResult
+
+    def describe(self) -> str:
+        return self.tool_result.structured_content.describe()
+
+
 class StartCard(Wire):
     resource_uri: Literal["ui://graspy/start"] = START_UI
     tool_name: Literal["start_lesson"] = "start_lesson"
@@ -281,12 +311,18 @@ class StartCard(Wire):
 
 
 Card = Annotated[
-    PracticeCard | PassageCard | ChoiceCard | DetailsCard | PathCard | StartCard,
+    PracticeCard
+    | PassageCard
+    | ChoiceCard
+    | DetailsCard
+    | PathCard
+    | SubjectsCard
+    | StartCard,
     Field(discriminator="resource_uri"),
 ]
 
 # Cards that ask the learner something to answer, and are never shown beside an offer.
-ASKING = (ChoiceCard, DetailsCard, PathCard)
+ASKING = (ChoiceCard, DetailsCard, PathCard, SubjectsCard)
 
 
 def placed(card: Card, where: Where) -> Card:

@@ -20,8 +20,8 @@ def give_choice(question: str, options: list[str]) -> dict | Outcome:
     """Ask the learner a short question with two to four answers they tap, in
     their language. Use it for a confirmation or a choice between a few clear
     alternatives, such as which of two courses they mean. Never for a question
-    with an open answer, such as what they want to learn: ask that in words.
-    The card always lets them type another answer instead, so never list
+    with an open answer: ask that in words, except what a new learner wants to
+    learn, which is offer_subjects. The card always lets them type another answer instead, so never list
     "other". Their tap arrives as their next message.
 
     Args:

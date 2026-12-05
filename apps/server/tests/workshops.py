@@ -9,6 +9,7 @@ from app.agent.toolkit import TurnOutputs
 from app.agent.workshop import GenerationBudget, Workshop
 from app.caller import Caller, Keeping
 from app.domains.path.service import Revision
+from app.domains.subjects.prompts import SubjectItem
 from app.learner.store import InMemoryLearnerStore
 from app.lessons.makers import LessonMaking, TaskLessonMaking
 from app.lessons.making import Job, Making
@@ -46,6 +47,26 @@ class FakePlanner:
         }
 
 
+class FakeSubjects:
+    """Lists the same subjects for every class; what it was asked is kept."""
+
+    def __init__(self, *labels: str, failing: bool = False) -> None:
+        self.labels = labels or ("Mathematics", "English Language", "Biology")
+        self.failing = failing
+        self.asked: list[tuple[str, str, str]] = []
+
+    async def subjects_for(
+        self, country: str, language: str, grade_level: str
+    ) -> list[SubjectItem]:
+        self.asked.append((country, language, grade_level))
+        if self.failing:
+            raise RuntimeError("the model is down")
+        return [
+            SubjectItem(id=label.lower(), label=label, recommended=at == 0)
+            for at, label in enumerate(self.labels)
+        ]
+
+
 class Limited:
     """A budget that allows this many spends."""
 
@@ -77,9 +98,11 @@ def workshop(
     making: LessonMaking | None = None,
     learner: str | None = None,
     budget: GenerationBudget | None = None,
+    subjects: FakeSubjects | None = None,
 ) -> Workshop:
     return Workshop(
         planner or FakePlanner(),
+        subjects or FakeSubjects(),
         Caller(learner, keeping(making)),
         budget or GenerationBudget(None, "source"),
     )

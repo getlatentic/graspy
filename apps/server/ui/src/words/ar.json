@@ -41,6 +41,13 @@
     "showAll": "عرض كل الصفوف",
     "busy": "ليس الآن. اكتب إجابتك في الأسفل."
   },
+  "subjects": {
+    "label": "ماذا تريد أن تتعلم؟",
+    "other": "شيء آخر",
+    "placeholder": "مثلًا: الذكاء الاصطناعي",
+    "send": "ابدأ",
+    "busy": "ليس الآن. انتظر حتى ينتهي graspy ثم اضغط مرة أخرى."
+  },
   "path": {
     "label": "Learning path",
     "add": "Add to my plan ({count})",

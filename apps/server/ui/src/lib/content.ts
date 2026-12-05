@@ -16,8 +16,8 @@ export interface ToolResult<C> {
   _meta: {
     viewUUID: string;
     where?: Where | null;
-    /** Added by the host to a form the learner has answered, from the conversation: what they chose. */
-    answered?: FormAnswer | null;
+    /** Added by the host to a card the learner has answered, from the conversation: what they chose. */
+    answered?: FormAnswer | SubjectAnswer | null;
   };
 }
 
@@ -26,6 +26,11 @@ export interface FormAnswer {
   country: string;
   className: string;
   course: string;
+}
+
+/** What the learner chose on the subjects card: a subject tapped or a goal typed, as one line. */
+export interface SubjectAnswer {
+  goal: string;
 }
 
 interface Choices {
@@ -79,6 +84,12 @@ export interface AboutYou {
   classListOf: Record<string, number>;
   /** The classes that ask for a course. */
   afterSchool: string[];
+}
+
+/** The school subjects of the learner's class, and a field for any other goal (cards.py's
+ * SubjectPick). */
+export interface SubjectPick {
+  subjects: string[];
 }
 
 /** One topic of a path, and the level it is taught at (cards.py's PathStep). */
@@ -229,6 +240,20 @@ export function isFormAnswer(value: unknown): value is FormAnswer {
     isText(answer.className) &&
     answer.className !== "" &&
     isText(answer.course)
+  );
+}
+
+export function isSubjectAnswer(value: unknown): value is SubjectAnswer {
+  const answer = value as Partial<SubjectAnswer> | null;
+  return isText(answer?.goal) && answer.goal.trim() !== "";
+}
+
+export function isSubjectPick(value: unknown): value is SubjectPick {
+  const pick = value as Partial<SubjectPick> | null;
+  return (
+    isTexts(pick?.subjects) &&
+    pick.subjects.length > 0 &&
+    pick.subjects.every((subject) => subject.trim() !== "")
   );
 }
 

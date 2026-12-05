@@ -36,8 +36,8 @@ GENERAL_CONVERSATION = (
     "This conversation is not about one topic: the learner may ask about anything."
 )
 NO_SUBJECTS_CONVERSATION = (
-    "The learner has no subjects yet. The app asks a new learner what they would "
-    "like to learn; if they have not said, ask."
+    "The learner has no subjects yet. When their class is known and they have not said "
+    "what they would like to learn, show them their class's subjects with offer_subjects."
 )
 WHOLE_SUBJECT_CONVERSATION = (
     "This conversation is about the subject as a whole, not one of its topics."

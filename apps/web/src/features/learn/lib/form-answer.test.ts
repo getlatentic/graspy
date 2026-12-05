@@ -9,9 +9,10 @@ import { answerLine } from "./answer-line";
 import {
   DETAILS_UI,
   answeredForms,
+  formAnswerMeta,
   formAnswerOf,
-  withAnswer,
 } from "./form-answer";
+import { withAnswered } from "./card-answers";
 
 let n = 0;
 const message = (
@@ -100,12 +101,15 @@ describe("the forms the learner has answered", () => {
 describe("a card whose form was answered", () => {
   it("carries the choice in the result's _meta, beside what was there", () => {
     const shown = form().metadata!.card!;
-    const answered = withAnswer(shown, {
-      country: "Nigeria",
-      code: "NG",
-      className: "Undergraduate",
-      course: "Law",
-    });
+    const answered = withAnswered(
+      shown,
+      formAnswerMeta({
+        country: "Nigeria",
+        code: "NG",
+        className: "Undergraduate",
+        course: "Law",
+      }),
+    );
     expect(answered.toolResult._meta).toEqual({
       kept: true,
       answered: { country: "NG", className: "Undergraduate", course: "Law" },

@@ -10,6 +10,7 @@ from typing import Protocol
 
 from ..caller import Caller
 from ..domains.path.service import Revision
+from ..domains.subjects.prompts import SubjectItem
 from ..security.rate_limit import Limiter
 
 # The runner's deadline for a turn, and what the tutor keeps back of it to write its answer.
@@ -26,6 +27,12 @@ class PathPlanner(Protocol):
         goal: str,
         revision: Revision | None = None,
     ) -> dict: ...
+
+
+class SubjectLister(Protocol):
+    async def subjects_for(
+        self, country: str, language: str, grade_level: str
+    ) -> list[SubjectItem]: ...
 
 
 @dataclass(frozen=True)
@@ -50,6 +57,8 @@ class GenerationBudget:
 @dataclass(frozen=True)
 class Workshop:
     planner: PathPlanner
+    # What a class studies, for the card of subjects a new learner taps.
+    subjects: SubjectLister
     # Who the lessons are made for; a visitor with no record has none kept.
     caller: Caller
     budget: GenerationBudget

@@ -13,6 +13,7 @@ from dspy.utils.exceptions import AdapterParseError
 from ..caller import Caller
 from ..domains.lesson.maths import reply_text
 from ..domains.path.service import LearningPathService
+from ..domains.subjects.service import SubjectService
 from ..education.stage import stage_of
 from ..learner.notes import NOTHING_YET
 from .about_you import (
@@ -59,7 +60,7 @@ from .toolkit import Turn, TurnOutputs, tools_for
 from .transcript import render
 from .tutor_rules import TUTOR_RULES
 from .unanswered import NO_ANSWER
-from .workshop import GenerationBudget, PathPlanner
+from .workshop import GenerationBudget, PathPlanner, SubjectLister
 
 logger = logging.getLogger(__name__)
 
@@ -115,10 +116,14 @@ class TutorReply:
 
 class Tutor:
     def __init__(
-        self, memory: ConversationStore, paths: PathPlanner | None = None
+        self,
+        memory: ConversationStore,
+        paths: PathPlanner | None = None,
+        subjects: SubjectLister | None = None,
     ) -> None:
         self._memory = memory
         self._paths = paths or LearningPathService()
+        self._subjects = subjects or SubjectService()
 
     async def stream(
         self,
@@ -182,7 +187,7 @@ class Tutor:
             context,
             message,
             active,
-            workshop_for(self._paths, caller, budget),
+            workshop_for(self._paths, self._subjects, caller, budget),
             earlier_path_in([e.get("card", "") for e in earlier.exchanges]),
             added,
             earlier_messages=tuple(e["message"] for e in history),

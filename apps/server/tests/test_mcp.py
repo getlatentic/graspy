@@ -249,6 +249,7 @@ async def test_the_view_is_read_with_the_origin_and_sandbox_it_loads_in(app):
         ("ui://graspy/choice", "Choice"),
         ("ui://graspy/details", "About you"),
         ("ui://graspy/path", "Learning path"),
+        ("ui://graspy/subjects", "Subjects"),
         ("ui://graspy/start", "Start a lesson"),
         ("ui://graspy/lesson", "Lesson"),
     }

@@ -19,6 +19,7 @@ from .cards import (
     PATH_UI,
     PRACTICE_UI,
     START_UI,
+    SUBJECTS_UI,
     Card,
     placed,
 )
@@ -45,6 +46,7 @@ from .refusal import refusal
 from .reply import Action, AddPaths, Outcome
 from .skills.load import load_skill_for_turn
 from .streaming import announce, announce_done
+from .subject_offer import offer_subjects_tool
 from .tools import (
     add_topic_tool,
     calculate,
@@ -153,6 +155,13 @@ TOOLS: tuple[ToolSpec, ...] = (
         ui=DETAILS_UI,
         listed=False,
         settles_details=True,
+    ),
+    ToolSpec(
+        "offer_subjects",
+        lambda turn: offer_subjects_tool(turn.context, turn.workshop),
+        ui=SUBJECTS_UI,
+        listed=False,
+        makes=True,
     ),
     ToolSpec(
         "set_details",

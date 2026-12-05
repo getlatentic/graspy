@@ -11,6 +11,7 @@ from test_passage_tool import PASSAGE, asked
 from test_practice_tool import written
 from workshops import (
     FakePlanner,
+    FakeSubjects,
     ScriptedMaking,
     keeping,
     memory_showing,
@@ -86,6 +87,7 @@ CARD_CALLS = {
     ),
     "ui://graspy/details": ("ask_about_you", {}),
     "ui://graspy/path": ("propose_path", {"goals": ["Real analysis"]}),
+    "ui://graspy/subjects": ("offer_subjects", {}),
     "ui://graspy/start": ("start_lesson", {"topic": "Limits"}),
 }
 
@@ -97,8 +99,15 @@ PLANNED = LearnerContext(
     planId="plan-1", country="Nigeria", language="English", gradeLevel="JSS 1"
 )
 CHOSEN = "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3\n- Sequences | SS 3"
+SAVED_CLASS = LearnerContext(
+    emptyPlan=True,
+    country="Nigeria",
+    language="English",
+    gradeLevel="SS 1 (Senior Secondary School), Nigeria, age 15",
+)
 LEARNER_OF = {
     "ui://graspy/details": NEW_LEARNER,
+    "ui://graspy/subjects": SAVED_CLASS,
     "ui://graspy/path": PLANNED,
     "ui://graspy/start": PLANNED,
 }
@@ -126,7 +135,7 @@ async def test_the_model_reads_none_of_the_data_of_a_card(kind):
     with context:
         items = [
             item
-            async for item in Tutor(memory, FakePlanner()).stream(
+            async for item in Tutor(memory, FakePlanner(), FakeSubjects()).stream(
                 "c1",
                 MESSAGE_OF.get(kind, "Give me something to try"),
                 LEARNER_OF.get(kind),
@@ -197,6 +206,7 @@ REFUSALS = [
     ("rebuild_plan", {}, NOTHING_SENT, True),
     ("give_choice", {"question": "Which?", "options": ["A"]}, PLAN, True),
     ("ask_about_you", {}, PLAN, True),
+    ("offer_subjects", {}, PLAN, True),
     ("set_details", {}, PLAN, True),
     ("give_practice", {"instruction": "x", "questions": []}, PLAN, True),
     (
