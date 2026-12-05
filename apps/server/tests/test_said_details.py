@@ -189,8 +189,6 @@ def test_a_course_with_no_form_answer_to_name_the_class_is_refused():
 REFUSED = [
     {"class_name": "JSS 2"},
     {"country": "Kenya", "class_name": "Grade 7"},
-    {"country": "Slovakia", "class_name": "Grade 7"},
-    {"class_name": "Grade 7", "country": "Nigeria"},
 ]
 
 
@@ -332,3 +330,83 @@ def test_a_country_saved_alone_does_not_block_the_class_or_the_form():
     more["set_details"](country="Nigeria")
     more["ask_about_you"](country="Nigeria")
     assert len(other.cards) == 1
+
+
+# A country the learner worded differently, or another country in their words.
+
+
+@pytest.mark.parametrize("due", [True, False])
+def test_a_country_worded_differently_is_refused_toward_its_name_in_words(due):
+    context = EDGE_NG.model_copy(update={"forms_due": due})
+
+    told, outputs = run(
+        "set_details",
+        context,
+        ("I'm from the UK, JSS 3",),
+        country="Ghana",
+        class_name="JSS 3",
+    )
+
+    assert "say their country's name" in told["error"]
+    assert outputs.actions == []
+
+
+def test_a_class_alone_is_not_saved_against_the_connection_when_another_country_is_said():
+    told, outputs = run(
+        "set_details", EDGE_NG, ("SS 1, I'm in Ghana",), class_name="SS 1"
+    )
+
+    assert "another country than Nigeria" in told["error"]
+    assert "say their country's name" in told["error"]
+    assert outputs.actions == []
+
+
+def test_a_country_alone_the_plan_does_not_hold_is_not_taken_from_someone_else():
+    held = LearnerContext(emptyPlan=True, countryCode="GH", country="Ghana")
+
+    told, outputs = run(
+        "set_details", held, ("my sister lives in Nigeria",), country="Nigeria"
+    )
+
+    assert "kept as Ghana" in told["error"]
+    assert outputs.actions == []
+
+
+def test_a_country_of_the_plan_is_replaced_by_one_said_with_the_class():
+    held = LearnerContext(emptyPlan=True, countryCode="GH", country="Ghana")
+
+    _, outputs = run(
+        "set_details",
+        held,
+        ("SS 1, I'm in Nigeria",),
+        country="Nigeria",
+        class_name="SS 1",
+    )
+
+    assert outputs.actions == [SS_1]
+
+
+def test_the_form_first_gate_names_the_form_only_while_one_is_due():
+    due = NEW.model_copy(update={"forms_due": True})
+    spent = NEW.model_copy(update={"forms_due": False})
+
+    asked, _ = run(
+        "set_details", due, form_shown=False, country="Nigeria", class_name="SS 1"
+    )
+    _, saved = run(
+        "set_details", spent, form_shown=False, country="Nigeria", class_name="SS 1"
+    )
+
+    assert "ask_about_you" in asked["error"]
+    assert saved.actions == [SS_1]
+
+
+def test_an_undergraduate_in_words_is_told_to_resend_class_country_and_course_together():
+    told, _ = run(
+        "set_details",
+        messages=("I am an undergraduate in Nigeria",),
+        country="Nigeria",
+        class_name="Undergraduate",
+    )
+
+    assert "class, country and course together" in told["error"]

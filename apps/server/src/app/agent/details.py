@@ -14,7 +14,7 @@ from .context import LearnerContext
 from .course import clean_course
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
-from .said_words import country_said, phrase_said, said_together
+from .said_words import countries_in, country_said, phrase_said, said_together
 
 # After school the class is a level, and its course says what is studied.
 AFTER_SCHOOL = ("Undergraduate", "Graduate")
@@ -40,6 +40,12 @@ FORM_FIRST = (
     "Nothing is saved from what they wrote before they have seen the form. Call "
     "ask_about_you with the country and class they said, so it starts there and they "
     "confirm"
+)
+
+
+COUNTRY_BY_NAME = (
+    "Ask the learner to say their country's name (Ghana, not Ghanaian), then save it "
+    "with set_details"
 )
 
 
@@ -96,7 +102,7 @@ def set_details_tool(
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
-        if not form_shown:
+        if not form_shown and context.forms_due:
             return refusal(FORM_FIRST)
         return saved_from_words(
             context,
@@ -193,17 +199,36 @@ def next_step(context: LearnerContext) -> str:
     return "Ask them in words, once, then save what they say with set_details"
 
 
+def _step_after(why: str, context: LearnerContext) -> str:
+    """The next step after a refusal: the country's name in words when the country is what failed."""
+    if why.startswith(("The learner has not said that country", "They named another")):
+        return COUNTRY_BY_NAME
+    return next_step(context)
+
+
 def _country_for(
-    context: LearnerContext, land: str, messages: tuple[str, ...]
+    context: LearnerContext, land: str, klass: str, messages: tuple[str, ...]
 ) -> tuple[str | None, str]:
     """The country to save: the one the learner said, which their words must hold, or else the one
-    the form started on. With the reason it is none."""
+    the form started on, unless their words name another. A country the plan holds is replaced only
+    by one named in the same message as the class: a country alone may be someone else's. With the
+    reason it is none."""
     if not land:
         code = preselected(context)
-        return code, "" if code else "Their country is not known"
+        if code is None:
+            return None, "Their country is not known"
+        if any(countries_in(m) - {code} for m in messages):
+            return None, f"They named another country than {country_name(code)}"
+        return code, ""
     code = code_named(land)
     if code is None:
         return None, "That country is not one the app has"
+    if (
+        context.country_code
+        and code != context.country_code
+        and not (klass and said_together(code, klass, messages))
+    ):
+        return None, f"Their country is kept as {country_name(context.country_code)}"
     if not country_said(code, messages):
         return None, "The learner has not said that country"
     return code, ""
@@ -242,8 +267,7 @@ def saved_from_words(
     to do next."""
     if not (class_name or country or course):
         return refusal("Say which class, country or course the learner told you")
-    step = next_step(context)
-    code, why = _country_for(context, country, messages)
+    code, why = _country_for(context, country, class_name, messages)
     named, class_why = (
         _class_for(code or "", class_name, course, messages) if code else (None, "")
     )
@@ -251,10 +275,13 @@ def saved_from_words(
     if not why and course and not phrase_said(course, messages):
         why = "The learner has not said that course"
     if why:
-        return refusal(f"{why}. {step}")
+        return refusal(f"{why}. {_step_after(why, context)}")
     studies = clean_course(course)
     if named in AFTER_SCHOOL and not studies:
-        return refusal("Ask what they study, in words, then save it as the course")
+        return refusal(
+            "Ask what they study, then call set_details again with the class, "
+            "country and course together"
+        )
     saved = SetDetails(
         class_name=named or "",
         country=country_name(code or ""),

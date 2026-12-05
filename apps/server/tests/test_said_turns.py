@@ -131,3 +131,35 @@ async def test_what_the_learner_never_said_is_not_saved_after_a_shown_form():
     )
 
     assert saved(reply) == []
+
+
+async def test_a_country_worded_as_its_people_is_refused_then_saved_once_its_name_is_said():
+    spent = EDGE_NG.model_copy(update={"forms_due": False})
+    earlier = [shown(), Exchange(message="hi", answer="Which class?", forms=2)]
+    refused = await conversation(
+        spent,
+        earlier,
+        "I'm Ghanaian, JHS 3",
+        [
+            step("set_details", class_name="JHS 3", country="Ghana"),
+            DONE,
+            say("Which country are you in?"),
+        ],
+    )
+    earlier += [
+        Exchange(message="I'm Ghanaian, JHS 3", answer="Which country are you in?")
+    ]
+
+    said = await conversation(
+        spent,
+        earlier,
+        "Ghana",
+        [
+            step("set_details", class_name="JHS 3", country="Ghana"),
+            DONE,
+            say("Noted."),
+        ],
+    )
+
+    assert saved(refused) == []
+    assert [(a.class_name, a.country_code) for a in saved(said)] == [("JHS 3", "GH")]

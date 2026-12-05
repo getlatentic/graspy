@@ -117,14 +117,17 @@ def test_a_class_already_kept_is_not_asked_for_again():
     assert outputs.cards == []
 
 
-def test_a_country_not_yet_confirmed_can_be_corrected_while_there_is_no_class():
-    _, outputs = run(
-        "set_details",
-        NIGERIA,
-        country="Ghana",
-    )
+def test_a_country_not_yet_confirmed_can_be_corrected_with_a_class_in_one_message():
+    _, outputs = run("set_details", NIGERIA, country="Ghana", class_name="JHS 1")
 
     assert outputs.actions[0].country == "Ghana"
+
+
+def test_a_country_alone_never_replaces_the_one_the_plan_holds():
+    told, outputs = run("set_details", NIGERIA, country="Ghana")
+
+    assert "kept as Nigeria" in told["error"]
+    assert outputs.actions == []
 
 
 def test_a_plan_with_no_subjects_tells_the_tutor_to_ask_what_to_learn():
