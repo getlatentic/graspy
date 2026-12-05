@@ -3,13 +3,13 @@ card, and what the server does with the answer."""
 
 from __future__ import annotations
 
-import re
 import uuid
 from collections.abc import Callable
 from functools import cache
 
 from ..education.catalogue import countries, country_name, of_country
 from ..education.route import descriptor
+from .app_written import ANSWER
 from .cards import (
     FORM_DESCRIPTION,
     AboutYou,
@@ -23,13 +23,14 @@ from .context import LearnerContext
 from .details import (
     AFTER_SCHOOL,
     DETAILS_KEPT,
-    NOTHING_SAID,
-    Resolved,
+    NOTHING_NAMED,
+    Named,
     class_named,
     classes_of,
     clean_course,
     kept,
-    resolve_said,
+    name_for_form,
+    preselected,
 )
 from .memory import Exchange
 from .refusal import refusal
@@ -49,14 +50,6 @@ DEFAULT_LINE = "First, tell me a little about you."
 # asks in words, once.
 MAX_FORMS = 2
 
-# The message the form sends, in the words the server reads back, whatever the learner's language:
-# "Country: Slovakia (SK). Class: Grade 7." and, after school, "... Class: Undergraduate. Course: Law."
-# Only the code is read: the country's name is the catalogue's, never the text's.
-ANSWER = re.compile(
-    r"Country: .+? \((?P<code>[A-Z]{2})\)\. "
-    r"Class: (?P<class>.+?)(?:\. Course: (?P<course>.+))?\."
-)
-
 
 @cache
 def _class_lists() -> tuple[list[list[str]], dict[str, int]]:
@@ -74,36 +67,14 @@ def _class_lists() -> tuple[list[list[str]], dict[str, int]]:
     return lists, list_of
 
 
-def preselected(context: LearnerContext, named: str | None = None) -> str | None:
-    """Where the form starts: the country the plan holds, else the one the learner named in this
-    conversation, else the one Cloudflare placed the connection in, else the device's guess, and
-    none for a code the catalogue does not have. The plan's country is never overridden. A country
-    the learner confirmed comes with a class, and then the form is not asked at all."""
-    return next(
-        (
-            code
-            for code in (
-                context.country_code,
-                named,
-                context.edge_country,
-                context.device_country,
-            )
-            if code in countries()
-        ),
-        None,
-    )
-
-
-def form_for(context: LearnerContext, resolved: Resolved = NOTHING_SAID) -> AboutYou:
+def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
     """The form, starting on the country the learner named, for them to confirm, and ticking the
     class they named only when a message of theirs names that country and it is where the form
     starts."""
     lists, list_of = _class_lists()
-    start = preselected(context, resolved.country_code)
+    start = preselected(context, named.country_code)
     ticked = (
-        resolved.class_name
-        if resolved.class_said and start == resolved.country_code
-        else None
+        named.class_name if named.class_said and start == named.country_code else None
     )
     return AboutYou(
         country=start,
@@ -116,10 +87,8 @@ def form_for(context: LearnerContext, resolved: Resolved = NOTHING_SAID) -> Abou
     )
 
 
-def form_card(
-    context: LearnerContext, resolved: Resolved = NOTHING_SAID
-) -> DetailsCard:
-    form = form_for(context, resolved)
+def form_card(context: LearnerContext, named: Named = NOTHING_NAMED) -> DetailsCard:
+    form = form_for(context, named)
     return DetailsCard(
         tool_input={},
         tool_result=DetailsResult(
@@ -137,7 +106,7 @@ ASKED_ENOUGH = (
 
 
 def ask_about_you_tool(
-    context: LearnerContext, messages: tuple[str, ...] = ()
+    context: LearnerContext, typed: tuple[str, ...] = ()
 ) -> Callable[..., dict | Outcome]:
     def ask_about_you(
         country: str | None = None, class_name: str | None = None
@@ -157,10 +126,10 @@ def ask_about_you_tool(
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
-        resolved = resolve_said(class_name, country, None, messages)
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
-        return Outcome(told={"done": FORM_TOLD}, card=form_card(context, resolved))
+        named = name_for_form(class_name, country, typed)
+        return Outcome(told={"done": FORM_TOLD}, card=form_card(context, named))
 
     return ask_about_you
 

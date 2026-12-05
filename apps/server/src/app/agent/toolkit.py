@@ -9,7 +9,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..learner.record import Where
-from .about_you import ANSWER, ask_about_you_tool
+from .about_you import ask_about_you_tool
+from .app_written import is_form_answer, is_path_answer
 from .cards import (
     ASKING,
     CHOICE_UI,
@@ -39,7 +40,6 @@ from .details import (
 )
 from .lesson_start import start_lesson_tool
 from .passage import give_passage
-from .path_answer import HEAD
 from .practice import give_practice
 from .refusal import refusal
 from .reply import Action, AddPaths, Outcome
@@ -57,12 +57,6 @@ from .turn_policy import admit
 from .workshop import Workshop
 
 Tool = Callable[..., "dict | Outcome"]
-
-
-def written_by_app(message: str) -> bool:
-    """Whether a card wrote the message for the learner, when they tapped it."""
-    text = message.strip()
-    return text.startswith(HEAD) or ANSWER.fullmatch(text) is not None
 
 
 @dataclass(frozen=True)
@@ -85,11 +79,17 @@ class Turn:
     # Whether the learner has been shown the About you form in this conversation.
     form_shown: bool = False
 
-    def own_messages(self) -> tuple[str, ...]:
-        """What the learner wrote in this conversation, one message each: never the tutor's side,
-        and not what a card wrote for them (a form's answer, a path card's "Add to my plan")."""
+    def typed_messages(self) -> tuple[str, ...]:
+        """What the learner typed in this conversation, one message each: never the tutor's side,
+        and not what a card wrote for them."""
         written = (*self.earlier_messages, self.message)
-        return tuple(m for m in written if not written_by_app(m))
+        return tuple(m for m in written if not (is_form_answer(m) or is_path_answer(m)))
+
+    def answered_messages(self) -> tuple[str, ...]:
+        """What the learner typed and what they answered on the form, which is what a save of
+        their details is held against."""
+        written = (*self.earlier_messages, self.message)
+        return tuple(m for m in written if not is_path_answer(m))
 
     def where(self) -> Where:
         return Where(
@@ -149,7 +149,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("give_choice", _as_is(give_choice), ui=CHOICE_UI),
     ToolSpec(
         "ask_about_you",
-        lambda turn: ask_about_you_tool(turn.context, turn.own_messages()),
+        lambda turn: ask_about_you_tool(turn.context, turn.typed_messages()),
         ui=DETAILS_UI,
         listed=False,
         settles_details=True,
@@ -157,7 +157,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "set_details",
         lambda turn: set_details_tool(
-            turn.context, turn.own_messages(), turn.form_shown
+            turn.context, turn.answered_messages(), turn.form_shown
         ),
         settles_details=True,
     ),
