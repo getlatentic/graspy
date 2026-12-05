@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import type { ThreadScope } from "@/lib/chat-db";
+import type { ChatMessage, ThreadScope } from "@/lib/chat-db";
 import type { AppCallRequest } from "@/lib/a2a/request-data";
 import { useAccount } from "@/lib/account/use-account";
 import { useI18n } from "@/lib/i18n-context";
@@ -55,6 +55,14 @@ export function ChatView({
     scroll.pinNextTurn();
     setSending(true);
     void chat.send(text, scope, t, calls).finally(() => setSending(false));
+  };
+  const retry = (message: ChatMessage) => {
+    if (state.blocked) return;
+    scroll.pinNextTurn();
+    setSending(true);
+    void chat
+      .send(message.content, scope, t, message.metadata?.appCalls, message)
+      .finally(() => setSending(false));
   };
   const open = useOpenLesson();
   const hostFor = useAppHost({
@@ -125,6 +133,7 @@ export function ChatView({
                   : undefined
             }
             changingPlan={state.changingPlan}
+            onRetry={retry}
           />
           <ChatFooter
             scope={scope}

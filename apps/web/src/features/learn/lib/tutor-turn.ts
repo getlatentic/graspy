@@ -23,7 +23,11 @@ import type { Translate } from "@/lib/i18n-context";
 
 type Store = Pick<
   MessageStore,
-  "addMessage" | "updateMessage" | "replaceMessage" | "messagesOf"
+  | "addMessage"
+  | "updateMessage"
+  | "replaceMessage"
+  | "messagesOf"
+  | "keepMetadata"
 >;
 
 interface TurnRequest {
@@ -31,6 +35,8 @@ interface TurnRequest {
   scope: ThreadScope;
   t: Translate;
   calls?: AppCallRequest[];
+  /** A question already in the conversation that the tutor never read, asked again as it is. */
+  retryOf?: ChatMessage;
 }
 
 export interface TurnDeps {
@@ -63,13 +69,17 @@ export async function runTurn(
   events: TurnEvents,
 ): Promise<void> {
   let shown: StreamingMessage | null = null;
+  let asked: ChatMessage | undefined = request.retryOf;
   try {
     const thread = await deps.ensureThread(request.scope);
     events.onThread(thread.id);
     const changes = new PlanChanges(deps.carryOut, thread);
     shown = new StreamingMessage(deps.store, thread.id, deps.save, changes);
-    const unanswered = unansweredIn(deps.store.messagesOf(thread.id));
-    await deps.store.addMessage(questionOf(thread.id, request));
+    const unanswered = unansweredIn(
+      deps.store.messagesOf(thread.id),
+      request.retryOf,
+    );
+    asked ??= await deps.store.addMessage(questionOf(thread.id, request));
     const reply = await askTutor(
       { ...request, unanswered },
       thread,
@@ -90,7 +100,7 @@ export async function runTurn(
     });
     await changes.carryOut(reply.actions);
   } catch (error) {
-    await failed(error, shown, deps.store, request.t);
+    await failed(error, { shown, asked }, deps.store, request.t);
   } finally {
     shown?.dispose();
   }
@@ -99,7 +109,10 @@ export async function runTurn(
 /** Questions whose turns failed, so the tutor never read them. A note the app wrote is not an
  * answer: it can come before the tutor's reply. A path the learner chose that the app has already
  * added, as its note says, is not asked again. */
-function unansweredIn(messages: readonly ChatMessage[]): string[] {
+function unansweredIn(
+  messages: readonly ChatMessage[],
+  asking?: ChatMessage,
+): string[] {
   const answered = messages.findLastIndex(
     (message) =>
       message.sender === "ai" &&
@@ -111,6 +124,7 @@ function unansweredIn(messages: readonly ChatMessage[]): string[] {
     .filter(
       (message, index) =>
         message.sender === "user" &&
+        message.id !== asking?.id &&
         !(
           pathAnswerSummary(message.content) &&
           since[index + 1]?.type === "complete"
@@ -162,12 +176,14 @@ async function askTutor(
 
 async function failed(
   error: unknown,
-  shown: StreamingMessage | null,
+  { shown, asked }: { shown: StreamingMessage | null; asked?: ChatMessage },
   store: Store,
   t: Translate,
 ): Promise<void> {
   if (error instanceof TurnStopped) {
     await shown?.finish(null, { stopped: true });
+    // Kept on the question, so a reload does not tell the learner it failed.
+    if (asked) store.keepMetadata(asked.id, { stopped: true });
     return;
   }
   console.error("Tutor response failed:", error);

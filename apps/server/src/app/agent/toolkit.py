@@ -19,6 +19,7 @@ from .cards import (
     PATH_UI,
     PRACTICE_UI,
     START_UI,
+    SUBJECTS_UI,
     Card,
     placed,
 )
@@ -36,6 +37,7 @@ from .details import (
     DETAILS_SAVED,
     class_first,
     details_saved,
+    saves_class,
     set_details_tool,
 )
 from .lesson_start import start_lesson_tool
@@ -45,6 +47,7 @@ from .refusal import refusal
 from .reply import Action, AddPaths, Outcome
 from .skills.load import load_skill_for_turn
 from .streaming import announce, announce_done
+from .subject_offer import CLASS_SAVED_NOW, offer_subjects_tool
 from .tools import (
     add_topic_tool,
     calculate,
@@ -115,6 +118,9 @@ class ToolSpec:
     makes: bool = False
     # Whether the tool saves or asks the learner's details: once they are saved in a turn, it is not run again.
     settles_details: bool = False
+    # What the tool tells the model when the learner's class is saved in this very turn and is not
+    # yet known to it: what it makes is offered on the learner's next message.
+    next_message_after_class: str | None = None
 
 
 def _as_is(tool: Tool) -> Callable[[Turn], Tool]:
@@ -153,6 +159,14 @@ TOOLS: tuple[ToolSpec, ...] = (
         ui=DETAILS_UI,
         listed=False,
         settles_details=True,
+    ),
+    ToolSpec(
+        "offer_subjects",
+        lambda turn: offer_subjects_tool(turn.context, turn.workshop, turn.message),
+        ui=SUBJECTS_UI,
+        listed=False,
+        makes=True,
+        next_message_after_class=CLASS_SAVED_NOW,
     ),
     ToolSpec(
         "set_details",
@@ -281,6 +295,12 @@ def _refusal_before(
             return refusal(WAITING)
         if spec.settles_details and details_saved(outputs.actions):
             return refusal(DETAILS_SAVED)
+        if (
+            spec.next_message_after_class is not None
+            and turn.context.needs_class()
+            and saves_class(outputs.actions)
+        ):
+            return refusal(spec.next_message_after_class)
         if then is not None:
             return class_first(turn.context, outputs.actions, then)
         return None

@@ -30,6 +30,8 @@
     "errorMessage": "Àṣìṣe: {error}",
     "send": "Firánṣẹ́",
     "temporaryProblem": "Kò lọ. Tún gbìyànjú.",
+    "notAnswered": "Kò lọ.",
+    "retry": "Tún gbìyànjú",
     "tryLimit": "Sign in to keep going.",
     "signInKeep": "Sign in to keep this and pick up on your phone",
     "deviceOnly": "Your chats stay on this device until you sign in.",
@@ -66,6 +68,7 @@
     "pathAnswer": "Fi kún ètò mi: {subjects} ({count})",
     "formAnswer": "{country} · {className}",
     "formAnswerCourse": "{country} · {className} · {course}",
+    "subjectAnswer": "Mo fẹ́ kọ́ {subject}",
     "stop": "Dúró",
     "jumpToLatest": "Lọ sí ìfiránṣẹ́ tuntun",
     "activity": {
@@ -80,6 +83,7 @@
       "give_passage": "Ń kọ àyọkà kan fún ọ...",
       "give_choice": "Asking you a question...",
       "ask_about_you": "Getting to know you...",
+      "offer_subjects": "À ń wo àwọn ẹ̀kọ́ rẹ...",
       "set_details": "Saving your details...",
       "start_lesson": "À ń ṣe ẹ̀kọ́ rẹ...",
       "load_skill": "Mò ń yan ọ̀nà tí màá fi kọ́ ọ..."

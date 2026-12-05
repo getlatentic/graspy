@@ -77,6 +77,15 @@ describe("the learner's messages", () => {
     expect(screen.getByText("Nigeria · Undergraduate · Law")).toBeTruthy();
   });
 
+  it("show the answer to the subjects card as a line of the learner's own", () => {
+    shown(user("I want to learn: Biology."));
+
+    expect(
+      screen.getByText("I want to learn \u2068Biology\u2069"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/I want to learn:/)).toBeNull();
+  });
+
   it("show anything else as it was written", () => {
     shown(user("Add to my plan: real analysis"));
 

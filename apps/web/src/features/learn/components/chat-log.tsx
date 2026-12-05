@@ -6,14 +6,14 @@ import { cn } from "@/lib/cn";
 import { useI18n } from "@/lib/i18n-context";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/features/learn/lib/chat-turns";
-import {
-  answeredForms,
-  withAnswer,
-  type FormAnswer,
-} from "@/features/learn/lib/form-answer";
+import { answeredCards, withAnswered } from "@/features/learn/lib/card-answers";
+import type { AnsweredMeta } from "@/features/learn/lib/answers-to";
 import { replacedPathCards } from "@/features/learn/lib/path-card";
 import type { ConversationScroll } from "@/features/learn/hooks/use-conversation-scroll";
-import { ChatMessageItem } from "@/features/learn/components/chat-message";
+import {
+  ChatMessageItem,
+  FailureNote,
+} from "@/features/learn/components/chat-message";
 import { AppFrame } from "@/features/learn/ui-apps/app-frame";
 import type { ViewHost } from "@/features/learn/ui-apps/view-bridge";
 import { TutorActivity } from "@/features/learn/components/tutor-activity";
@@ -36,6 +36,8 @@ interface ChatLogProps {
   /** The tool in use before the answer starts; undefined while nothing is awaited. */
   activity: string | null | undefined;
   changingPlan: boolean;
+  /** Asks again a question the tutor never read. */
+  onRetry: (message: ChatMessage) => void;
 }
 
 export function ChatLog({
@@ -50,15 +52,18 @@ export function ChatLog({
   hostFor,
   activity,
   changingPlan,
+  onRetry,
 }: ChatLogProps) {
   const { t } = useI18n();
   const lastTurn = turns[turns.length - 1];
+  const lastMessage = lastTurn?.messages.at(-1);
   const arriving = useArriving(ready, turns);
+  const unreadAtOpen = useUnreadAtOpen(ready, turns);
   const { replaced, answered } = useMemo(() => {
     const messages = turns.flatMap((turn) => turn.messages);
     return {
       replaced: replacedPathCards(messages),
-      answered: answeredForms(messages),
+      answered: answeredCards(messages),
     };
   }, [turns]);
 
@@ -104,6 +109,11 @@ export function ChatLog({
               answered={answered}
             />
           ))}
+          {activity === undefined &&
+            unreadAtOpen !== null &&
+            unreadAtOpen === lastMessage?.id && (
+              <Unanswered message={lastMessage} onRetry={onRetry} />
+            )}
           {changingPlan && (
             <p className="flex items-center gap-2 text-sm text-muted motion-safe:animate-enter">
               <Spinner />
@@ -153,6 +163,41 @@ function useArriving(ready: boolean, turns: Turn[]) {
   return (id: string) => opened !== null && !opened.has(id);
 }
 
+/** The question a conversation opens on with no answer to it: its turn ended before the tutor
+ * replied, and a failure shown then is not kept, so the learner is told again. A turn the learner
+ * stopped is not a failure. */
+function useUnreadAtOpen(ready: boolean, turns: Turn[]) {
+  const [unread, setUnread] = useState<string | null | undefined>(undefined);
+  if (ready && unread === undefined) {
+    const last = turns.at(-1)?.messages.at(-1);
+    const unanswered = last?.sender === "user" && !last.metadata?.stopped;
+    setUnread(unanswered ? last.id : null);
+  }
+  return unread ?? null;
+}
+
+function Unanswered({
+  message,
+  onRetry,
+}: {
+  message: ChatMessage;
+  onRetry: (message: ChatMessage) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-2">
+      <FailureNote text={t("chat.notAnswered")} />
+      <button
+        type="button"
+        onClick={() => onRetry(message)}
+        className="min-h-11 rounded-full border-2 border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        {t("chat.retry")}
+      </button>
+    </div>
+  );
+}
+
 interface TurnSectionProps {
   turn: Turn;
   arriving: (id: string) => boolean;
@@ -162,8 +207,8 @@ interface TurnSectionProps {
   activity: string | null | undefined;
   /** The messages whose path card a newer one has replaced. */
   replaced: ReadonlySet<string>;
-  /** The messages whose form the learner has answered, and what they chose. */
-  answered: ReadonlyMap<string, FormAnswer>;
+  /** The messages whose card the learner has answered, and what they chose. */
+  answered: ReadonlyMap<string, AnsweredMeta>;
 }
 
 function TurnSection({
@@ -207,8 +252,8 @@ function TurnSection({
   );
 }
 
-const cardOf = (card: TutorCard, answer: FormAnswer | undefined) =>
-  answer ? withAnswer(card, answer) : card;
+const cardOf = (card: TutorCard, answer: AnsweredMeta | undefined) =>
+  answer ? withAnswered(card, answer) : card;
 
 function JumpToLatest({ onJump }: { onJump: () => void }) {
   const { t } = useI18n();

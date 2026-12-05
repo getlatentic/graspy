@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@/lib/chat-db";
 import { I18nContext } from "@/lib/i18n-context";
@@ -27,6 +27,7 @@ vi.mock("./chat-message", () => ({
   ChatMessageItem: ({ message }: { message: { content: string } }) => (
     <p>{message.content}</p>
   ),
+  FailureNote: ({ text }: { text: string }) => <p role="alert">{text}</p>,
 }));
 vi.mock("./tutor-activity", () => ({
   TutorActivity: ({ tool }: { tool: string | null }) => (
@@ -68,6 +69,20 @@ function shown(
   welcoming = false,
   compact = false,
 ) {
+  const onRetry = vi.fn();
+  const view = (now: ChatMessage[]) =>
+    chatLog(now, onRetry, note, welcoming, compact);
+  const { rerender } = render(view(messages));
+  return { onRetry, update: (now: ChatMessage[]) => rerender(view(now)) };
+}
+
+function chatLog(
+  messages: ChatMessage[],
+  onRetry: (message: ChatMessage) => void,
+  note: string | undefined,
+  welcoming: boolean,
+  compact: boolean,
+) {
   const turns: Turn[] = messages.length ? [{ id: "turn", messages }] : [];
   const scroll = {
     listRef: { current: null },
@@ -77,7 +92,7 @@ function shown(
     reserve: 0,
     jumpToEnd: vi.fn(),
   };
-  render(
+  return (
     <I18nContext.Provider
       value={
         {
@@ -96,8 +111,9 @@ function shown(
         hostFor={() => ({ toolCalled: vi.fn(), message: () => false })}
         activity={undefined}
         changingPlan={false}
+        onRetry={onRetry}
       />
-    </I18nContext.Provider>,
+    </I18nContext.Provider>
   );
 }
 
@@ -153,6 +169,105 @@ describe("the About you form in the chat", () => {
     ]);
 
     expect(screen.getByTestId("card").dataset.answered).toBe("null");
+  });
+});
+
+describe("the subjects card in the chat", () => {
+  const SUBJECTS = "ui://graspy/subjects";
+
+  it("is shown the subject the learner tapped once their next message answers it", () => {
+    shown([
+      message("ai", "I've saved your details.", SUBJECTS),
+      message("user", "I want to learn: Biology."),
+    ]);
+
+    expect(
+      JSON.parse(screen.getByTestId("card").dataset.answered ?? "null"),
+    ).toEqual({ goal: "Biology" });
+  });
+
+  it("is shown the goal the learner typed, whatever it is", () => {
+    shown([
+      message("ai", "I've saved your details.", SUBJECTS),
+      message("user", "I want to learn: quantum computing."),
+    ]);
+
+    expect(
+      JSON.parse(screen.getByTestId("card").dataset.answered ?? "null"),
+    ).toEqual({ goal: "quantum computing" });
+  });
+
+  it("is shown nothing chosen while the learner has not answered it", () => {
+    shown([
+      message("ai", "I've saved your details.", SUBJECTS),
+      message("user", "Why do you ask?"),
+    ]);
+
+    expect(screen.getByTestId("card").dataset.answered).toBe("null");
+  });
+
+  it("keeps a form and a subjects card each with its own answer", () => {
+    shown([
+      message("ai", "Tell me about you.", "ui://graspy/details"),
+      message("user", "Country: Nigeria (NG). Class: SS 1."),
+      message("ai", "Saved.", SUBJECTS),
+      message("user", "I want to learn: Biology."),
+    ]);
+
+    expect(
+      screen
+        .getAllByTestId("card")
+        .map((card) => JSON.parse(card.dataset.answered ?? "null")),
+    ).toEqual([
+      { country: "NG", className: "SS 1", course: "" },
+      { goal: "Biology" },
+    ]);
+  });
+});
+
+describe("a conversation that opens on a question with no answer", () => {
+  it("says the turn did not get through, which was shown once and not kept", () => {
+    shown([
+      message("ai", "Hello"),
+      message("user", "I want to learn: Biology."),
+    ]);
+
+    expect(screen.getByRole("alert").textContent).toBe("chat.notAnswered");
+  });
+
+  it("offers to ask the question again as it was, without typing it", () => {
+    const asked = message("user", "I want to learn: Biology.");
+    const { onRetry } = shown([message("ai", "Hello"), asked]);
+
+    fireEvent.click(screen.getByRole("button", { name: "chat.retry" }));
+
+    expect(onRetry).toHaveBeenCalledWith(asked);
+  });
+
+  it("goes when the reply arrives", () => {
+    const asked = message("user", "I want to learn: Biology.");
+    const { update } = shown([message("ai", "Hello"), asked]);
+
+    update([message("ai", "Hello"), asked, message("ai", "Biology it is.")]);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "chat.retry" })).toBeNull();
+  });
+
+  it("says nothing when the learner stopped the turn", () => {
+    shown([
+      message("ai", "Hello"),
+      { ...message("user", "hi"), metadata: { stopped: true } },
+    ]);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "chat.retry" })).toBeNull();
+  });
+
+  it("says nothing when the tutor answered", () => {
+    shown([message("user", "hi"), message("ai", "Hello")]);
+
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

@@ -23,6 +23,7 @@ from ..agent.cards import (
     PATH_UI,
     PRACTICE_UI,
     START_UI,
+    SUBJECTS_UI,
 )
 from ..agent.context import LearnerContext
 from ..agent.reply import Outcome
@@ -254,6 +255,14 @@ RESOURCES: dict[str, UiResource] = {
             description="A path to a course, with each topic a row to keep or leave out, and a "
             "way to say what is missing.",
             view="path.html",
+        ),
+        UiResource(
+            uri=SUBJECTS_UI,
+            name="subjects",
+            title="Subjects",
+            description="The school subjects of a learner's class to tap, and a field for any "
+            "other goal.",
+            view="subjects.html",
         ),
         UiResource(
             uri=START_UI,

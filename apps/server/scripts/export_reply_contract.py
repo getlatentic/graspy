@@ -55,6 +55,7 @@ from app.agent.reply import (
     SetDetails,
     actions_wire,
 )
+from app.agent.subject_offer import subjects_card
 from app.agent.toolkit import TOOLS
 from app.agent.unanswered import PART_KEY as UNANSWERED_KEY
 from app.caller import Caller, Keeping
@@ -208,6 +209,7 @@ PATH = path_card(
     [PlannedPath(subject=CHOSEN.subject, goal=CHOSEN.goal, steps=CHOSEN.steps)],
     ["real analysis"],
 )
+SUBJECTS = subjects_card(["Mathematics", "English Language", "Biology"])
 START = start_card(CHOSEN_TARGET, {"status": "ready", "lessonId": "lesson-9"})
 
 EXAMPLE = ReplyData(
@@ -233,6 +235,7 @@ EXAMPLE = ReplyData(
         pinned(CHOICE, "c2d4e6f8a0b1c3d5e7f9a1b2c4d6e8f0"),
         pinned(DETAILS, "d1f3a5b7c9e0d2f4a6b8c0e1f3a5b7c9"),
         pinned(PATH, "e3a5c7d9f1b2d4f6a8c0e2b4d6f8a1c3"),
+        pinned(SUBJECTS, "a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7"),
         pinned(START, "f4b6d8e0a2c3e5a7b9d1f3c5e7a9b2d4"),
     ],
 )

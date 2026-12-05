@@ -22,15 +22,18 @@ async def _stored_class(caller: Caller) -> ClassAsk | None:
     )
 
 
-async def learner_route(ask: ClassAsk, caller: Caller) -> dict:
-    """The class the app's plan names; failing that, the plan the learner's
-    devices share. A class the catalogue cannot place learns by slides and
-    voice."""
+async def learns_by_voice(ask: ClassAsk, caller: Caller | None) -> bool:
+    """The class the ask names; failing that, the plan the learner's devices share. A class the
+    catalogue cannot place learns by slides and voice."""
     found = voice_only(ask)
-    if found is None:
+    if found is None and caller is not None:
         stored = await _stored_class(caller)
         found = voice_only(stored) if stored else None
-    alone = bool(found)
+    return bool(found)
+
+
+async def learner_route(ask: ClassAsk, caller: Caller) -> dict:
+    alone = await learns_by_voice(ask, caller)
     told = "by voice alone" if alone else "by slides and voice"
     return {
         "content": [{"type": "text", "text": f"The learner learns {told}."}],

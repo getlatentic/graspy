@@ -41,6 +41,13 @@
     "showAll": "Show all classes",
     "busy": "Not now. Type your answer below."
   },
+  "subjects": {
+    "label": "What do you want to learn?",
+    "other": "Something else",
+    "placeholder": "For example, AI",
+    "send": "Go",
+    "busy": "Not now. Wait for graspy to finish, then tap again."
+  },
   "path": {
     "label": "Learning path",
     "add": "Add to my plan ({count})",

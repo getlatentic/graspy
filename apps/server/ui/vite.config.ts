@@ -68,6 +68,7 @@ export default defineConfig({
         "views/choice.html",
         "views/details.html",
         "views/path.html",
+        "views/subjects.html",
         "views/start.html",
         "views/lesson.html",
       ],

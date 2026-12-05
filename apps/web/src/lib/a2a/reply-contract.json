@@ -39,6 +39,10 @@
       "ui": "ui://graspy/details"
     },
     {
+      "name": "offer_subjects",
+      "ui": "ui://graspy/subjects"
+    },
+    {
       "name": "set_details"
     },
     {
@@ -398,6 +402,34 @@
           },
           "_meta": {
             "viewUUID": "e3a5c7d9f1b2d4f6a8c0e2b4d6f8a1c3",
+            "where": {
+              "planId": "plan-1",
+              "subjectSlug": "mathematics",
+              "topic": "Fractions"
+            }
+          }
+        }
+      },
+      {
+        "resourceUri": "ui://graspy/subjects",
+        "toolName": "offer_subjects",
+        "toolInput": {},
+        "toolResult": {
+          "content": [
+            {
+              "type": "text",
+              "text": "A card of the subjects of the learner's class to tap, and a field for any other goal: Mathematics, English Language, Biology."
+            }
+          ],
+          "structuredContent": {
+            "subjects": [
+              "Mathematics",
+              "English Language",
+              "Biology"
+            ]
+          },
+          "_meta": {
+            "viewUUID": "a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7",
             "where": {
               "planId": "plan-1",
               "subjectSlug": "mathematics",

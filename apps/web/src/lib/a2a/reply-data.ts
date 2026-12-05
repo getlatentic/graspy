@@ -17,6 +17,7 @@ export const TUTOR_TOOLS = [
   "give_passage",
   "give_choice",
   "ask_about_you",
+  "offer_subjects",
   "set_details",
   "start_lesson",
   "load_skill",

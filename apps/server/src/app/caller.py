@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .agent.memory import ConversationStore
+from .domains.subjects.kept import InMemoryKeptSubjects, KeptSubjects
 from .learner.record import Change, LearnerRecord
 from .learner.store import LearnerStore
 from .lessons.makers import LessonMaking
@@ -20,6 +21,8 @@ class Keeping:
     conversations: ConversationStore
     threads: ThreadStore
     voice: VoiceKeeping = NO_VOICE
+    # The subjects listed for each class, so a class is listed once.
+    class_subjects: KeptSubjects = field(default_factory=InMemoryKeptSubjects)
     # The generation budget the paths and lessons a turn makes are spent from, as the routes that make
     # them spend it; none where no budget is bound.
     generate: Limiter | None = None

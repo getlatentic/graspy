@@ -1,5 +1,5 @@
-import type { TutorCard } from "@/lib/a2a/reply-data";
 import type { ChatMessage } from "@/lib/chat-db";
+import { answersTo, type AnsweredMeta } from "./answers-to";
 
 /** The card that asks the learner their country and class. */
 export const DETAILS_UI = "ui://graspy/details";
@@ -30,41 +30,15 @@ export function formAnswerOf(content: string): FormAnswer | null {
   };
 }
 
-const holdsForm = (message: ChatMessage) =>
-  message.sender === "ai" && message.metadata?.card?.resourceUri === DETAILS_UI;
-
-/** The forms the learner has answered, by the message that holds the form: the learner's next
- * message after it is the form's answer. The conversation says so, so a form still shows what was
- * chosen where the view kept nothing, after a reload and on another device. */
-export function answeredForms(
+/** The forms the learner has answered, by the message that holds the form, and what they chose. */
+export const answeredForms = (
   messages: readonly ChatMessage[],
-): ReadonlyMap<string, FormAnswer> {
-  const answered = new Map<string, FormAnswer>();
-  let open: string[] = [];
-  for (const message of messages) {
-    if (message.sender === "user") {
-      const answer = formAnswerOf(message.content);
-      if (answer) for (const id of open) answered.set(id, answer);
-      open = [];
-    } else if (holdsForm(message)) {
-      open.push(message.id);
-    }
-  }
-  return answered;
-}
+): ReadonlyMap<string, FormAnswer> =>
+  answersTo(messages, DETAILS_UI, formAnswerOf);
 
-/** The card as a view is shown it once its form was answered: the choice rides in the result's
- * `_meta`, beside what the server put there. */
-export function withAnswer(card: TutorCard, answer: FormAnswer): TutorCard {
-  const { code, className, course } = answer;
-  return {
-    ...card,
-    toolResult: {
-      ...card.toolResult,
-      _meta: {
-        ...card.toolResult._meta,
-        answered: { country: code, className, course },
-      },
-    },
-  };
-}
+/** The choice as the form's view reads it from the result's `_meta`: the country by its code. */
+export const formAnswerMeta = ({
+  code,
+  className,
+  course,
+}: FormAnswer): AnsweredMeta => ({ country: code, className, course });

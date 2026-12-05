@@ -18,6 +18,7 @@ from .chatlog.conversations import LogConversationStore
 from .chatlog.log import ChatLog
 from .domains.lesson.service import LessonService
 from .domains.path.service import LearningPathService
+from .domains.subjects.kept import D1KeptSubjects
 from .factory import create_app
 from .learner.store import DurableObjectLearnerStore
 from .learner.time import now_ms
@@ -85,6 +86,7 @@ def build_worker_app(env: Any, js_object: JsObject) -> FastAPI:
         voice=env,
         threads=ThreadStore(env.DB),
         turns=durable_turns(env),
+        class_subjects=D1KeptSubjects(env.DB),
     )
 
 
@@ -123,6 +125,7 @@ def worker_keeping(
         threads=ThreadStore(env.DB),
         voice=BoundVoice(env),
         generate=BindingLimiter(env.GENERATE_LIMITER, js_object),
+        class_subjects=D1KeptSubjects(env.DB),
     )
 
 

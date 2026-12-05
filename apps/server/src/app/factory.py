@@ -42,6 +42,7 @@ from .config.cors import build_origin_rules, origin_matcher
 from .domains.curriculum.service import CurriculumService
 from .domains.lesson.service import LessonService
 from .domains.path.service import LearningPathService
+from .domains.subjects.kept import InMemoryKeptSubjects, KeptSubjects
 from .domains.subjects.service import SubjectService
 from .learner.store import InMemoryLearnerStore, LearnerStore
 from .lessons.makers import LessonMaking, TaskLessonMaking
@@ -80,6 +81,7 @@ def create_app(
     voice: Any | None = None,
     threads: ThreadStore | None = None,
     turns: DurableTurns | None = None,
+    class_subjects: KeptSubjects | None = None,
 ) -> FastAPI:
     """The keyword arguments are the Worker's bindings; without them
     everything is kept in memory, no request budget applies and voice lessons
@@ -108,6 +110,7 @@ def create_app(
         voice,
         threads or _local_threads(),
         budgets,
+        class_subjects,
     )
     _add_state(app, settings, session_secret, origins, keeping, views)
     app.state.voice = voice
@@ -184,6 +187,7 @@ def _keeping(
     voice: Any | None,
     threads: ThreadStore,
     budgets: Budgets | None,
+    class_subjects: KeptSubjects | None,
 ) -> Keeping:
     lessons = lessons or InMemoryLessonStore()
     learners = learners or InMemoryLearnerStore()
@@ -198,6 +202,7 @@ def _keeping(
         threads=threads,
         voice=NO_VOICE if voice is None else BoundVoice(voice),
         generate=budgets.generate if budgets else None,
+        class_subjects=class_subjects or InMemoryKeptSubjects(),
     )
 
 

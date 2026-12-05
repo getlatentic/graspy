@@ -41,6 +41,13 @@
     "showAll": "Fi gbogbo kíláàsì hàn",
     "busy": "Kì í ṣe báyìí. Tẹ ìdáhùn rẹ síbi ìsàlẹ̀."
   },
+  "subjects": {
+    "label": "Kí ni o fẹ́ kọ́?",
+    "other": "Nǹkan míì",
+    "placeholder": "Fún àpẹẹrẹ, AI",
+    "send": "Lọ",
+    "busy": "Kì í ṣe báyìí. Dúró kí graspy parí, lẹ́yìn náà tẹ̀ lẹ́ẹ̀kan sí i."
+  },
   "path": {
     "label": "Learning path",
     "add": "Add to my plan ({count})",

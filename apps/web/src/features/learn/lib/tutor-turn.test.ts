@@ -64,8 +64,8 @@ function turnWith(
     ask: (turn, listener = {}) => ask(turn, listener),
     save,
   };
-  const run = (text: string) =>
-    runTurn({ text, scope: SCOPE, t }, deps, {
+  const run = (text: string, retryOf?: ChatMessage) =>
+    runTurn({ text, scope: SCOPE, t, retryOf }, deps, {
       signal: new AbortController().signal,
       onThread: () => {},
       onActivity: () => {},
@@ -195,6 +195,100 @@ describe("a turn with the tutor", () => {
 
     expect(turn.shown()[1].content).toBe("Place value is");
     expect(turn.shown()[1].metadata).toEqual({ followUps: [], stopped: true });
+  });
+});
+
+describe("a turn the learner stops before any words", () => {
+  it("is marked stopped on the question, so a reload does not say it failed", async () => {
+    const turn = turnWith(async () => {
+      throw new TurnStopped();
+    });
+
+    await turn.run("Explain place value");
+
+    expect(turn.shown().map((m) => [m.sender, m.metadata?.stopped])).toEqual([
+      ["user", true],
+    ]);
+  });
+
+  it("is kept in storage with the question", async () => {
+    const saveMetadata = vi.fn(async () => {});
+    const messages = new MessageStore({
+      load: async () => [],
+      save,
+      saveMetadata,
+    });
+    const asked = await messages.addMessage({
+      threadId: THREAD.id,
+      type: "user",
+      content: "Explain place value",
+      sender: "user",
+    });
+
+    messages.keepMetadata(asked.id, { stopped: true });
+
+    expect(saveMetadata).toHaveBeenCalledWith(
+      asked.id,
+      { stopped: true },
+      expect.any(Number),
+    );
+  });
+
+  it("is not marked when the turn failed, which the learner may ask again", async () => {
+    const turn = turnWith(async () => {
+      throw new ApiError("Failed", 0);
+    });
+
+    await turn.run("Explain place value");
+
+    expect(turn.shown()[0].metadata?.stopped).toBeUndefined();
+  });
+});
+
+describe("asking again a question the tutor never read", () => {
+  it("sends the same words, adds no second question, and keeps the reply", async () => {
+    let attempt = 0;
+    let sent: { text: string; unanswered?: string[] } | undefined;
+    const turn = turnWith(async (asked) => {
+      attempt += 1;
+      if (attempt === 1) throw new ApiError("Failed", 0);
+      sent = asked;
+      return { ...REPLY, cards: [] };
+    });
+    await turn.run("I want to learn: Biology.");
+    const [question] = turn.shown();
+
+    await turn.run(question.content, question);
+
+    expect(sent?.text).toBe("I want to learn: Biology.");
+    expect(sent?.unanswered).toEqual([]);
+    expect(
+      turn
+        .shown()
+        .filter((m) => m.type !== "error")
+        .map((m) => [m.sender, m.content]),
+    ).toEqual([
+      ["user", "I want to learn: Biology."],
+      ["ai", "0.375"],
+    ]);
+  });
+
+  it("still tells the tutor of earlier questions it never read", async () => {
+    let attempt = 0;
+    let unanswered: string[] | undefined;
+    const turn = turnWith(async (asked) => {
+      attempt += 1;
+      if (attempt < 3) throw new ApiError("Failed", 0);
+      unanswered = asked.unanswered;
+      return { ...REPLY, cards: [] };
+    });
+    await turn.run("What is a fraction?");
+    await turn.run("I want to learn: Biology.");
+    const question = turn.shown().findLast((m) => m.sender === "user");
+
+    await turn.run("I want to learn: Biology.", question);
+
+    expect(unanswered).toEqual(["What is a fraction?"]);
   });
 });
 

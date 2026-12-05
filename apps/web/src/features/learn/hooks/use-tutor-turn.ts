@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { AppCallRequest } from "@/lib/a2a/request-data";
-import type { ThreadScope } from "@/lib/chat-db";
+import type { ChatMessage, ThreadScope } from "@/lib/chat-db";
 import type { Translate } from "@/lib/i18n-context";
 import { runTurn, type TurnDeps } from "../lib/tutor-turn";
 
@@ -18,6 +18,7 @@ export function useTutorTurn(deps: TurnDeps) {
       scope: ThreadScope,
       t: Translate,
       calls?: AppCallRequest[],
+      retryOf?: ChatMessage,
     ) => {
       const text = content.trim();
       if (!text || inFlightRef.current) return;
@@ -26,7 +27,7 @@ export function useTutorTurn(deps: TurnDeps) {
       const stop = new AbortController();
       stopRef.current = stop;
       try {
-        await runTurn({ text, scope, t, calls }, deps, {
+        await runTurn({ text, scope, t, calls, retryOf }, deps, {
           signal: stop.signal,
           onThread: setBusyThreadId,
           onActivity: setActivity,
