@@ -30,6 +30,8 @@
     "errorMessage": "Error: {error}",
     "send": "Send",
     "temporaryProblem": "That didn't get through. Try again.",
+    "notAnswered": "That didn't get through.",
+    "retry": "Try again",
     "tryLimit": "Sign in to keep going.",
     "signInKeep": "Sign in to keep this and pick up on your phone",
     "deviceOnly": "Your chats stay on this device until you sign in.",

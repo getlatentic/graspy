@@ -99,11 +99,12 @@ def workshop(
     learner: str | None = None,
     budget: GenerationBudget | None = None,
     subjects: FakeSubjects | None = None,
+    kept: Keeping | None = None,
 ) -> Workshop:
     return Workshop(
         planner or FakePlanner(),
         subjects or FakeSubjects(),
-        Caller(learner, keeping(making)),
+        Caller(learner, kept or keeping(making)),
         budget or GenerationBudget(None, "source"),
     )
 

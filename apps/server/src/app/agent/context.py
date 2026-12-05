@@ -20,6 +20,7 @@ from pydantic import (
 
 from ..domains.lesson.lesson import Lesson
 from ..education.catalogue import countries
+from ..education.route import ClassAsk, voice_only
 from ..education.stage import AFTER_SCHOOL_PREFIXES, stage_of
 from ..learner.record import LearnerRecord
 from ..lessons.store import LessonStore
@@ -31,7 +32,7 @@ logger = logging.getLogger(__name__)
 METADATA_KEY = "learner"
 # Fields of the context the server fills in: the lesson from the learner's record, the edge's
 # country from the request, and whether the About you form may be shown from the conversation.
-SERVER_FIELDS = frozenset({"lesson", "edgeCountry", "formsDue"})
+SERVER_FIELDS = frozenset({"lesson", "edgeCountry", "formsDue", "subjectsDue"})
 GENERAL_CONVERSATION = (
     "This conversation is not about one topic: the learner may ask about anything."
 )
@@ -166,6 +167,8 @@ class LearnerContext(BaseModel):
     lesson: LessonRead | None = None
     # Whether the form may be shown this turn: set from the conversation (about_you.form_due).
     forms_due: bool = Field(default=True, alias="formsDue")
+    # Whether the subjects card has not been shown in this conversation (subject_intent.subjects_due).
+    subjects_due: bool = Field(default=True, alias="subjectsDue")
 
     @classmethod
     def from_metadata(cls, metadata: Mapping[str, Any] | None) -> LearnerContext:
@@ -240,6 +243,12 @@ class LearnerContext(BaseModel):
                 )
         return ""
 
+    def _subjects_offer(self) -> list[str]:
+        """What the tutor is told of the subjects card: only while it has not been shown, and never
+        to a learner who learns by voice alone."""
+        by_voice = voice_only(ClassAsk(grade_level=self.grade_level))
+        return [NO_SUBJECTS_CONVERSATION] if self.subjects_due and not by_voice else []
+
     def describe_studying(self) -> str:
         lines = (
             [f"The learner's subjects: {', '.join(s.name for s in self.subjects)}"]
@@ -250,7 +259,7 @@ class LearnerContext(BaseModel):
             return "\n".join(
                 [*lines, GENERAL_CONVERSATION]
                 if self.subjects or not self.empty_plan
-                else [NO_SUBJECTS_CONVERSATION, GENERAL_CONVERSATION]
+                else [*self._subjects_offer(), GENERAL_CONVERSATION]
             )
         lines.append(f"Subject: {self.subject}")
         lines.append(

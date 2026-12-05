@@ -36,6 +36,8 @@ interface ChatLogProps {
   /** The tool in use before the answer starts; undefined while nothing is awaited. */
   activity: string | null | undefined;
   changingPlan: boolean;
+  /** Asks again a question the tutor never read. */
+  onRetry: (message: ChatMessage) => void;
 }
 
 export function ChatLog({
@@ -50,9 +52,11 @@ export function ChatLog({
   hostFor,
   activity,
   changingPlan,
+  onRetry,
 }: ChatLogProps) {
   const { t } = useI18n();
   const lastTurn = turns[turns.length - 1];
+  const lastMessage = lastTurn?.messages.at(-1);
   const arriving = useArriving(ready, turns);
   const unreadAtOpen = useUnreadAtOpen(ready, turns);
   const { replaced, answered } = useMemo(() => {
@@ -107,8 +111,8 @@ export function ChatLog({
           ))}
           {activity === undefined &&
             unreadAtOpen !== null &&
-            unreadAtOpen === lastTurn?.messages.at(-1)?.id && (
-              <FailureNote text={t("chat.temporaryProblem")} />
+            unreadAtOpen === lastMessage?.id && (
+              <Unanswered message={lastMessage} onRetry={onRetry} />
             )}
           {changingPlan && (
             <p className="flex items-center gap-2 text-sm text-muted motion-safe:animate-enter">
@@ -160,14 +164,38 @@ function useArriving(ready: boolean, turns: Turn[]) {
 }
 
 /** The question a conversation opens on with no answer to it: its turn ended before the tutor
- * replied, and a failure shown then is not kept, so the learner is told again. */
+ * replied, and a failure shown then is not kept, so the learner is told again. A turn the learner
+ * stopped is not a failure. */
 function useUnreadAtOpen(ready: boolean, turns: Turn[]) {
   const [unread, setUnread] = useState<string | null | undefined>(undefined);
   if (ready && unread === undefined) {
     const last = turns.at(-1)?.messages.at(-1);
-    setUnread(last?.sender === "user" ? last.id : null);
+    const unanswered = last?.sender === "user" && !last.metadata?.stopped;
+    setUnread(unanswered ? last.id : null);
   }
   return unread ?? null;
+}
+
+function Unanswered({
+  message,
+  onRetry,
+}: {
+  message: ChatMessage;
+  onRetry: (message: ChatMessage) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-2">
+      <FailureNote text={t("chat.notAnswered")} />
+      <button
+        type="button"
+        onClick={() => onRetry(message)}
+        className="min-h-11 rounded-full border-2 border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        {t("chat.retry")}
+      </button>
+    </div>
+  );
 }
 
 interface TurnSectionProps {

@@ -48,7 +48,10 @@ const withAnswer = (goal: string) => ({
 const pressed = (name: string) =>
   screen.getByRole("button", { name }).getAttribute("aria-pressed");
 const field = () => screen.getByRole("textbox") as HTMLInputElement;
-const go = () => screen.getByRole("button", { name: "Go" }) as HTMLButtonElement;
+const go = () =>
+  screen.getByRole("button", { name: "Go" }) as HTMLButtonElement;
+const unusable = (button: HTMLElement) =>
+  button.getAttribute("aria-disabled") === "true";
 
 async function type(text: string) {
   await act(async () => {
@@ -172,7 +175,7 @@ describe("a subjects card", () => {
 
     expect(pressed("Biology")).toBe("true");
     for (const button of screen.getAllByRole("button")) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
+      expect(unusable(button)).toBe(true);
     }
     expect(screen.queryByRole("textbox")).toBeNull();
   });
@@ -188,7 +191,7 @@ describe("a subjects card", () => {
     open();
 
     expect(field().value).toBe("AI");
-    expect(field().disabled).toBe(true);
+    expect(field().readOnly).toBe(true);
     expect(screen.queryByRole("button", { name: "Go" })).toBeNull();
     for (const subject of SUBJECTS) expect(pressed(subject)).toBe("false");
   });
@@ -197,17 +200,16 @@ describe("a subjects card", () => {
     open(withAnswer("English Language"));
 
     expect(pressed("English Language")).toBe("true");
-    expect(
-      (screen.getByRole("button", { name: "Biology" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expect(unusable(screen.getByRole("button", { name: "Biology" }))).toBe(
+      true,
+    );
   });
 
   it("shows a typed goal the host reads from the conversation, on another device", () => {
     open(withAnswer("quantum computing"));
 
     expect(field().value).toBe("quantum computing");
-    expect(field().disabled).toBe(true);
+    expect(field().readOnly).toBe(true);
   });
 
   it("is told to wait while graspy is still answering, and can be used again", async () => {
@@ -220,40 +222,119 @@ describe("a subjects card", () => {
 
     expect(screen.getByRole("status").textContent).toContain("Not now");
     expect(pressed("Biology")).toBe("false");
-    expect(
-      (screen.getByRole("button", { name: "Biology" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(false);
+    expect(unusable(screen.getByRole("button", { name: "Biology" }))).toBe(
+      false,
+    );
   });
 
-  it("keeps the focus on a subject when it is pressed", () => {
+  it("keeps the focus on a subject while its answer is sent, and after", async () => {
+    let finish: (value: object) => void = () => {};
+    app.sendMessage = vi.fn(
+      () => new Promise<object>((resolve) => (finish = resolve)),
+    );
     open();
     const button = screen.getByRole("button", { name: "Mathematics" });
-
     button.focus();
+
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(document.activeElement).toBe(button);
+    expect(unusable(button)).toBe(true);
+    await act(async () => finish({}));
 
     expect(document.activeElement).toBe(button);
   });
 
-  it("gives every control a visible focus ring and a touch target of at least 2.75rem", () => {
-    open();
+  it("does nothing when a subject is pressed that cannot be used now", async () => {
+    open(withAnswer("Biology"));
 
-    for (const control of [
-      ...screen.getAllByRole("button"),
-      field(),
-    ] as HTMLElement[]) {
-      expect(control.className).toContain("focus-visible:outline-2");
-      expect(control.className).toContain("min-h-11");
-    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Mathematics" }));
+    });
+
+    expect(app.sendMessage).not.toHaveBeenCalled();
   });
 
-  it("wraps the subjects, and is written in the learner's language, right to left in Arabic", () => {
+  it("keeps the focus in the card when the typed goal is sent from the button", async () => {
+    open();
+    await type("AI");
+    go().focus();
+
+    await act(async () => {
+      fireEvent.click(go());
+    });
+
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("keeps the focus in the field while the goal is sent", async () => {
+    let finish: (value: object) => void = () => {};
+    app.sendMessage = vi.fn(
+      () => new Promise<object>((resolve) => (finish = resolve)),
+    );
+    open();
+    await type("AI");
+    field().focus();
+
+    await act(async () => {
+      fireEvent.submit(field().closest("form") as HTMLFormElement);
+    });
+
+    expect(document.activeElement).toBe(field());
+    expect(field().readOnly).toBe(true);
+    await act(async () => finish({}));
+  });
+
+  it("groups the subjects under the question, which is read once", () => {
+    open();
+
+    expect(
+      screen.getByRole("group", { name: "What do you want to learn?" }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("What do you want to learn?")).toHaveLength(1);
+  });
+
+  it("shows a subject as chosen by the goal that was sent for it, which is cleaned", async () => {
+    open({
+      ...CARD,
+      structuredContent: { subjects: ["Agric. Sci.", "Biology"] },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Agric. Sci." }));
+    });
+    expect(app.sendMessage).toHaveBeenCalledWith({
+      role: "user",
+      content: [{ type: "text", text: "I want to learn: Agric. Sci." }],
+    });
+    cleanup();
+
+    open({
+      ...CARD,
+      structuredContent: { subjects: ["Agric. Sci.", "Biology"] },
+      _meta: { ...CARD._meta, answered: { goal: "Agric. Sci" } },
+    });
+
+    expect(pressed("Agric. Sci.")).toBe("true");
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("holds a typed goal to 80 whole characters, never half of one", async () => {
+    open();
+
+    await type("a".repeat(79) + "\u{1F600}\u{1F600}");
+
+    expect(Array.from(field().value)).toHaveLength(80);
+    expect(field().value.endsWith("\u{1F600}")).toBe(true);
+    expect(field().value.at(-1)).not.toBe("\ud83d");
+  });
+
+  // The focus ring, the 2.75rem touch target and the wrapping are CSS, which jsdom does not lay
+  // out: they are looked at in the screenshots of the pull request, not asserted on class names.
+  it("is written in the learner's language, right to left in Arabic", () => {
     open(CARD, "ar");
 
     expect(screen.getByText("ماذا تريد أن تتعلم؟")).toBeTruthy();
     expect(document.documentElement.dir).toBe("rtl");
-    expect(
-      screen.getByRole("button", { name: "Biology" }).parentElement?.className,
-    ).toContain("flex-wrap");
   });
 });

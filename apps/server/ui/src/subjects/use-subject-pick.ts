@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { SubjectAnswer } from "@/lib/content";
 import { readViewState, writeViewState } from "@/shared/view-state";
-import { answerText, cleanGoal, MAX_GOAL } from "./answer-text";
+import { answerText, cleanGoal, cutTo, MAX_GOAL } from "./answer-text";
 
 const isGoal = (value: unknown): value is string | null =>
   value === null || (typeof value === "string" && value !== "");
@@ -60,7 +60,7 @@ export function useSubjectPick(
     typed,
     canSend: cleanGoal(typed) !== "",
     refused,
-    write: (text: string) => setTyped(text.slice(0, MAX_GOAL)),
+    write: (text: string) => setTyped(cutTo(text, MAX_GOAL)),
     choose: send,
     submit: () => send(typed),
   };

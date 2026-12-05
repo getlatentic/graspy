@@ -125,9 +125,10 @@ export class MessageStore {
     ]);
   };
 
-  keepViewCalls = (id: string, viewCalls: AppCallRequest[]): void => {
+  /** Adds to a message's metadata, here and in storage. */
+  keepMetadata = (id: string, added: ChatMessageMetadata): void => {
     this.change(id, (message) => {
-      const merged = { ...message.metadata, viewCalls };
+      const merged = { ...message.metadata, ...added };
       const editedAt = Date.now();
       void this.storage
         .saveMetadata(id, merged, editedAt)
@@ -135,6 +136,9 @@ export class MessageStore {
       return { ...message, metadata: merged, editedAt };
     });
   };
+
+  keepViewCalls = (id: string, viewCalls: AppCallRequest[]): void =>
+    this.keepMetadata(id, { viewCalls });
 
   private change(id: string, edit: (message: ChatMessage) => ChatMessage) {
     const threadId = this.threadOf.get(id);

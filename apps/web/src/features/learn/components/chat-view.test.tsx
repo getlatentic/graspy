@@ -144,7 +144,9 @@ describe("the empty chat", () => {
   it("is the welcome as the title, the composer and the chips in one middle group", () => {
     chat(GENERAL);
 
-    const title = screen.getByRole("heading", { name: t("ask.anythingWelcome") });
+    const title = screen.getByRole("heading", {
+      name: t("ask.anythingWelcome"),
+    });
     const composer = screen.getByRole("textbox");
     const chips = screen.getByLabelText(t("chat.suggestedQuestions"));
     expect(within(chips).getAllByRole("button")).toHaveLength(2);
@@ -290,7 +292,9 @@ describe("the first question", () => {
     again();
     expect(screen.getByRole("heading")).toBeTruthy();
     expect(screen.queryByLabelText(t("chat.suggestedQuestions"))).toBeNull();
-    expect(screen.queryByText(t("ask.anythingWelcome"), { selector: "p" })).toBeNull();
+    expect(
+      screen.queryByText(t("ask.anythingWelcome"), { selector: "p" }),
+    ).toBeNull();
 
     // The question lands: the conversation, with the question and no welcome bubble.
     messages = [message("user", "hello")];

@@ -7,18 +7,18 @@ import dspy
 import pytest
 from stand_in import stand_in
 from test_one_decision import DONE, say, step
-from workshops import FakeSubjects, Limited, keeping, workshop
+from workshops import FakeSubjects, keeping, workshop
 
 from app.agent.cards import ChoiceCard, DetailsCard, SubjectsCard
+from app.agent.class_subjects import MAX_SUBJECT, MAX_SUBJECTS
 from app.agent.context import LearnerContext, SubjectRef
 from app.agent.decision import WAITING
 from app.agent.memory import InMemoryConversationStore
 from app.agent.subject_offer import (
+    AFTER_SCHOOL_COURSE,
     ANSWER_HEAD,
     CLASS_FIRST,
     HAS_SUBJECTS,
-    MAX_SUBJECT,
-    MAX_SUBJECTS,
     NOT_HERE,
     UNLISTED,
     VOICE_ONLY,
@@ -26,7 +26,6 @@ from app.agent.subject_offer import (
 from app.agent.toolkit import TOOLS, Turn, TurnOutputs, tools_for
 from app.agent.tutor import Tutor, TutorReply
 from app.agent.tutor_rules import TUTOR_RULES
-from app.agent.workshop import GenerationBudget
 from app.caller import Caller
 
 SS1 = "SS 1 (Senior Secondary School), Nigeria, age 15"
@@ -44,11 +43,12 @@ SAVED = LearnerContext(
 def offered(
     context: LearnerContext = SAVED,
     subjects: FakeSubjects | None = None,
+    message: str = "",
     **shop,
 ):
     """The tool as the model calls it: what it reads back, and the cards the turn kept."""
     outputs = TurnOutputs()
-    turn = Turn(context, "", workshop=workshop(subjects=subjects, **shop))
+    turn = Turn(context, message, workshop=workshop(subjects=subjects, **shop))
     tool = next(t for t in tools_for(turn, outputs) if t.__name__ == "offer_subjects")
     return asyncio.run(dspy.Tool(tool).acall()), outputs.cards
 
@@ -78,12 +78,12 @@ def test_the_model_passes_nothing_the_server_builds_the_list():
     assert dspy.Tool(tool).args == {}
 
 
-def test_the_language_is_english_unless_the_learner_has_another():
+def test_the_list_is_in_english_whatever_language_the_learner_writes_in():
     lister = FakeSubjects()
 
-    offered(SAVED.model_copy(update={"language": None}), lister)
+    offered(SAVED.model_copy(update={"language": "Yoruba"}), lister)
 
-    assert lister.asked[0][1] == "English"
+    assert lister.asked == [("Nigeria", "English", SS1)]
 
 
 def test_the_subjects_are_cleaned_each_once_with_the_recommended_first():
@@ -137,6 +137,24 @@ def test_the_history_names_the_subjects_so_a_later_turn_can_tell_a_goal_from_one
         ),
         (SAVED.model_copy(update={"grade_level": NURSERY}), VOICE_ONLY),
         (
+            SAVED.model_copy(update={"grade_level": "Undergraduate"}),
+            AFTER_SCHOOL_COURSE,
+        ),
+        (SAVED.model_copy(update={"grade_level": "Graduate"}), AFTER_SCHOOL_COURSE),
+        (
+            SAVED.model_copy(
+                update={"grade_level": "Undergraduate student, studying Law"}
+            ),
+            AFTER_SCHOOL_COURSE,
+        ),
+        (
+            SAVED.model_copy(
+                update={"grade_level": "Graduate student, studying Physics"}
+            ),
+            AFTER_SCHOOL_COURSE,
+        ),
+        (SAVED.model_copy(update={"grade_level": "Form 9 of nowhere"}), UNLISTED),
+        (
             SAVED.model_copy(
                 update={"subjects": [SubjectRef(name="Mathematics", slug="maths")]}
             ),
@@ -152,6 +170,11 @@ def test_the_history_names_the_subjects_so_a_later_turn_can_tell_a_goal_from_one
         "no class",
         "no class, new learner",
         "early years",
+        "undergraduate",
+        "graduate",
+        "undergraduate with a course",
+        "graduate with a course",
+        "a class the catalogue does not hold",
         "has subjects",
         "plan is not empty",
         "a subject is open",
@@ -212,20 +235,6 @@ def test_a_list_with_nothing_left_after_cleaning_is_not_shown():
 
     assert UNLISTED in told["error"]
     assert cards == []
-
-
-def test_the_list_spends_the_generation_budget_and_stops_when_it_is_spent():
-    limited = Limited(0)
-    lister = FakeSubjects()
-
-    told, cards = offered(
-        subjects=lister, budget=GenerationBudget(limited, "203.0.113.7")
-    )
-
-    assert "busy" in told["error"]
-    assert cards == []
-    assert lister.asked == []
-    assert limited.keys == ["203.0.113.7"]
 
 
 def test_the_card_is_not_listed_when_a_question_already_waits():

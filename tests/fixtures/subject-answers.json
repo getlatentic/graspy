@@ -1,8 +1,17 @@
 {
   "head": "I want to learn:",
+  "maxGoal": 80,
   "answers": [
-    { "typed": "Mathematics", "goal": "Mathematics", "text": "I want to learn: Mathematics." },
-    { "typed": "AI", "goal": "AI", "text": "I want to learn: AI." },
+    {
+      "typed": "Mathematics",
+      "goal": "Mathematics",
+      "text": "I want to learn: Mathematics."
+    },
+    {
+      "typed": "AI",
+      "goal": "AI",
+      "text": "I want to learn: AI."
+    },
     {
       "typed": "  quantum   computing. ",
       "goal": "quantum computing",
@@ -13,7 +22,21 @@
       "goal": "Further Mathematics (Further Maths)",
       "text": "I want to learn: Further Mathematics (Further Maths)."
     },
-    { "typed": "Ìṣirò", "goal": "Ìṣirò", "text": "I want to learn: Ìṣirò." }
+    {
+      "typed": "Ìṣirò",
+      "goal": "Ìṣirò",
+      "text": "I want to learn: Ìṣirò."
+    },
+    {
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀",
+      "goal": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+      "text": "I want to learn: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀."
+    },
+    {
+      "typed": "Agric. Sci.",
+      "goal": "Agric. Sci",
+      "text": "I want to learn: Agric. Sci."
+    }
   ],
   "notAnswers": [
     "I want to learn AI",

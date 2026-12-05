@@ -139,8 +139,14 @@ describe("the learner's bubble for the subjects card's answer", () => {
     const t = translator(en);
 
     expect(answerLine("I want to learn: Biology.", t)).toBe(
-      "I want to learn Biology",
+      "I want to learn \u2068Biology\u2069",
     );
+  });
+
+  it("keeps the subject in its own direction inside an Arabic sentence", () => {
+    const line = answerLine("I want to learn: Biology.", translator(ar));
+
+    expect(line).toContain("\u2068Biology\u2069");
   });
 
   it("is nothing for what the learner typed", () => {

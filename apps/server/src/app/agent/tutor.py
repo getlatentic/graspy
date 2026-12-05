@@ -55,6 +55,7 @@ from .streaming import (
     ToolActivity,
     ToolFinished,
 )
+from .subject_intent import subjects_due
 from .summary import recalled
 from .toolkit import Turn, TurnOutputs, tools_for
 from .transcript import render
@@ -161,7 +162,10 @@ class Tutor:
         added = confirmed(path_answer(message, context), shown)
         missed_add = _missed_add(unanswered or [], context, shown, added)
         context = context.model_copy(
-            update={"forms_due": form_due(list(earlier.exchanges))}
+            update={
+                "forms_due": form_due(list(earlier.exchanges)),
+                "subjects_due": subjects_due(list(earlier.exchanges)),
+            }
         )
         history = list(earlier.exchanges)
         for text in unanswered or []:

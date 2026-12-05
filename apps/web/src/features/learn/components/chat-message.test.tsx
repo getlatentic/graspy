@@ -80,7 +80,9 @@ describe("the learner's messages", () => {
   it("show the answer to the subjects card as a line of the learner's own", () => {
     shown(user("I want to learn: Biology."));
 
-    expect(screen.getByText("I want to learn Biology")).toBeTruthy();
+    expect(
+      screen.getByText("I want to learn \u2068Biology\u2069"),
+    ).toBeTruthy();
     expect(screen.queryByText(/I want to learn:/)).toBeNull();
   });
 
