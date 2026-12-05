@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
-import { AlertCircle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import "katex/dist/katex.min.css";
 import "katex/dist/contrib/mhchem.mjs";
@@ -9,8 +8,7 @@ import type { ChatMessage } from "@/lib/chat-db";
 import { useI18n } from "@/lib/i18n-context";
 import { SproutMark } from "@/components/brand/logo";
 import { SignInNudge } from "@/features/account/components/sign-in-nudge";
-import { buttonStyles } from "@/components/ui/button-styles";
-import { cn } from "@/lib/cn";
+import { AppNote } from "@/features/learn/components/app-note";
 import {
   MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS,
@@ -104,35 +102,6 @@ export function ChatMessageItem({ message }: { message: ChatMessage }) {
     );
   }
   return <TutorReply content={message.content} />;
-}
-
-/** Links to where the change shows; the conversation never leaves on its own. */
-function AppNote({ message }: { message: ChatMessage }) {
-  const { t } = useI18n();
-  const link = message.metadata?.link;
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <p className="flex w-fit max-w-full items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-xs font-medium text-success">
-        <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-        <span dir="auto">{message.content}</span>
-      </p>
-      {link && (
-        <Link
-          to={link.to}
-          className={cn(
-            buttonStyles("primary", "sm"),
-            "rounded-full px-4 py-2",
-          )}
-        >
-          {link.label}
-          <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
-        </Link>
-      )}
-      {message.metadata?.signInOffer === "keep" && (
-        <SignInNudge message={t("chat.signInKeep")} />
-      )}
-    </div>
-  );
 }
 
 function TutorReply({ content }: { content: string }) {

@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nContext } from "@/lib/i18n-context";
 
@@ -31,10 +37,13 @@ const { default: LessonPage } = await import("./lesson-page");
 
 function Where() {
   const { pathname, state } = useLocation();
-  return <p data-testid="where">{`${pathname} ${JSON.stringify(state)}`}</p>;
+  const how = useNavigationType();
+  return (
+    <p data-testid="where">{`${how} ${pathname} ${JSON.stringify(state)}`}</p>
+  );
 }
 
-function open(state?: unknown) {
+function open(state?: unknown, from?: string) {
   mocks.useLessonCard.mockReturnValue({
     key: "k",
     card: null,
@@ -51,7 +60,9 @@ function open(state?: unknown) {
       }
     >
       <MemoryRouter
+        initialIndex={from ? 1 : 0}
         initialEntries={[
+          ...(from ? [from] : []),
           { pathname: "/app/learn/real-analysis/lesson/1", state },
         ]}
       >
@@ -73,17 +84,34 @@ afterEach(() => {
 });
 
 describe("a lesson opened from a card in the chat", () => {
-  it("has a clear way back to the same chat, beside the way back to the subject", async () => {
+  it("has one way back, to that chat, and not the subject", () => {
     open({ backToChat: "/try", lessonId: "lesson-9" });
 
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(
-      screen.getByRole("button", { name: "lesson.backTo Real analysis" }),
+      screen.getByRole("button", { name: "lesson.backToChat" }),
     ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /lesson.backTo / })).toBeNull();
+  });
+
+  it("goes back to the chat as the browser's Back does, leaving no extra entry", async () => {
+    open({ backToChat: "/try" }, "/try");
+
     await userEvent.click(
       screen.getByRole("button", { name: "lesson.backToChat" }),
     );
 
-    expect(screen.getByTestId("where").textContent).toMatch(/^\/try /);
+    expect(screen.getByTestId("where").textContent).toMatch(/^POP \/try /);
+  });
+
+  it("goes to the chat by its address when the page was opened directly", async () => {
+    open({ backToChat: "/try" });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "lesson.backToChat" }),
+    );
+
+    expect(screen.getByTestId("where").textContent).toMatch(/^PUSH \/try /);
   });
 
   it("opens the lesson the chat made", () => {
@@ -95,15 +123,24 @@ describe("a lesson opened from a card in the chat", () => {
     );
   });
 
-  it("has no way back to a chat for a lesson opened any other way", () => {
+  it("has one way back, to the subject, for a lesson opened any other way", async () => {
     open();
 
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(
       screen.queryByRole("button", { name: "lesson.backToChat" }),
     ).toBeNull();
     expect(mocks.useLessonCard).toHaveBeenCalledWith(
       mocks.topic.target,
       undefined,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "lesson.backTo Real analysis" }),
+    );
+
+    expect(screen.getByTestId("where").textContent).toMatch(
+      /^PUSH \/app\/learn\/real-analysis /,
     );
   });
 
@@ -113,5 +150,8 @@ describe("a lesson opened from a card in the chat", () => {
     expect(
       screen.queryByRole("button", { name: "lesson.backToChat" }),
     ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "lesson.backTo Real analysis" }),
+    ).toBeTruthy();
   });
 });

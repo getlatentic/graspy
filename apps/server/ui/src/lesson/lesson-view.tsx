@@ -7,6 +7,7 @@ import { fill, type LessonWords } from "@/shared/words";
 import { buttonStyles } from "./button-styles";
 import { LessonSource } from "./lesson-source";
 import { Slide } from "./slide";
+import { SubjectEyebrow } from "./subject-eyebrow";
 import { useLessonStage } from "./stage";
 import { useLesson } from "./use-lesson";
 import { useLessonRecord } from "./use-lesson-record";
@@ -52,7 +53,7 @@ function Lesson({
 
   return (
     <section aria-label={words.label} className="space-y-6">
-      <Header content={view} words={words} />
+      <Header app={app} content={view} words={words} />
       {view.lesson?.grounding && (
         <LessonSource
           grounding={view.lesson.grounding}
@@ -65,12 +66,20 @@ function Lesson({
   );
 }
 
-function Header({ content, words }: { content: Content; words: LessonWords }) {
+function Header({
+  app,
+  content,
+  words,
+}: {
+  app: App;
+  content: Content;
+  words: LessonWords;
+}) {
   const { target } = content;
   const topics = Math.max(target.totalTopics, 1);
   return (
     <header>
-      <p className="text-sm font-medium text-accent-ink">{target.subject}</p>
+      <SubjectEyebrow app={app} target={target} />
       <h1
         dir="auto"
         className="mt-1 text-balance text-2xl font-semibold text-ink"

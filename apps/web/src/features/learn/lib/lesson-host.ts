@@ -21,6 +21,8 @@ interface LessonHostDeps {
   };
   onFinish: () => void;
   onObjectives: (objectives: string[]) => void;
+  /** Where the view asks to go; the page follows only its own subject. */
+  onOpen: (url: string) => void;
 }
 
 const feltOnce = onceForAnswers();
@@ -32,6 +34,7 @@ export function lessonHost({
   marks,
   onFinish,
   onObjectives,
+  onOpen,
 }: LessonHostDeps): ViewHost {
   return {
     callTool: (name, args) =>
@@ -61,5 +64,6 @@ export function lessonHost({
       void keepIfWhole(target, { ...card, toolResult: result });
     },
     message: () => false,
+    open: onOpen,
   };
 }

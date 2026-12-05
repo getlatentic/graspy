@@ -27,26 +27,30 @@ export default function LessonPage() {
   const navigate = useNavigate();
   const { t } = useI18n();
   const lesson = useLessonTopic();
-  // Opened from a card in the chat: the way back to that chat, as it was left.
-  const { state } = useLocation();
+  // Opened from a card in the chat: the way back is that chat, as it was left.
+  const { state, key } = useLocation();
   const { backToChat } = chatToReturnTo(state);
-  const back = () => navigate(subjectPath(lesson.slug));
+  const toSubject = subjectPath(lesson.slug);
+  const back = () => navigate(toSubject);
+  // The card pushed this page onto the chat, so going back is the browser's own Back.
+  const backFromChat = () =>
+    key === "default" && backToChat ? navigate(backToChat) : navigate(-1);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <nav className="flex flex-wrap gap-x-6 gap-y-2">
-        {backToChat && (
-          <BackLink onClick={() => navigate(backToChat)}>
-            {t("lesson.backToChat")}
+      <nav>
+        {backToChat ? (
+          <BackLink onClick={backFromChat}>{t("lesson.backToChat")}</BackLink>
+        ) : (
+          <BackLink onClick={back}>
+            {t("lesson.backTo", { subject: lesson.subjectName })}
           </BackLink>
         )}
-        <BackLink onClick={back}>
-          {t("lesson.backTo", { subject: lesson.subjectName })}
-        </BackLink>
       </nav>
       <LessonBody
         lesson={lesson}
         onBack={back}
+        onOpen={(url) => url === toSubject && navigate(url)}
         madeInChat={lessonMadeInChat(state)}
       />
     </div>
@@ -56,10 +60,12 @@ export default function LessonPage() {
 function LessonBody({
   lesson: { slug, subject, subjectName, target, next },
   onBack,
+  onOpen,
   madeInChat,
 }: {
   lesson: LessonTopic;
   onBack: () => void;
+  onOpen: (url: string) => void;
   madeInChat: string | undefined;
 }) {
   const navigate = useNavigate();
@@ -106,6 +112,7 @@ function LessonBody({
       if (next?.target) void openLesson(next.target).catch(() => undefined);
     },
     onObjectives: setObjectives,
+    onOpen,
   });
   return <AppFrame card={card} host={host} />;
 }
