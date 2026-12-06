@@ -14,7 +14,9 @@ import {
   scopeDetail,
 } from "@/features/learn/lib/describe-scope";
 import { ChatDirectory } from "@/features/learn/components/chat-directory";
-import { usePlan } from "../learner-context";
+import { currentTopic } from "@/features/learn/lib/current-topic";
+import { chatDirectory, hasChoices } from "@/features/learn/lib/chat-directory";
+import { useChat, usePlan } from "../learner-context";
 
 interface ChatContextBarProps {
   scope: ThreadScope;
@@ -36,13 +38,29 @@ export function ChatContextBar({
 }: ChatContextBarProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { curriculum } = usePlan();
+  const { curriculum, nextSubject } = usePlan();
+  const { threads, threadsLoaded } = useChat();
   const [choosing, setChoosing] = useState(false);
   const { title, subject } = describeScope(scope, curriculum, t);
   const profile = useUserProfile();
   const grade = profile ? levelLabel(profile, t) : null;
   const detail = scopeDetail(scope, subject, grade, t);
   const named = !(welcoming && scope.kind === "general");
+  const canChange =
+    changeable &&
+    hasChoices(
+      chatDirectory(
+        threads,
+        curriculum,
+        currentTopic(curriculum, nextSubject),
+        scope,
+      ),
+    );
+  // A general chat with nothing beside its name draws no bar until its threads are known, and
+  // none when there is nowhere to switch to.
+  const aloneInGeneral =
+    scope.kind === "general" && !onBackToLesson && !trailing;
+  if (aloneInGeneral && (!threadsLoaded || !canChange)) return null;
 
   return (
     <div className="flex min-h-14 items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
@@ -58,7 +76,7 @@ export function ChatContextBar({
           </>
         )}
       </div>
-      {changeable && (
+      {canChange && (
         <button
           type="button"
           onClick={() => setChoosing(true)}

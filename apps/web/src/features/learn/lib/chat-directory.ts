@@ -43,6 +43,17 @@ export function chatDirectory(
   };
 }
 
+/** Whether the directory has anything to open, so that a "Change" control would lead somewhere. */
+export function hasChoices(entries: ChatDirectoryEntries): boolean {
+  return (
+    entries.topic !== null ||
+    entries.recent.length > 0 ||
+    entries.anything !== false ||
+    entries.offerTopics ||
+    entries.offerEarlier
+  );
+}
+
 function currentEntry(
   curriculum: CurriculumData | null,
   topic: CurrentTopic | null,
