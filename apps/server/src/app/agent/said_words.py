@@ -1,9 +1,9 @@
 """Whether a country and class a tool was passed are in the learner's own words.
 
 Text can show that the learner wrote a country and a class together; it cannot show that the
-class is theirs and not a cousin's. What is checked is that the resolved country is named in a
+class is theirs and not a cousin's. Saving from words checks that the resolved country is named in a
 message, by its English name or what its people are called, and that the class is in the same
-message. A bare code never counts: "IN" is a word."""
+message; the form only starts on them for the learner to confirm. A bare code never counts: "IN" is a word."""
 
 from __future__ import annotations
 

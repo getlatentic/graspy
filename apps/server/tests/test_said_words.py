@@ -68,7 +68,7 @@ def test_a_class_nigeria_does_not_have_is_not_ticked(klass, typed):
     assert (form.country, form.class_name) == ("NG", None)
 
 
-def test_a_class_is_ticked_only_when_the_learner_named_the_country():
+def test_no_class_is_ticked_when_the_model_resolved_no_country():
     assert formed(EDGE, None, "Grade 7", ("Grade 7",)).class_name is None
     assert formed(NEW, None, "Grade 7", ("Grade 7",)).class_name is None
     form = formed(EDGE, "Kenyan", "Grade 7", ("Kenyan, Grade 7",))
@@ -81,7 +81,7 @@ def test_a_country_the_model_names_but_the_learner_did_not_starts_the_form_with_
     assert (form.country, form.class_name) == ("NG", None)
 
 
-def test_the_country_and_class_must_be_in_the_same_message():
+def test_the_country_and_class_are_paired_only_within_one_message_but_the_form_ticks_either():
     apart = ("I live in Nigeria", "I am in SS 1")
 
     named = name_for_form("SS 1", "Nigeria", apart)
@@ -89,7 +89,7 @@ def test_the_country_and_class_must_be_in_the_same_message():
     assert (named.country_code, named.class_name, named.class_said) == (
         "NG",
         "SS 1",
-        False,
+        True,
     )
     assert said_together("NG", "SS 1", (SAID,))
     assert not said_together("NG", "SS 1", apart)
@@ -104,10 +104,10 @@ def test_a_cousins_or_a_teachers_class_in_the_country_message_is_only_pre_filled
     assert formed(NEW, "Nigeria", "JSS 2", (teacher,)).class_name == "JSS 2"
 
 
-def test_a_cousins_class_in_another_message_than_the_country_is_not_ticked():
+def test_a_class_in_another_message_than_the_country_is_ticked_for_the_learner_to_confirm():
     messages = ("I live in Slovakia", "my cousin is in Grade 7")
 
-    assert formed(NEW, "Slovakia", "Grade 7", messages).class_name is None
+    assert formed(NEW, "Slovakia", "Grade 7", messages).class_name == "Grade 7"
 
 
 @pytest.mark.parametrize(
@@ -162,4 +162,11 @@ def test_a_country_inside_a_longer_countrys_name_is_not_found_on_its_own(
 
 def test_a_bare_code_is_never_a_country_in_the_learners_words():
     assert countries_in("I am in Grade 5") == set()
-    assert formed(NEW, "IN", "Grade 5", ("I am in Grade 5",)).class_name is None
+
+
+def test_a_class_said_with_the_country_misspelt_is_ticked_for_the_learner_to_confirm():
+    typed = ("I will like to learn in Yoruba, AI at SS3 nigerial level",)
+
+    form = formed(NEW, "Nigeria", "SS 3", typed)
+
+    assert (form.country, form.class_name) == ("NG", "SS 3")
