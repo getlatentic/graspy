@@ -111,14 +111,38 @@ describe("the subjects card's answer", () => {
 });
 
 describe("the path card's answer", () => {
-  it("is the words the card sent, which it reads the topics kept from", () => {
-    const path = card(PATH_UI);
+  const paths = {
+    paths: [
+      {
+        subject: "Real analysis",
+        steps: [
+          { title: "Limits", level: "SS 3" },
+          { title: "Series", level: "" },
+        ],
+      },
+    ],
+  };
+
+  it("is the topics left out of the answer, which it names the topics kept of", () => {
+    const path = card(PATH_UI, paths);
     const answer = said(PATH_ANSWER);
 
     const { answered, answerIds } = answersIn([path, answer]);
 
-    expect(answered.get(path.id)).toEqual({ answer: PATH_ANSWER });
+    expect(answered.get(path.id)).toEqual({ off: ["0:1"] });
     expect(answerIds.has(answer.id)).toBe(true);
+  });
+
+  it("is not a message worded as one that names no topic of the card", () => {
+    const path = card(PATH_UI, paths);
+
+    const { answered, answerIds } = answersIn([
+      path,
+      said("Add to my plan:\nCourse: Chess"),
+    ]);
+
+    expect(answered.size).toBe(0);
+    expect(answerIds.size).toBe(0);
   });
 
   it("is not what the learner says is missing", () => {

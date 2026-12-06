@@ -10,8 +10,9 @@ const isPicked = (value: unknown): value is Picked =>
 
 /** The tap is the learner's answer: it goes to the chat as their next message, once. A card
  * answered stays answered, showing the option chosen; one the host refuses is not. The host also
- * says which option was chosen when the conversation holds the answer, which wins over what this
- * view kept: it survives a view that kept nothing. */
+ * says which option was chosen when the conversation holds the answer, also after the view opened
+ * (the learner may have typed the option's words), and that wins over what this view kept: it
+ * survives a view that kept nothing. */
 export function useChoosing(
   app: App,
   viewUUID: string,
@@ -19,10 +20,11 @@ export function useChoosing(
   answered?: ChoiceAnswer | null,
 ) {
   const stateKey = `graspy.choice.${viewUUID}`;
-  const [picked, setPicked] = useState<Picked>(() => {
-    const index = answered ? options.indexOf(answered.option) : -1;
-    return index >= 0 ? index : readViewState(stateKey, isPicked, null);
-  });
+  const [kept, setPicked] = useState<Picked>(() =>
+    readViewState(stateKey, isPicked, null),
+  );
+  const told = answered ? options.indexOf(answered.option) : -1;
+  const picked = told >= 0 ? told : kept;
   // Not the state: a second tap in the same frame reads the state before it changes.
   const sending = useRef(false);
   // The host refuses a message while graspy is still answering, or for a card that is

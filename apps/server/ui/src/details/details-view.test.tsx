@@ -504,6 +504,24 @@ describe("the About you form", () => {
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   });
 
+  it("shows the answer the learner typed in words, which the host tells it after the form opened", () => {
+    open(card());
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeNull();
+
+    act(() =>
+      app.ontoolresult?.(
+        withMeta({
+          answered: { country: "NG", className: "JSS 2", course: "" },
+        }),
+      ),
+    );
+
+    expect(country().value).toBe("NG");
+    expect(country().disabled).toBe(true);
+    expect(pressed("JSS 2")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  });
+
   it("shows the course of an answered form too", () => {
     open(
       withMeta({

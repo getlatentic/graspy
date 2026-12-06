@@ -48,7 +48,7 @@ const startingClass = (form: AboutYou): string => {
 /** The form's answers. They are sent to the chat once, as the learner's next message, and kept as
  * sent only once the host has taken the message: a form closed while it was being sent opens again
  * for another try. A form answered stays answered, showing what was chosen; one the host refuses
- * is not. The host also says what was chosen when the conversation holds the answer, which wins
+ * is not. The host also says what was chosen when the conversation holds the answer, also after the form opened, which wins
  * over what this view kept: it survives a view that kept nothing. */
 export function useAboutYou(
   app: App,
@@ -57,16 +57,15 @@ export function useAboutYou(
   answered?: FormAnswer | null,
 ) {
   const stateKey = `graspy.details.${viewUUID}`;
-  const [answers, setAnswers] = useState<Kept>(() =>
-    answered
-      ? { ...answered, sent: true }
-      : readViewState(stateKey, isKept, {
-          country: startingCountry(form),
-          className: startingClass(form),
-          course: "",
-          sent: false,
-        }),
+  const [own, setAnswers] = useState<Kept>(() =>
+    readViewState(stateKey, isKept, {
+      country: startingCountry(form),
+      className: startingClass(form),
+      course: "",
+      sent: false,
+    }),
   );
+  const answers: Kept = answered ? { ...answered, sent: true } : own;
   const [showAll, setShowAll] = useState(false);
   // Not the state: a second press in the same frame reads the state before it changes.
   const sending = useRef(false);

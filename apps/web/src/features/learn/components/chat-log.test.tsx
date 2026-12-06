@@ -57,7 +57,18 @@ const message = (
             resourceUri,
             toolName: "x",
             toolInput: {},
-            toolResult: { content: [] },
+            toolResult: {
+              content: [],
+              ...(resourceUri === PATH_UI
+                ? {
+                    structuredContent: {
+                      paths: [
+                        { subject: "X", steps: [{ title: "Y", level: "Z" }] },
+                      ],
+                    },
+                  }
+                : {}),
+            },
           },
         },
       }
@@ -301,6 +312,31 @@ describe("the answer to a card", () => {
 
     expect(screen.getByRole("status").textContent).toBe("propose_path");
     expect(document.querySelectorAll("section[data-turn]")).toHaveLength(2);
+  });
+
+  it("says it was not read and offers to send it again when the learner stopped its turn", () => {
+    const answer = {
+      ...message("user", "I want to learn: Biology."),
+      metadata: { stopped: true },
+    };
+    const { onRetry } = shown([message("ai", "Here.", SUBJECTS), answer]);
+
+    expect(screen.getByRole("alert").textContent).toBe("chat.notAnswered");
+    fireEvent.click(screen.getByRole("button", { name: "chat.retry" }));
+    expect(onRetry).toHaveBeenCalledWith(answer);
+  });
+
+  it("says nothing of a stopped turn once the tutor has said something", () => {
+    shown([
+      message("ai", "Here.", SUBJECTS),
+      {
+        ...message("user", "I want to learn: Biology."),
+        metadata: { stopped: true },
+      },
+      message("ai", "Biology it"),
+    ]);
+
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("still offers to ask again when the tutor never read it", () => {

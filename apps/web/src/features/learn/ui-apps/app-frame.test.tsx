@@ -14,6 +14,7 @@ vi.mock("@/lib/mcp/server", () => ({
 vi.mock("./view-bridge", () => ({
   bridgeTo: vi.fn(() => ({
     sendHostContextChange: vi.fn(async () => undefined),
+    sendToolResult: vi.fn(async () => undefined),
   })),
   tellHostContext: (
     bridge: { sendHostContextChange: (c: object) => void },
@@ -149,6 +150,59 @@ describe("the view's colours", () => {
     change("dark");
 
     expect(bridge.sendHostContextChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("the learner's answer to a card", () => {
+  const answeredAs = (answered: object): TutorCard => ({
+    ...CARD,
+    toolResult: { content: [], _meta: { answered } },
+  });
+
+  it("is sent to a view already open, when the conversation comes to hold it", async () => {
+    deviceScheme("light");
+    vi.mocked(showView).mockResolvedValue();
+    const { rerender } = render(<AppFrame card={CARD} host={HOST} />);
+    const bridge = vi.mocked(bridgeTo).mock.results[0]!.value;
+    await act(async () => undefined);
+    expect(bridge.sendToolResult).not.toHaveBeenCalled();
+
+    const answered = answeredAs({ option: "JSS 2" });
+    rerender(<AppFrame card={answered} host={HOST} />);
+
+    expect(bridge.sendToolResult).toHaveBeenCalledOnce();
+    expect(bridge.sendToolResult).toHaveBeenCalledWith(answered.toolResult);
+    expect(showView).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not sent again to a view that was opened with it, or when the same answer is read again", async () => {
+    deviceScheme("light");
+    vi.mocked(showView).mockResolvedValue();
+    const { rerender } = render(
+      <AppFrame card={answeredAs({ option: "JSS 2" })} host={HOST} />,
+    );
+    const bridge = vi.mocked(bridgeTo).mock.results[0]!.value;
+    await act(async () => undefined);
+
+    rerender(<AppFrame card={answeredAs({ option: "JSS 2" })} host={HOST} />);
+
+    expect(bridge.sendToolResult).not.toHaveBeenCalled();
+  });
+
+  it("is sent once the view has shown, when it came during the opening", async () => {
+    deviceScheme("light");
+    let shown: () => void = () => undefined;
+    vi.mocked(showView).mockReturnValue(
+      new Promise<void>((resolve) => (shown = resolve)),
+    );
+    const { rerender } = render(<AppFrame card={CARD} host={HOST} />);
+    const bridge = vi.mocked(bridgeTo).mock.results[0]!.value;
+    rerender(<AppFrame card={answeredAs({ option: "JSS 2" })} host={HOST} />);
+    expect(bridge.sendToolResult).not.toHaveBeenCalled();
+
+    await act(async () => shown());
+
+    expect(bridge.sendToolResult).toHaveBeenCalledOnce();
   });
 });
 

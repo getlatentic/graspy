@@ -154,6 +154,23 @@ describe("a choice card", () => {
     }
   });
 
+  it("shows the option the learner typed the words of, which the host tells it after it opened", () => {
+    open();
+    expect(pressed("JSS 2")).toBe("false");
+
+    act(() =>
+      app.ontoolresult?.({
+        ...CARD,
+        _meta: { ...CARD._meta, answered: { option: "JSS 2" } },
+      }),
+    );
+
+    expect(pressed("JSS 2")).toBe("true");
+    for (const button of screen.getAllByRole("button")) {
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
   it("keeps what it kept when the option the host names is not on the card", () => {
     open({
       ...CARD,

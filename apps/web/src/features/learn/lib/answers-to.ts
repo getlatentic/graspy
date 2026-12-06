@@ -1,7 +1,7 @@
 import type { ChatMessage } from "@/lib/chat-db";
 
 /** What a view is told of the choice made on its card, in the result's `_meta.answered`. */
-export type AnsweredMeta = Record<string, string>;
+export type AnsweredMeta = Record<string, string | string[]>;
 
 /** What a card of one kind makes of the learner's message that follows it: the choice, or null when
  * the message is not that card's answer. */

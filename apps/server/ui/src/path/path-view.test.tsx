@@ -54,6 +54,12 @@ const card = (content: object = PATH) => ({
   _meta: { viewUUID: "c".repeat(32) },
 });
 
+/** The two-course card as the host shows it once the conversation holds the learner's answer. */
+const answeredAs = (off: string[]) => ({
+  ...card(TWO_COURSES),
+  _meta: { viewUUID: "c".repeat(32), answered: { off } },
+});
+
 function open(result: unknown = card()) {
   render(<PathView />);
   act(() => app.ontoolresult?.(result));
@@ -220,19 +226,7 @@ describe("the path card", () => {
   });
 
   it("shows the topics the conversation says were added, though the view kept nothing", () => {
-    const answer = [
-      "Add to my plan:",
-      "Course: Real analysis",
-      "- Limits | SS 3",
-      "- Series | Undergraduate",
-      "Course: Quantum computing",
-      "- Qubits | Undergraduate",
-    ].join("\n");
-
-    open({
-      ...card(TWO_COURSES),
-      _meta: { viewUUID: "d".repeat(32), answered: { answer } },
-    });
+    open(answeredAs(["0:1"]));
 
     expect(row("Limits").checked).toBe(true);
     expect(row("Sequences").checked).toBe(false);
@@ -245,17 +239,17 @@ describe("the path card", () => {
     expect(add().disabled).toBe(true);
   });
 
-  it("keeps what it kept when the answer the host names is not of this card", () => {
-    open({
-      ...card(TWO_COURSES),
-      _meta: {
-        viewUUID: "e".repeat(32),
-        answered: { answer: "Add to my plan:\nCourse: Chess\n- Openings | " },
-      },
-    });
-
-    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+  it("shows the answer the conversation holds when it arrives after the card opened, as when the learner typed it", () => {
+    open(card(TWO_COURSES));
     expect(add().disabled).toBe(false);
+
+    act(() => app.ontoolresult?.(answeredAs(["0:1", "0:2"])));
+
+    expect(row("Limits").checked).toBe(true);
+    expect(row("Sequences").checked).toBe(false);
+    expect(row("Series").checked).toBe(false);
+    expect(add().textContent).toBe("Add to my plan (2)");
+    expect(add().disabled).toBe(true);
   });
 
   it("shows an answered card as answered when it is opened again", () => {

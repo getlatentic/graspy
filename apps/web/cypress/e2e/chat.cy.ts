@@ -355,9 +355,18 @@ it("plans a path in the chat, adds the topics the learner keeps, and makes the l
       .click(),
   );
   cy.contains(/Added the path “.+” to your plan\./);
-  // The answer is the card's own state, not a message of the learner's.
-  cy.get('[role="log"]').should("not.contain", "Add to my plan:");
-  view("Learning path").find('input[type="checkbox"]').should("be.disabled");
+  // The answer is the card's own state, not a message of the learner's: the log (the page's
+  // own document, where a bubble would be) holds no "Course:" line, and inside the card's frame
+  // every box is locked, with the one the learner turned off still off.
+  cy.get('[role="log"]').should("not.contain", "Course:");
+  view("Learning path")
+    .find('input[type="checkbox"]')
+    .should(($boxes) => {
+      const boxes = $boxes.toArray() as HTMLInputElement[];
+      expect(boxes.length).to.be.greaterThan(1);
+      expect(boxes.every((box) => box.disabled)).to.equal(true);
+      expect(boxes.filter((box) => !box.checked)).to.have.length(1);
+    });
   // The lesson is made first; the button to open it comes only then, and the chat stays put.
   view("Start a lesson").contains("button", /^Open /, MODEL);
   cy.location("pathname").should("eq", TOPIC_CHAT);

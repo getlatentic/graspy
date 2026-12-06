@@ -3,7 +3,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import type { PathAnswer, PathChoice } from "@/lib/content";
 import { readViewState, writeViewState } from "@/shared/view-state";
 import { fill, type Words } from "@/shared/words";
-import { answerText, offIn, stepKey, MAX_CHANGES } from "./answer-text";
+import { answerText, stepKey, MAX_CHANGES } from "./answer-text";
 
 interface Kept {
   /** The topics the learner left out, by `stepKey`: all are in until they say otherwise. */
@@ -33,12 +33,10 @@ export function usePathChoice(
   answered?: PathAnswer | null,
 ) {
   const stateKey = `graspy.path.${viewUUID}`;
-  const [kept, setKept] = useState<Kept>(() => {
-    const off = answered && offIn(choice.paths, answered.answer);
-    return off
-      ? { off: [...off], sent: true }
-      : readViewState(stateKey, isKept, { off: [], sent: false });
-  });
+  const [own, setKept] = useState<Kept>(() =>
+    readViewState(stateKey, isKept, { off: [], sent: false }),
+  );
+  const kept: Kept = answered ? { off: answered.off, sent: true } : own;
   // Not the state: a second press in the same frame reads the state before it changes.
   const sending = useRef(false);
   const [pending, setPending] = useState(false);

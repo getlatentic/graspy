@@ -33,10 +33,9 @@ export interface SubjectAnswer {
   goal: string;
 }
 
-/** What the learner sent from a path card: the words of the answer, the view reads the topics kept
- * from them. */
+/** What the learner sent from a path card: the topics left out, by the view's `stepKey`. */
 export interface PathAnswer {
-  answer: string;
+  off: string[];
 }
 
 /** What the learner tapped on a choice card: the words of the option. */
@@ -260,7 +259,7 @@ export function isSubjectAnswer(value: unknown): value is SubjectAnswer {
 }
 
 export function isPathAnswer(value: unknown): value is PathAnswer {
-  return isText((value as Partial<PathAnswer> | null)?.answer);
+  return isTexts((value as Partial<PathAnswer> | null)?.off);
 }
 
 export function isChoiceAnswer(value: unknown): value is ChoiceAnswer {

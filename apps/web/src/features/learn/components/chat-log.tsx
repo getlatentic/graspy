@@ -114,8 +114,9 @@ export function ChatLog({
             />
           ))}
           {activity === undefined &&
-            unreadAtOpen !== null &&
-            unreadAtOpen === lastMessage?.id && (
+            lastMessage !== undefined &&
+            (unreadAtOpen === lastMessage.id ||
+              stoppedAnswer(lastMessage, answers)) && (
               <Unanswered message={lastMessage} onRetry={onRetry} />
             )}
           {changingPlan && (
@@ -179,6 +180,11 @@ function useUnreadAtOpen(ready: boolean, turns: Turn[]) {
   }
   return unread ?? null;
 }
+
+/** A card's answer whose turn the learner stopped: the card is locked and the answer is not
+ * shown, so the learner is told it was not read and can send it again. */
+const stoppedAnswer = (message: ChatMessage, answers: CardAnswers) =>
+  answers.answerIds.has(message.id) && message.metadata?.stopped === true;
 
 function Unanswered({
   message,
