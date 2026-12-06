@@ -39,7 +39,7 @@ export function ChatContextBar({
   const { t } = useI18n();
   const navigate = useNavigate();
   const { curriculum, nextSubject } = usePlan();
-  const { threads } = useChat();
+  const { threads, threadsLoaded } = useChat();
   const [choosing, setChoosing] = useState(false);
   const { title, subject } = describeScope(scope, curriculum, t);
   const profile = useUserProfile();
@@ -56,10 +56,11 @@ export function ChatContextBar({
         scope,
       ),
     );
-  // The general chat names nothing the page does not, so with nowhere to switch to the bar is empty.
-  if (scope.kind === "general" && !canChange && !onBackToLesson && !trailing) {
-    return null;
-  }
+  // A general chat with nothing beside its name draws no bar until its threads are known, and
+  // none when there is nowhere to switch to.
+  const aloneInGeneral =
+    scope.kind === "general" && !onBackToLesson && !trailing;
+  if (aloneInGeneral && (!threadsLoaded || !canChange)) return null;
 
   return (
     <div className="flex min-h-14 items-center gap-3 border-b border-line bg-surface px-4 py-2.5">

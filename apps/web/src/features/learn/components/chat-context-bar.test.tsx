@@ -14,10 +14,16 @@ vi.mock("@/lib/env", async (original) => ({
   ...(await original<typeof import("@/lib/env")>()),
   FIREBASE_CONFIG: { apiKey: "key" },
 }));
-const learner = vi.hoisted(() => ({ threads: [] as { scope: unknown }[] }));
+const learner = vi.hoisted(() => ({
+  threads: [] as { scope: unknown }[],
+  threadsLoaded: true,
+}));
 vi.mock("../learner-context", () => ({
   usePlan: () => ({ curriculum: null, nextSubject: null }),
-  useChat: () => ({ threads: learner.threads }),
+  useChat: () => ({
+    threads: learner.threads,
+    threadsLoaded: learner.threadsLoaded,
+  }),
 }));
 vi.mock("@/features/learn/components/chat-directory", () => ({
   ChatDirectory: () => null,
@@ -56,6 +62,7 @@ function bar(
 
 beforeEach(() => {
   learner.threads = [];
+  learner.threadsLoaded = true;
   window.sessionStorage.clear();
   setAccount(null);
 });
@@ -83,6 +90,22 @@ describe("the chat's header", () => {
     bar("/app/learn/ask/general", true);
 
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+  });
+
+  it("is not there for the general chat while its threads are loading", () => {
+    learner.threads = [EARLIER_CHAT];
+    learner.threadsLoaded = false;
+
+    const { container } = bar("/app/learn/ask/general", true, false, null);
+
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("stays for the general chat with nowhere to switch to when a control sits beside it", () => {
+    bar("/app/learn/ask/general", true);
+
+    expect(screen.getByRole("button", { name: "Hide" })).toBeTruthy();
+    expect(screen.getByText(t("ask.anything"))).toBeTruthy();
   });
 
   it("is not there at all for the general chat with nowhere to switch to and nothing beside it", () => {
