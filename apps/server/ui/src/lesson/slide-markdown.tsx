@@ -5,12 +5,15 @@ import { Markdown } from "@/shared/markdown";
 const CODE_BLOCK =
   "overflow-x-auto rounded-control bg-raised p-4 font-mono text-sm leading-6";
 
-// A fenced block is a `pre` holding one `code`. Its text is set plainly in the block: the pill
-// that marks code inside a sentence would shade and pad each line of it.
+// A fenced block is a `pre` holding one `code`, set plainly. Only code inside a sentence is a pill.
 function FencedCode({ children }: { children?: ReactNode }) {
   const fence = Children.toArray(children)[0];
   if (!isValidElement<{ className?: string; children?: ReactNode }>(fence)) {
-    return <pre className={CODE_BLOCK}>{children}</pre>;
+    return (
+      <pre dir="ltr" className={CODE_BLOCK}>
+        {children}
+      </pre>
+    );
   }
   const language = fence.props.className ?? "";
   // These are drawn by the `code` component below, each in its own box.
@@ -21,7 +24,7 @@ function FencedCode({ children }: { children?: ReactNode }) {
     return <>{children}</>;
   }
   return (
-    <pre className={CODE_BLOCK}>
+    <pre dir="ltr" className={CODE_BLOCK}>
       <code>{fence.props.children}</code>
     </pre>
   );
@@ -78,7 +81,7 @@ function TikzSource({ source, caption }: { source: string; caption: string }) {
       <figcaption className="mb-1 text-xs uppercase tracking-wider text-muted">
         {caption}
       </figcaption>
-      <pre className={CODE_BLOCK}>
+      <pre dir="ltr" className={CODE_BLOCK}>
         <code>{source}</code>
       </pre>
     </figure>

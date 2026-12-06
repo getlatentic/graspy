@@ -59,10 +59,12 @@ const REPLY: Components = {
       {children}
     </a>
   ),
-  // A fenced block is a `pre` holding one `code`, set plainly in the block; only code inside a
-  // sentence gets the pill, which would otherwise shade and pad each line of a block.
+  // A fenced block is a `pre` holding one `code`, set plainly. Only code inside a sentence is a pill.
   pre: ({ children }) => (
-    <pre className="overflow-x-auto rounded-control bg-raised p-3 font-mono text-sm leading-6">
+    <pre
+      dir="ltr"
+      className="overflow-x-auto rounded-control bg-raised p-3 font-mono text-sm leading-6"
+    >
       {Children.toArray(children).map((fence) =>
         isValidElement<{ children?: ReactNode }>(fence) ? (
           <code key={fence.key}>{fence.props.children}</code>
