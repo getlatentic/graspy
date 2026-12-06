@@ -1,4 +1,4 @@
-/* graspy-tokens source=4f8157b4466e72bd5bded59bae93fc62bd1365023c24ab057e71dedf938e031a content=8460317066354af9605dfc1cf1ab56c45732397eb112a7bea48f1d5b86c6f54b */
+/* graspy-tokens source=354a42c4d0c407fcb8c36bc35ec2fd1bfcc177bf4f6da12aeda634ae0f3c3c7b content=6286c4770c6433f3991807a11bf597a5c6065599c2db010bed18937ce317e1ca */
 /* Generated from content/design/tokens.json; do not edit. Regenerate: node content/design/build.mjs */
 @theme {
   /* Page ground behind cards. */
@@ -69,6 +69,10 @@
   --color-art-ground-end: #c4e2fe;
   /* Text on the art screens' ground, from art-ground-start to art-ground-end. */
   --color-on-art: #12232e;
+  /* Strings in a code block, on raised. 6.0:1; dark 7.1:1. Keywords use accent-ink, comments muted. */
+  --color-code-string: #9a4a0c;
+  /* Numbers and constants in a code block, on raised. 5.9:1; dark 6.7:1. */
+  --color-code-number: #6b4bc2;
 
   --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
@@ -153,6 +157,8 @@
     --color-tint-purple: #a994f2;
     --color-tint-purple-soft: #241f47;
     --color-on-danger: #3a1714;
+    --color-code-string: #f0a868;
+    --color-code-number: #b9a6ff;
   }
 }
 
@@ -189,4 +195,6 @@
   --color-tint-purple: #7057d1;
   --color-tint-purple-soft: #f0ecfc;
   --color-on-danger: #ffffff;
+  --color-code-string: #9a4a0c;
+  --color-code-number: #6b4bc2;
 }

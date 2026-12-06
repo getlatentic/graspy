@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SlideMarkdown } from "./slide-markdown";
 
@@ -14,18 +14,30 @@ function slide(source: string) {
 afterEach(cleanup);
 
 describe("code in a slide", () => {
-  it("sets a fenced block as one block of plain monospace lines", () => {
-    const code = slide(PYTHON).querySelector("pre > code");
+  it("colours a fenced block that names a language, and its text stays the source", async () => {
+    const code = slide(PYTHON).querySelector("pre > code") as HTMLElement;
 
-    expect(code?.textContent).toBe("a = 5\nb = 7\nprint(a + b)\n");
-    expect(code?.className).toBe("");
-    expect(code?.closest("pre")?.className).toContain("font-mono");
+    await waitFor(() =>
+      expect(code.querySelector(".hljs-number")).not.toBeNull(),
+    );
+    expect(code.textContent).toBe("a = 5\nb = 7\nprint(a + b)\n");
+    expect(code.closest("pre")?.className).toContain("font-mono");
+    expect(code.closest("pre")?.getAttribute("dir")).toBe("ltr");
   });
 
-  it("sets a fenced block with no language the same way", () => {
-    const code = slide("```\nx = 1\ny = 2\n```").querySelector("pre > code");
+  it("leaves a block with no language, or one the highlighter lacks, plain", async () => {
+    const root = slide(
+      `${PYTHON}\n\n\`\`\`\nx = 1\n\`\`\`\n\n\`\`\`brainfuck\n+[-]\n\`\`\``,
+    );
 
-    expect(code?.className).toBe("");
+    const blocks = [...root.querySelectorAll("pre > code")];
+    expect(blocks).toHaveLength(3);
+    await waitFor(() =>
+      expect(blocks[0].querySelector(".hljs-number")).not.toBeNull(),
+    );
+    expect(blocks[1].querySelector("span")).toBeNull();
+    expect(blocks[2].querySelector("span")).toBeNull();
+    expect(blocks[2].textContent).toBe("+[-]\n");
   });
 
   it("marks code inside a sentence with the pill", () => {
@@ -33,12 +45,17 @@ describe("code in a slide", () => {
 
     expect(code?.className).toContain("bg-accent-soft");
     expect(code?.closest("pre")).toBeNull();
+    expect(code?.querySelector("span")).toBeNull();
   });
 
   it("shows TikZ as source under its caption, in one block", () => {
     const root = slide("```tikz\n\\draw (0,0) -- (1,1);\n```");
 
     expect(root.querySelectorAll("pre")).toHaveLength(1);
+    expect(root.querySelector("pre")?.textContent).toBe(
+      "\\draw (0,0) -- (1,1);\n",
+    );
+    expect(root.querySelector("pre span")).toBeNull();
     expect(root.querySelector("figcaption")?.textContent).toBe(
       "Diagram source",
     );

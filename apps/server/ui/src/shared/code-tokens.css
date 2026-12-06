@@ -1,0 +1,30 @@
+/* Token colours of a highlighted code block, on bg-raised in the light and the
+   dark set (contrast in code-tokens.test.ts). Three hues and the text colour:
+   blue for the language's own words, amber for strings, violet for numbers and
+   constants, muted for comments. Twin: apps/web/src/design/code-tokens.css. */
+.code-block .hljs-keyword,
+.code-block .hljs-built_in,
+.code-block .hljs-type,
+.code-block .hljs-selector-tag,
+.code-block .hljs-name {
+  color: var(--color-accent-ink);
+}
+
+.code-block .hljs-string,
+.code-block .hljs-regexp,
+.code-block .hljs-template-variable {
+  color: var(--color-code-string);
+}
+
+.code-block .hljs-number,
+.code-block .hljs-literal,
+.code-block .hljs-symbol,
+.code-block .hljs-bullet {
+  color: var(--color-code-number);
+}
+
+.code-block .hljs-comment,
+.code-block .hljs-quote,
+.code-block .hljs-meta {
+  color: var(--color-muted);
+}

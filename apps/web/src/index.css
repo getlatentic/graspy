@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @import "./design/tokens.css";
+@import "./design/code-tokens.css";
 @import "tw-animate-css";
 
 @theme {

@@ -17,32 +17,36 @@ function sandboxWorker(): Plugin {
   return {
     name: "graspy-sandbox-worker",
     apply: "build",
-    // Last, so each file is hashed as it is written.
+    // Last, so each file is hashed as it is written. Vite's import analysis
+    // rewrites a chunk that loads another on demand in its own generateBundle.
     enforce: "post",
-    generateBundle(_options, bundle) {
-      const files = Object.fromEntries(
-        Object.values(bundle)
-          .filter(
-            ({ fileName }) =>
-              fileName.startsWith(`${ASSETS_DIR}/`) &&
-              !FALLBACK_FONT.test(fileName),
-          )
-          .sort((a, b) => a.fileName.localeCompare(b.fileName))
-          .map((file) => [
-            `/${file.fileName}`,
-            createHash("sha256")
-              .update(file.type === "chunk" ? file.code : file.source)
-              .digest("base64"),
-          ]),
-      );
-      this.emitFile({
-        type: "asset",
-        fileName: "views/ui-sandbox-sw.js",
-        source: readFileSync(WORKER, "utf-8").replace(
-          "__FILES__",
-          JSON.stringify(files),
-        ),
-      });
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        const files = Object.fromEntries(
+          Object.values(bundle)
+            .filter(
+              ({ fileName }) =>
+                fileName.startsWith(`${ASSETS_DIR}/`) &&
+                !FALLBACK_FONT.test(fileName),
+            )
+            .sort((a, b) => a.fileName.localeCompare(b.fileName))
+            .map((file) => [
+              `/${file.fileName}`,
+              createHash("sha256")
+                .update(file.type === "chunk" ? file.code : file.source)
+                .digest("base64"),
+            ]),
+        );
+        this.emitFile({
+          type: "asset",
+          fileName: "views/ui-sandbox-sw.js",
+          source: readFileSync(WORKER, "utf-8").replace(
+            "__FILES__",
+            JSON.stringify(files),
+          ),
+        });
+      },
     },
   };
 }

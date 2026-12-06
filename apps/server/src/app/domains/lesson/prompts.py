@@ -70,6 +70,10 @@ they mean money. Use only commands KaTeX renders: write a ceiling as
 the alphabet as "A, B, C", and sounds with Unicode IPA such as /æ/ or /ʃ/.
 No diagrams or TikZ."""
 
+CODE_BLOCKS = """Write code in a fenced Markdown block whose opening line names the language,
+as ```python, ```javascript or ```bash, so the learner sees it in colour. Never
+open a fence with no name."""
+
 KEEP_MATHS_SPANS = r"""Translate the words around mathematics, never the mathematics: keep every
 span between \( and \) or \[ and \] exactly as it is."""
 
@@ -85,7 +89,9 @@ class GenerateSlide(dspy.Signature):
 Write every field in `language`, at `grade_level`, with examples from
 `country`. Build on `previous_context` without repeating it.
 
-{MATH_NOTATION}"""
+{MATH_NOTATION}
+
+{CODE_BLOCKS}"""
 
     subject: str = dspy.InputField(desc="The academic subject")
     topic: str = dspy.InputField(desc="Specific topic")

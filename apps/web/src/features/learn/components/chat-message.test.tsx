@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAccount } from "@/lib/account/account-store";
@@ -120,15 +120,41 @@ describe("code in the tutor's reply", () => {
     sender: "ai",
   });
 
-  it("sets a fenced block as plain monospace lines, with or without a language", () => {
-    shown(tutor("```python\na = 5\nb = 7\n```\n\n```\nx = 1\n```"));
+  const PYTHON = "a = 5\nb = 7\nprint(a + b)\n";
+  const fence = (language: string, source: string) =>
+    "```" + language + "\n" + source + "```";
+
+  it("colours a fenced block that names a language, and its text stays the source", async () => {
+    shown(tutor(fence("python", PYTHON)));
+
+    const code = document.querySelector("pre > code") as HTMLElement;
+    await waitFor(() =>
+      expect(code.querySelector(".hljs-number")).not.toBeNull(),
+    );
+    expect(code.textContent).toBe(PYTHON);
+    expect(code.closest("pre")?.getAttribute("dir")).toBe("ltr");
+    expect(code.closest("pre")?.className).toContain("font-mono");
+  });
+
+  it("leaves a block with no language, or one the highlighter lacks, plain", async () => {
+    shown(
+      tutor(
+        [
+          fence("python", PYTHON),
+          fence("", "x = 1\n"),
+          fence("brainfuck", "+[-->-[>>+>-----<<]<--<---]\n"),
+        ].join("\n\n"),
+      ),
+    );
 
     const blocks = [...document.querySelectorAll("pre > code")];
-    expect(blocks).toHaveLength(2);
-    for (const code of blocks) {
-      expect(code.className).toBe("");
-      expect(code.closest("pre")?.className).toContain("font-mono");
-    }
+    expect(blocks).toHaveLength(3);
+    await waitFor(() =>
+      expect(blocks[0].querySelector(".hljs-number")).not.toBeNull(),
+    );
+    expect(blocks[1].querySelector("span")).toBeNull();
+    expect(blocks[2].querySelector("span")).toBeNull();
+    expect(blocks[2].textContent).toBe("+[-->-[>>+>-----<<]<--<---]\n");
   });
 
   it("marks code inside a sentence with the pill", () => {
@@ -137,5 +163,6 @@ describe("code in the tutor's reply", () => {
     const code = document.querySelector("code");
     expect(code?.className).toContain("bg-raised");
     expect(code?.closest("pre")).toBeNull();
+    expect(code?.querySelector("span")).toBeNull();
   });
 });

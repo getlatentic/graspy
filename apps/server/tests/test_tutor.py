@@ -557,6 +557,11 @@ async def test_practice_and_passages_are_aimed_at_the_learners_stage():
     assert "a passage is 60 to 120 words" in told
 
 
+def test_the_tutor_names_the_language_on_every_code_fence():
+    assert "opening line names the" in " ".join(TutorTurn.instructions.split())
+    assert "```python" in TutorTurn.instructions
+
+
 # The tutor's instructions exactly as they were before it knew the stage.
 WITHOUT_STAGE = (
     Path(__file__).parent / "tutor_instructions_without_stage.txt"

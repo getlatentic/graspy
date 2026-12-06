@@ -327,6 +327,13 @@ async def test_a_class_the_catalogue_cannot_place_is_asked_word_for_word_as_befo
     ]
 
 
+def test_a_slide_is_told_to_name_the_language_on_every_code_fence():
+    told = " ".join(WITHOUT_STAGE["GenerateSlide"].split())
+
+    assert "fenced Markdown block whose opening line names the language" in told
+    assert "Never open a fence with no name." in told
+
+
 async def test_a_placed_class_is_asked_with_the_stage_added_to_the_same_prompt():
     lm, _ = await _stream(_answers(), grade=PRIMARY_2)
 

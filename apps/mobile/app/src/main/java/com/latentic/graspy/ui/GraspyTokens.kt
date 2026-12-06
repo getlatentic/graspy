@@ -1,4 +1,4 @@
-// graspy-tokens source=4f8157b4466e72bd5bded59bae93fc62bd1365023c24ab057e71dedf938e031a content=e180c082014ffc51bf707ebd5d9c44dd075465aeb415bbbbab759321194747af
+// graspy-tokens source=354a42c4d0c407fcb8c36bc35ec2fd1bfcc177bf4f6da12aeda634ae0f3c3c7b content=63b7cbc50a7a86789f309b849c93f1240907109514226acdc0906495388138bf
 // Generated from content/design/tokens.json; do not edit. Regenerate: node content/design/build.mjs
 @file:OptIn(ExperimentalTextApi::class)
 
@@ -89,6 +89,10 @@ object GraspyColor {
     val ArtGroundEnd = Color(0xFFC4E2FE)
     /** Text on the art screens' ground, from art-ground-start to art-ground-end. */
     val OnArt = Color(0xFF12232E)
+    /** Strings in a code block, on raised. 6.0:1; dark 7.1:1. Keywords use accent-ink, comments muted. */
+    val CodeString = Color(0xFF9A4A0C)
+    /** Numbers and constants in a code block, on raised. 5.9:1; dark 6.7:1. */
+    val CodeNumber = Color(0xFF6B4BC2)
 }
 
 /** Headings: the same family as the body, at 600. */
