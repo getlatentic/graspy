@@ -42,8 +42,8 @@ from .reply import Action, Outcome, SetDetails
 FORM_TOLD = (
     "The app shows the learner a short form as a card below your answer, asking their "
     "country and class, starting on the country and class you passed. Write one short "
-    "line and nothing else with it: no course, subject or lesson, never that anything is "
-    "ready, and never the form's questions again. Their answer arrives as their next "
+    "line and nothing else with it: no course, subject or lesson offered, never that anything "
+    "is ready, and never the form's questions again. Their answer arrives as their next "
     "message."
 )
 # The line of a form the model did not ask for.
@@ -88,8 +88,7 @@ def _stage_to_show(
 
 def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
     """The form, starting on the country the learner named, for them to confirm, and ticking the
-    class they named only when a message of theirs names that country and it is where the form
-    starts. It narrows the classes to the stage they named."""
+    class they named when a message of theirs holds it and the country is where the form starts. It narrows the classes to the stage they named."""
     lists, counts, list_of = _class_lists()
     start = preselected(context, named.country_code)
     ticked = (

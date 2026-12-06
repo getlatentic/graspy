@@ -68,7 +68,7 @@ def test_a_class_nigeria_does_not_have_is_not_ticked(klass, typed):
     assert (form.country, form.class_name) == ("NG", None)
 
 
-def test_a_class_is_ticked_only_when_the_learner_named_the_country():
+def test_no_class_is_ticked_when_the_model_resolved_no_country():
     assert formed(EDGE, None, "Grade 7", ("Grade 7",)).class_name is None
     assert formed(NEW, None, "Grade 7", ("Grade 7",)).class_name is None
     form = formed(EDGE, "Kenyan", "Grade 7", ("Kenyan, Grade 7",))
