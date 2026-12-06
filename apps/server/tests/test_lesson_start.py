@@ -114,11 +114,22 @@ def test_a_topic_with_no_level_of_its_own_is_taught_at_the_learners_class():
     assert target_for(PLANNED, path, 0).grade_level == "JSS 1"
 
 
-@pytest.mark.parametrize("missing", ["plan_id", "country", "language"], ids=lambda m: m)
-def test_a_lesson_cannot_be_named_without_the_plan_country_and_language(missing):
+@pytest.mark.parametrize("missing", ["plan_id", "country"], ids=lambda m: m)
+def test_a_lesson_cannot_be_named_without_the_plan_and_country(missing):
     context = PLANNED.model_copy(update={missing: None})
 
     assert target_for(context, ADDED.paths[0], 0) is None
+
+
+@pytest.mark.parametrize(
+    ("language", "written_in"), [(None, "English"), ("Yoruba", "Yoruba")]
+)
+def test_a_lesson_is_named_in_the_language_the_learner_asked_for_else_english(
+    language, written_in
+):
+    context = PLANNED.model_copy(update={"language": language})
+
+    assert target_for(context, ADDED.paths[0], 0).language == written_in
 
 
 @pytest.mark.parametrize(

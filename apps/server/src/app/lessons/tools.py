@@ -62,7 +62,7 @@ async def _kept(
     if not mark or not mark.lesson_id:
         return None
     lesson = await caller.keeping.lessons.find(mark.lesson_id)
-    if lesson is None:
+    if lesson is None or not target.is_written_in(lesson):
         return None
     return Making(
         status="ready",

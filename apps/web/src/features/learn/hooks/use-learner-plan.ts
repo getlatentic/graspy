@@ -6,6 +6,7 @@ import type {
   CurriculumSubject,
 } from "@/lib/curriculum-record";
 import type { Translate } from "@/lib/i18n-context";
+import { keepingLessonLanguage } from "@/lib/lesson-language";
 import { emptyCurriculum } from "../lib/curriculum-accumulator";
 import { carryPaths, loadSavedPlan } from "../lib/saved-plan";
 import { usePlanGeneration } from "./use-plan-generation";
@@ -91,7 +92,8 @@ export function useLearnerPlan() {
       const rebuilt = await getCurriculum();
       if (!previous || !rebuilt || rebuilt.planId === previous.planId) return;
       const withPaths = await carryPaths(previous, rebuilt);
-      if (withPaths) await applyCurriculum(withPaths);
+      const next = keepingLessonLanguage(withPaths ?? rebuilt, previous);
+      if (withPaths || next !== rebuilt) await applyCurriculum(next);
     },
     [applyCurriculum, curriculum, generate],
   );

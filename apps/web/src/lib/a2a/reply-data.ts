@@ -19,6 +19,7 @@ export const TUTOR_TOOLS = [
   "ask_about_you",
   "offer_subjects",
   "set_details",
+  "set_language",
   "start_lesson",
   "load_skill",
 ] as const;
@@ -67,6 +68,14 @@ interface SetDetailsAction {
   countryCode?: string;
 }
 
+interface SetLanguageAction {
+  type: "set_language";
+  /** The English name lessons are made with, e.g. "Yoruba". */
+  language: string;
+  /** The code the apps keep, e.g. "yo". */
+  languageCode: string;
+}
+
 interface OpenSubjectAction {
   type: "open_subject";
   subjectSlug: string;
@@ -108,7 +117,8 @@ export type TutorAction =
   | ChangeSubjectsAction
   | RebuildPlanAction
   | AddPathsAction
-  | SetDetailsAction;
+  | SetDetailsAction
+  | SetLanguageAction;
 
 export interface ReplyData {
   followUps: string[];
@@ -204,6 +214,16 @@ function isSetDetails(value: unknown): value is SetDetailsAction {
   );
 }
 
+function isSetLanguage(value: unknown): value is SetLanguageAction {
+  const action = value as Partial<SetLanguageAction> | null;
+  return (
+    action?.type === "set_language" &&
+    typeof action.language === "string" &&
+    action.language.trim() !== "" &&
+    typeof action.languageCode === "string"
+  );
+}
+
 type ActionOf<K extends TutorAction["type"]> = Extract<
   TutorAction,
   { type: K }
@@ -219,6 +239,7 @@ const ACTION_CHECKS: {
   rebuild_plan: isRebuildPlan,
   add_paths: isAddPaths,
   set_details: isSetDetails,
+  set_language: isSetLanguage,
 };
 
 function isTutorAction(value: unknown): value is TutorAction {

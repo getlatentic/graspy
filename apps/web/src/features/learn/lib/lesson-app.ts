@@ -5,6 +5,7 @@ import {
   type CurriculumData,
   type CurriculumSubject,
 } from "@/lib/curriculum-record";
+import { lessonLanguageOf } from "@/lib/lesson-language";
 import { callAppTool, openToolView, viewOf } from "@/lib/mcp/server";
 import { goalIndex, topicLevel } from "./curriculum-edit";
 
@@ -57,7 +58,7 @@ export function lessonTarget(
     topic,
     totalTopics: topics.length,
     country: plan.country,
-    language: plan.language,
+    language: lessonLanguageOf(plan),
     gradeLevel: topicLevel(plan, subject, topic),
     ...(buildsOn.length ? { buildsOn } : {}),
   };

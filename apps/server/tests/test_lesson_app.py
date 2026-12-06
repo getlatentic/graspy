@@ -131,7 +131,10 @@ async def test_the_lesson_goes_on_after_the_view_stops_asking_and_is_filed(serve
 
     assert reopened.structured_content["status"] == "ready"
     made = LESSON.model_copy(
-        update={"target_key": LessonTarget.model_validate(TARGET).key(None)}
+        update={
+            "target_key": LessonTarget.model_validate(TARGET).key(None),
+            "language": "English",
+        }
     )
     assert reopened.structured_content["lesson"] == wire(made)
     assert len(server.state.service.requests) == 1
@@ -156,6 +159,62 @@ async def test_a_lesson_on_the_record_opens_without_being_made(server):
     assert opened.structured_content["lessonId"] == "lesson-1"
     assert watched.structured_content["lessonId"] == "lesson-1"
     assert server.state.service.requests == []
+
+
+YORUBA_TARGET = {**TARGET, "language": "Yoruba"}
+
+
+async def keep_on_record(server, lesson):
+    keeping = server.state.keeping
+    await keeping.lessons.keep("lesson-1", lesson)
+    await keeping.learners.change(
+        DEVICE, LessonKept(topic=FRACTIONS, lesson_id="lesson-1")
+    )
+
+
+async def test_a_lesson_kept_in_english_is_not_opened_for_a_request_in_yoruba(server):
+    await keep_on_record(server, LESSON.model_copy(update={"language": "English"}))
+
+    async with connected(server) as client:
+        asked = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        watched = await client.call_tool("lesson_progress", {"target": YORUBA_TARGET})
+        english = await client.call_tool("give_lesson", {"target": TARGET})
+
+    assert asked.structured_content["status"] == "making"
+    assert asked.structured_content["lessonId"] is None
+    assert watched.structured_content["lessonId"] is None
+    assert [r.language for r in server.state.service.requests] == ["Yoruba"]
+    assert english.structured_content["lessonId"] == "lesson-1"
+
+
+async def test_a_lesson_kept_before_lessons_named_their_language_is_english(server):
+    await keep_on_record(server, LESSON)
+
+    async with connected(server) as client:
+        english = await client.call_tool("give_lesson", {"target": TARGET})
+        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+
+    assert english.structured_content["lessonId"] == "lesson-1"
+    assert yoruba.structured_content["status"] == "making"
+
+
+async def test_a_lesson_made_in_yoruba_is_filed_with_its_language_and_opens_for_yoruba(
+    server,
+):
+    async with connected(server) as client:
+        await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+    server.state.service.go.set()
+    for _ in range(50):
+        await asyncio.sleep(0)
+
+    async with connected(server) as client:
+        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        english = await client.call_tool("give_lesson", {"target": TARGET})
+
+    assert yoruba.structured_content["lesson"]["language"] == "Yoruba"
+    assert yoruba.structured_content["lessonId"]
+    assert english.structured_content["status"] == "making"
+    assert [r.language for r in server.state.service.requests] == ["Yoruba", "English"]
 
 
 async def test_a_kept_lesson_opens_as_it_was_kept_though_its_key_would_be_moved_now(

@@ -1,6 +1,7 @@
 import type { LearnerContext } from "@/lib/a2a/client";
 import type { ThreadScope } from "@/lib/chat-db";
 import { topicsOf, type CurriculumData } from "@/lib/curriculum-record";
+import { lessonLanguageOf } from "@/lib/lesson-language";
 import { detectLocale } from "@/lib/locale-detector";
 import { subjectOf } from "./chat-targets";
 
@@ -30,7 +31,7 @@ function planContext(curriculum: CurriculumData | null): LearnerContext {
         }
       : { deviceCountry: guess }),
     emptyPlan: subjects.length === 0 ? true : undefined,
-    language: curriculum.languageName || curriculum.language || undefined,
+    language: lessonLanguageOf(curriculum) || undefined,
     gradeLevel: curriculum.gradeLevel || undefined,
     planId: curriculum.planId || undefined,
     subjects: subjects.length

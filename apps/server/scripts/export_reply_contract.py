@@ -53,6 +53,7 @@ from app.agent.reply import (
     RebuildPlan,
     ReplyData,
     SetDetails,
+    SetLanguage,
     actions_wire,
 )
 from app.agent.subject_offer import subjects_card
@@ -228,6 +229,7 @@ EXAMPLE = ReplyData(
         RebuildPlan(),
         AddPaths(paths=[CHOSEN]),
         SetDetails(class_name="JSS 2", country="Nigeria", course="", country_code="NG"),
+        SetLanguage(language="Yoruba", language_code="yo"),
     ],
     cards=[
         pinned(PRACTICE, PRACTICE_VIEW),

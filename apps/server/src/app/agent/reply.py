@@ -55,6 +55,15 @@ class SetDetails(Wire):
     country_code: str = ""
 
 
+class SetLanguage(Wire):
+    """The language the learner asked their lessons in, by the English name the lessons are made
+    with and the code the apps keep. It changes no other detail and not the app's own language."""
+
+    type: Literal["set_language"] = "set_language"
+    language: str
+    language_code: str
+
+
 class AddedPath(PlannedPath):
     """A course the learner chose topics of. The slug is the subject's place in their plan, which
     the app keeps when it is free: the lesson made for a topic is found by it."""
@@ -77,7 +86,8 @@ Action = Annotated[
     | ChangeSubjects
     | RebuildPlan
     | AddPaths
-    | SetDetails,
+    | SetDetails
+    | SetLanguage,
     Field(discriminator="type"),
 ]
 

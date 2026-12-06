@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
+from ..config.languages import DEFAULT_LANGUAGE, unaccented
 from ..domains.lesson.lesson import Lesson, LessonProgress
 from ..learner.record import TopicRef
 from ..wire import Wire
@@ -39,6 +40,12 @@ class LessonTarget(TopicRef):
 
     def ref(self) -> TopicRef:
         return TopicRef.model_validate(self.model_dump())
+
+    def is_written_in(self, lesson: Lesson) -> bool:
+        """Whether a lesson kept for this topic is in the language asked for now: one in another
+        language is not the lesson to open."""
+        kept = lesson.language or DEFAULT_LANGUAGE
+        return unaccented(kept) == unaccented(self.language)
 
     def key(self, learner: str | None) -> str:
         """One per learner and topic: each lesson is aimed at the learner's

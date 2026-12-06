@@ -225,7 +225,8 @@
             "attribution": "Siyavula Mathematics JSS 1, from https://ng.siyavula.com/read, licensed under CC BY 3.0."
           }
         },
-        "targetKey": null
+        "targetKey": null,
+        "language": null
       },
       "whole": true,
       "attempt": 0,

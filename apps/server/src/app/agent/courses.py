@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from ..domains.path.service import Revision
 from .cards import PATH_DESCRIPTION
 from .context import LearnerContext
+from .language import LanguageNow
 from .path_card import clean_changes, path_card, plan_courses
 from .refusal import refusal
 from .reply import MAX_PATH_GOALS, Outcome
@@ -29,7 +30,10 @@ BUSY = (
 
 
 def propose_path_tool(
-    context: LearnerContext, workshop: Workshop | None, earlier_path: str = ""
+    context: LearnerContext,
+    workshop: Workshop | None,
+    earlier_path: str,
+    now: LanguageNow,
 ) -> Callable[..., Awaitable[dict | Outcome]]:
     async def propose_path(
         goals: list[str] | str = "", goal: str = "", changes: str = ""
@@ -69,7 +73,7 @@ def propose_path_tool(
         if revision == UNAVAILABLE:
             return refusal(CHANGE_LOST)
         offered, left_out = new[:room], new[room:]
-        planned = await plan_courses(workshop, context, offered, revision)
+        planned = await plan_courses(workshop, now.of(context), offered, revision)
         if not planned.paths:
             return _unplanned(planned.failed)
         return Outcome(

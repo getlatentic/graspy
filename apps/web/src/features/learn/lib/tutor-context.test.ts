@@ -42,6 +42,14 @@ describe("scopeContext", () => {
     expect(sent.subjects).toBeUndefined();
   });
 
+  it("sends the language the learner asked for in place of the plan's own", () => {
+    const general = { kind: "general", planId: "plan-1" } as const;
+    const asked = { ...curriculum, lessonLanguage: "Hausa" };
+
+    expect(scopeContext(asked, general).language).toBe("Hausa");
+    expect(scopeContext(curriculum, general).language).toBe("Yoruba");
+  });
+
   it("says a plan is empty only when it has no subjects", () => {
     const sent = scopeContext(curriculum, {
       kind: "general",

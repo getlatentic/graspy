@@ -6,6 +6,7 @@ from app.config.languages import (
     GENERATION_LANGUAGE,
     TRANSLATED_LANGUAGES,
     generation_language_for,
+    lesson_language_named,
     needs_translation,
 )
 
@@ -33,3 +34,24 @@ def test_the_match_ignores_case_and_padding(spelling):
 def test_nigerian_pidgin_is_generated_in_english_as_the_web_names_it(spelling):
     """The web sends a language's English name: Nigerian Pidgin for pcm."""
     assert generation_language_for(spelling) == GENERATION_LANGUAGE
+
+
+@pytest.mark.parametrize(
+    ("said", "code"),
+    [
+        ("english", "en"),
+        ("Yorùbá", "yo"),
+        ("hausa", "ha"),
+        ("Ibo", "ig"),
+        ("Pidgin", "pcm"),
+        ("naija", "pcm"),
+        ("Nigerian  Pidgin", "pcm"),
+    ],
+)
+def test_a_language_the_learner_may_ask_for_is_found_by_how_they_write_it(said, code):
+    assert lesson_language_named(said).code == code
+
+
+@pytest.mark.parametrize("said", ["French", "Klingon", "", "yo"])
+def test_a_language_lessons_cannot_be_written_in_is_not_found(said):
+    assert lesson_language_named(said) is None

@@ -2,13 +2,13 @@
 change to the learner's plan: a second is refused, and the call is told so, so
 the tutor never tells the learner of more than reaches them. Going to a subject
 or a lesson changes nothing, and neither does saving what the learner says of
-their school, so they come with a change. The courses a learner chooses on a
+their school or the language they learn in, so they come with a change. The courses a learner chooses on a
 path card are one change, however many they chose."""
 
 from __future__ import annotations
 
 from .refusal import refusal
-from .reply import Action, OpenSubject, OpenTopic, Outcome, SetDetails
+from .reply import Action, OpenSubject, OpenTopic, Outcome, SetDetails, SetLanguage
 
 ONE_CHANGE = (
     "Done one change to the learner's plan in this turn already, so this one is "
@@ -22,7 +22,7 @@ def _is_open(action: Action) -> bool:
 
 
 def _changes_plan(action: Action) -> bool:
-    return not (_is_open(action) or isinstance(action, SetDetails))
+    return not (_is_open(action) or isinstance(action, SetDetails | SetLanguage))
 
 
 def admit(actions: list[Action], result: Outcome) -> dict:

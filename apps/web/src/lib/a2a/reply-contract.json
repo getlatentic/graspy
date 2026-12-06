@@ -46,6 +46,9 @@
       "name": "set_details"
     },
     {
+      "name": "set_language"
+    },
+    {
       "name": "start_lesson",
       "ui": "ui://graspy/start"
     },
@@ -113,6 +116,11 @@
         "country": "Nigeria",
         "course": "",
         "countryCode": "NG"
+      },
+      {
+        "type": "set_language",
+        "language": "Yoruba",
+        "languageCode": "yo"
       }
     ],
     "cards": [

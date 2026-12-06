@@ -91,7 +91,7 @@ def target_for(
             topic=steps[index].title,
             total_topics=len(steps),
             country=context.country or "",
-            language=context.language or "",
+            language=context.lesson_language(),
             grade_level=steps[index].level or context.grade_level,
             # The course ends with its goal, whose lesson recaps the steps before it.
             builds_on=[s.title for s in steps[:index]]

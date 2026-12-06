@@ -125,7 +125,9 @@ async def test_a_lesson_arrives_slide_by_slide_and_is_kept_and_filed_once_whole(
     assert joined.lesson.key_points == ["k"]
     assert joined.lesson.objectives == ["o"]
     # Kept with the topic it was made for, which is what opening it by its id checks.
-    made = LESSON.model_copy(update={"target_key": TARGET.key(None)})
+    made = LESSON.model_copy(
+        update={"target_key": TARGET.key(None), "language": TARGET.language}
+    )
     assert (done.status, done.whole, done.lesson) == ("ready", True, made)
     assert len(service.requests) == 1
     assert service.requests[0].learner_notes == notes
@@ -165,3 +167,20 @@ async def test_a_failed_lesson_keeps_what_arrived_and_can_be_asked_for_again():
 def test_each_learner_has_their_own_lesson_on_a_topic():
     assert TARGET.key("device-1") != TARGET.key("device-2")
     assert TARGET.key("device-1") == TARGET.model_copy().key("device-1")
+
+
+def test_a_lesson_made_in_one_language_is_never_the_one_asked_for_in_another():
+    yoruba = TARGET.model_copy(update={"language": "Yoruba"})
+
+    assert TARGET.key("device-1") != yoruba.key("device-1")
+    assert TARGET.key(None) != yoruba.key(None)
+
+
+def test_a_lesson_is_in_the_language_it_was_kept_in_and_one_not_named_is_english():
+    yoruba = TARGET.model_copy(update={"language": "Yoruba"})
+    in_yoruba = LESSON.model_copy(update={"language": "Yorùbá"})
+
+    assert yoruba.is_written_in(in_yoruba)
+    assert not TARGET.is_written_in(in_yoruba)
+    assert TARGET.is_written_in(LESSON)
+    assert not yoruba.is_written_in(LESSON)

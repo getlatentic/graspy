@@ -6,7 +6,7 @@ from __future__ import annotations
 import functools
 import inspect
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..learner.record import Where
 from .about_you import ask_about_you_tool
@@ -21,6 +21,7 @@ from .cards import (
     START_UI,
     SUBJECTS_UI,
     Card,
+    PathCard,
     placed,
 )
 from .choice import give_choice
@@ -40,6 +41,7 @@ from .details import (
     saves_class,
     set_details_tool,
 )
+from .language import AFTER_COURSE, LanguageNow, set_language_tool
 from .lesson_start import start_lesson_tool
 from .passage import give_passage
 from .practice import give_practice
@@ -81,6 +83,8 @@ class Turn:
     earlier_messages: tuple[str, ...] = ()
     # Whether the learner has been shown the About you form in this conversation.
     form_shown: bool = False
+    # The language the learner asks for in this turn, which what is written for them follows.
+    language: LanguageNow = field(default_factory=LanguageNow)
 
     def typed_messages(self) -> tuple[str, ...]:
         """What the learner typed in this conversation, one message each: never the tutor's side,
@@ -121,6 +125,9 @@ class ToolSpec:
     # What the tool tells the model when the learner's class is saved in this very turn and is not
     # yet known to it: what it makes is offered on the learner's next message.
     next_message_after_class: str | None = None
+    # Whether the tool saves the language lessons and courses are written in: it is refused once
+    # a course has been offered in this turn, in the language before it.
+    sets_language: bool = False
 
 
 def _as_is(tool: Tool) -> Callable[[Turn], Tool]:
@@ -138,7 +145,9 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("add_topic", _for_context(add_topic_tool)),
     ToolSpec(
         "propose_path",
-        lambda turn: propose_path_tool(turn.context, turn.workshop, turn.earlier_path),
+        lambda turn: propose_path_tool(
+            turn.context, turn.workshop, turn.earlier_path, turn.language
+        ),
         ui=PATH_UI,
         listed=False,
         after_class="propose the course",
@@ -174,6 +183,13 @@ TOOLS: tuple[ToolSpec, ...] = (
             turn.context, turn.answered_messages(), turn.form_shown
         ),
         settles_details=True,
+    ),
+    ToolSpec(
+        "set_language",
+        lambda turn: set_language_tool(
+            turn.context, turn.language, turn.typed_messages()
+        ),
+        sets_language=True,
     ),
     ToolSpec(
         "start_lesson",
@@ -274,6 +290,8 @@ def _built(spec: ToolSpec, turn: Turn) -> Tool:
 
 
 def tools_for(turn: Turn, outputs: TurnOutputs) -> list[Callable[..., dict]]:
+    # A language asked for in an earlier attempt of the turn is not kept by this one.
+    turn = replace(turn, language=LanguageNow())
     where = turn.where()
     return [
         _for_model(
@@ -301,6 +319,8 @@ def _refusal_before(
             and saves_class(outputs.actions)
         ):
             return refusal(spec.next_message_after_class)
+        if spec.sets_language and any(isinstance(c, PathCard) for c in outputs.cards):
+            return refusal(AFTER_COURSE)
         if then is not None:
             return class_first(turn.context, outputs.actions, then)
         return None
