@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@/lib/chat-db";
 import { I18nContext } from "@/lib/i18n-context";
-import type { Turn } from "../lib/chat-turns";
+import { answersIn } from "../lib/card-answers";
+import { groupTurns } from "../lib/chat-turns";
 import { PATH_UI } from "../lib/path-card";
 
 vi.mock("../ui-apps/app-frame", () => ({
@@ -56,7 +57,18 @@ const message = (
             resourceUri,
             toolName: "x",
             toolInput: {},
-            toolResult: { content: [] },
+            toolResult: {
+              content: [],
+              ...(resourceUri === PATH_UI
+                ? {
+                    structuredContent: {
+                      paths: [
+                        { subject: "X", steps: [{ title: "Y", level: "Z" }] },
+                      ],
+                    },
+                  }
+                : {}),
+            },
           },
         },
       }
@@ -68,10 +80,11 @@ function shown(
   note?: string,
   welcoming = false,
   compact = false,
+  activity?: string | null,
 ) {
   const onRetry = vi.fn();
   const view = (now: ChatMessage[]) =>
-    chatLog(now, onRetry, note, welcoming, compact);
+    chatLog(now, onRetry, note, welcoming, compact, activity);
   const { rerender } = render(view(messages));
   return { onRetry, update: (now: ChatMessage[]) => rerender(view(now)) };
 }
@@ -82,8 +95,8 @@ function chatLog(
   note: string | undefined,
   welcoming: boolean,
   compact: boolean,
+  activity: string | null | undefined,
 ) {
-  const turns: Turn[] = messages.length ? [{ id: "turn", messages }] : [];
   const scroll = {
     listRef: { current: null },
     contentRef: { current: null },
@@ -103,13 +116,14 @@ function chatLog(
       <ChatLog
         scroll={scroll as never}
         ready
-        turns={turns}
+        turns={groupTurns(messages)}
+        answers={answersIn(messages)}
         welcome="Welcome"
         note={note}
         welcoming={welcoming}
         compact={compact}
         hostFor={() => ({ toolCalled: vi.fn(), message: () => false })}
-        activity={undefined}
+        activity={activity}
         changingPlan={false}
         onRetry={onRetry}
       />
@@ -222,6 +236,117 @@ describe("the subjects card in the chat", () => {
       { country: "NG", className: "SS 1", course: "" },
       { goal: "Biology" },
     ]);
+  });
+});
+
+describe("the answer to a card", () => {
+  const SUBJECTS = "ui://graspy/subjects";
+  const FORM = "ui://graspy/details";
+  const CHOICE = "ui://graspy/choice";
+
+  it.each([
+    ["the About you form", FORM, "Country: Nigeria (NG). Class: SS 3."],
+    ["the subjects card", SUBJECTS, "I want to learn: Biology."],
+    ["the path card", PATH_UI, "Add to my plan:\nCourse: X\n- Y | Z"],
+  ])(
+    "is not a message in the chat for %s, the card shows it",
+    (_, uri, text) => {
+      shown([message("ai", "Here.", uri), message("user", text)]);
+
+      expect(screen.queryByText(text)).toBeNull();
+      expect(screen.getByTestId("card").dataset.answered).not.toBe("null");
+    },
+  );
+
+  it("is not a message in the chat for a choice card, whose answer is an option", () => {
+    const choice = message("ai", "Which?", CHOICE);
+    choice.metadata!.card!.toolResult.structuredContent = {
+      question: "Which?",
+      options: ["JSS 1", "JSS 2"],
+    };
+
+    shown([choice, message("user", "JSS 2")]);
+
+    expect(screen.queryByText("JSS 2")).toBeNull();
+    expect(
+      JSON.parse(screen.getByTestId("card").dataset.answered ?? "null"),
+    ).toEqual({ option: "JSS 2" });
+  });
+
+  it("is a message when the learner typed the same words with no card to answer", () => {
+    shown([message("ai", "Hello"), message("user", "I want to learn: AI.")]);
+
+    expect(screen.getByText("I want to learn: AI.")).toBeTruthy();
+  });
+
+  it("leaves the learner's own words beside the card in the chat", () => {
+    shown([
+      message("ai", "Here.", SUBJECTS),
+      message("user", "Something else, please"),
+    ]);
+
+    expect(screen.getByText("Something else, please")).toBeTruthy();
+    expect(screen.getByTestId("card").dataset.answered).toBe("null");
+  });
+
+  it("leaves no empty turn where it was while the tutor has not yet begun", () => {
+    shown([
+      message("ai", "Here.", SUBJECTS),
+      message("user", "I want to learn: Biology."),
+    ]);
+
+    expect(document.querySelectorAll("section[data-turn]")).toHaveLength(1);
+  });
+
+  it("is followed by the tutor's activity in a turn of its own", () => {
+    shown(
+      [
+        message("ai", "Here.", SUBJECTS),
+        message("user", "I want to learn: Biology."),
+      ],
+      undefined,
+      false,
+      false,
+      "propose_path",
+    );
+
+    expect(screen.getByRole("status").textContent).toBe("propose_path");
+    expect(document.querySelectorAll("section[data-turn]")).toHaveLength(2);
+  });
+
+  it("says it was not read and offers to send it again when the learner stopped its turn", () => {
+    const answer = {
+      ...message("user", "I want to learn: Biology."),
+      metadata: { stopped: true },
+    };
+    const { onRetry } = shown([message("ai", "Here.", SUBJECTS), answer]);
+
+    expect(screen.getByRole("alert").textContent).toBe("chat.notAnswered");
+    fireEvent.click(screen.getByRole("button", { name: "chat.retry" }));
+    expect(onRetry).toHaveBeenCalledWith(answer);
+  });
+
+  it("says nothing of a stopped turn once the tutor has said something", () => {
+    shown([
+      message("ai", "Here.", SUBJECTS),
+      {
+        ...message("user", "I want to learn: Biology."),
+        metadata: { stopped: true },
+      },
+      message("ai", "Biology it"),
+    ]);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("still offers to ask again when the tutor never read it", () => {
+    const answer = message("user", "I want to learn: Biology.");
+    const { onRetry } = shown([message("ai", "Here.", SUBJECTS), answer]);
+
+    fireEvent.click(screen.getByRole("button", { name: "chat.retry" }));
+
+    expect(screen.getByRole("alert").textContent).toBe("chat.notAnswered");
+    expect(onRetry).toHaveBeenCalledWith(answer);
   });
 });
 

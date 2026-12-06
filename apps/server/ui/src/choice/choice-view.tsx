@@ -1,4 +1,4 @@
-import { isChoiceSet, type ChoiceSet } from "@/lib/content";
+import { isChoiceAnswer, isChoiceSet, type ChoiceSet } from "@/lib/content";
 import { cn } from "@/shared/cn";
 import { useToolResult, type Shown } from "@/shared/use-tool-result";
 import { useChoosing, type Picked } from "./use-choosing";
@@ -25,6 +25,7 @@ function Choice({ shown }: { shown: Shown<ChoiceSet> }) {
     app,
     result._meta.viewUUID,
     options,
+    isChoiceAnswer(result._meta.answered) ? result._meta.answered : null,
   );
 
   return (

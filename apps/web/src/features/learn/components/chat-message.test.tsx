@@ -53,43 +53,14 @@ beforeEach(() => setAccount(null));
 afterEach(cleanup);
 
 describe("the learner's messages", () => {
-  it("show the answer to a path card as the courses and the count, not every topic", () => {
-    shown(
-      user(
-        "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3\n- Series | SS 4",
-      ),
-    );
+  it.each([
+    "Add to my plan: real analysis",
+    "I like maths",
+    "Country: Nigeria (NG). Class: SS 3.",
+  ])("show %j as it was written", (content) => {
+    shown(user(content));
 
-    expect(screen.getByText("Add to my plan: Real analysis (2)")).toBeTruthy();
-    expect(screen.queryByText(/Limits/)).toBeNull();
-  });
-
-  it("show the answer to the About you form as the country and class, not the words the server reads", () => {
-    shown(user("Country: Nigeria (NG). Class: SS 3."));
-
-    expect(screen.getByText("Nigeria · SS 3")).toBeTruthy();
-    expect(screen.queryByText(/Country:/)).toBeNull();
-  });
-
-  it("show the course too when the form was answered after school", () => {
-    shown(user("Country: Nigeria (NG). Class: Undergraduate. Course: Law."));
-
-    expect(screen.getByText("Nigeria · Undergraduate · Law")).toBeTruthy();
-  });
-
-  it("show the answer to the subjects card as a line of the learner's own", () => {
-    shown(user("I want to learn: Biology."));
-
-    expect(
-      screen.getByText("I want to learn \u2068Biology\u2069"),
-    ).toBeTruthy();
-    expect(screen.queryByText(/I want to learn:/)).toBeNull();
-  });
-
-  it("show anything else as it was written", () => {
-    shown(user("Add to my plan: real analysis"));
-
-    expect(screen.getByText("Add to my plan: real analysis")).toBeTruthy();
+    expect(screen.getByText(content)).toBeTruthy();
   });
 });
 

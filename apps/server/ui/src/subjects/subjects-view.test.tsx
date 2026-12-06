@@ -205,6 +205,18 @@ describe("a subjects card", () => {
     );
   });
 
+  it("shows the subject the learner typed the words of, which the host tells it after the card opened", () => {
+    open();
+    expect(pressed("Biology")).toBe("false");
+
+    act(() => app.ontoolresult?.(withAnswer("Biology")));
+
+    expect(pressed("Biology")).toBe("true");
+    expect(unusable(screen.getByRole("button", { name: "Mathematics" }))).toBe(
+      true,
+    );
+  });
+
   it("shows a typed goal the host reads from the conversation, on another device", () => {
     open(withAnswer("quantum computing"));
 

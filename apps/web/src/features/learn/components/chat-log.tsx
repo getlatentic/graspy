@@ -6,8 +6,11 @@ import { cn } from "@/lib/cn";
 import { useI18n } from "@/lib/i18n-context";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/features/learn/lib/chat-turns";
-import { answeredCards, withAnswered } from "@/features/learn/lib/card-answers";
-import type { AnsweredMeta } from "@/features/learn/lib/answers-to";
+import { withAnswered } from "@/features/learn/lib/card-answers";
+import type {
+  AnsweredMeta,
+  CardAnswers,
+} from "@/features/learn/lib/answers-to";
 import { replacedPathCards } from "@/features/learn/lib/path-card";
 import type { ConversationScroll } from "@/features/learn/hooks/use-conversation-scroll";
 import {
@@ -23,6 +26,9 @@ interface ChatLogProps {
   /** Whether the conversation's stored messages have been read. */
   ready: boolean;
   turns: Turn[];
+  /** The cards the learner has answered, and the messages that were those answers: a card shows
+   * its answer, so the message is not shown. */
+  answers: CardAnswers;
   welcome: string;
   /** A quiet line under the welcome of a conversation with nothing said yet. */
   note?: string;
@@ -44,6 +50,7 @@ export function ChatLog({
   scroll,
   ready,
   turns,
+  answers,
   welcome,
   note,
   welcomeStays = false,
@@ -59,13 +66,10 @@ export function ChatLog({
   const lastMessage = lastTurn?.messages.at(-1);
   const arriving = useArriving(ready, turns);
   const unreadAtOpen = useUnreadAtOpen(ready, turns);
-  const { replaced, answered } = useMemo(() => {
-    const messages = turns.flatMap((turn) => turn.messages);
-    return {
-      replaced: replacedPathCards(messages),
-      answered: answeredCards(messages),
-    };
-  }, [turns]);
+  const replaced = useMemo(
+    () => replacedPathCards(turns.flatMap((turn) => turn.messages)),
+    [turns],
+  );
 
   return (
     <div
@@ -106,12 +110,13 @@ export function ChatLog({
               activity={turn === lastTurn ? activity : undefined}
               arriving={arriving}
               replaced={replaced}
-              answered={answered}
+              answers={answers}
             />
           ))}
           {activity === undefined &&
-            unreadAtOpen !== null &&
-            unreadAtOpen === lastMessage?.id && (
+            lastMessage !== undefined &&
+            (unreadAtOpen === lastMessage.id ||
+              stoppedAnswer(lastMessage, answers)) && (
               <Unanswered message={lastMessage} onRetry={onRetry} />
             )}
           {changingPlan && (
@@ -176,6 +181,11 @@ function useUnreadAtOpen(ready: boolean, turns: Turn[]) {
   return unread ?? null;
 }
 
+/** A card's answer whose turn the learner stopped: the card is locked and the answer is not
+ * shown, so the learner is told it was not read and can send it again. */
+const stoppedAnswer = (message: ChatMessage, answers: CardAnswers) =>
+  answers.answerIds.has(message.id) && message.metadata?.stopped === true;
+
 function Unanswered({
   message,
   onRetry,
@@ -207,8 +217,7 @@ interface TurnSectionProps {
   activity: string | null | undefined;
   /** The messages whose path card a newer one has replaced. */
   replaced: ReadonlySet<string>;
-  /** The messages whose card the learner has answered, and what they chose. */
-  answered: ReadonlyMap<string, AnsweredMeta>;
+  answers: CardAnswers;
 }
 
 function TurnSection({
@@ -218,16 +227,22 @@ function TurnSection({
   activity,
   arriving,
   replaced,
-  answered,
+  answers,
 }: TurnSectionProps) {
   const { t } = useI18n();
+  const messages = turn.messages.filter(
+    (message) => !answers.answerIds.has(message.id),
+  );
+  // A card's answer shows in the card, so a turn that is only that has nothing to put in the
+  // column until the tutor's activity or reply arrives.
+  if (messages.length === 0 && activity === undefined) return null;
   return (
     <section
       data-turn={turn.id}
       className="space-y-4"
       style={reserve === null ? undefined : { minHeight: reserve }}
     >
-      {turn.messages.map((message) => (
+      {messages.map((message) => (
         <div
           key={message.id}
           className={cn(
@@ -241,7 +256,10 @@ function TurnSection({
               <p className="text-sm text-muted">{t("chat.pathReplaced")}</p>
             ) : (
               <AppFrame
-                card={cardOf(message.metadata.card, answered.get(message.id))}
+                card={cardOf(
+                  message.metadata.card,
+                  answers.answered.get(message.id),
+                )}
                 host={hostFor(message)}
               />
             ))}

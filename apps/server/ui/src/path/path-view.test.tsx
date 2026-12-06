@@ -54,6 +54,12 @@ const card = (content: object = PATH) => ({
   _meta: { viewUUID: "c".repeat(32) },
 });
 
+/** The two-course card as the host shows it once the conversation holds the learner's answer. */
+const answeredAs = (off: string[]) => ({
+  ...card(TWO_COURSES),
+  _meta: { viewUUID: "c".repeat(32), answered: { off } },
+});
+
 function open(result: unknown = card()) {
   render(<PathView />);
   act(() => app.ontoolresult?.(result));
@@ -217,6 +223,33 @@ describe("the path card", () => {
     expect(
       (screen.getByRole("textbox") as HTMLTextAreaElement).value,
     ).toHaveLength(300);
+  });
+
+  it("shows the topics the conversation says were added, though the view kept nothing", () => {
+    open(answeredAs(["0:1"]));
+
+    expect(row("Limits").checked).toBe(true);
+    expect(row("Sequences").checked).toBe(false);
+    expect(row("Series").checked).toBe(true);
+    expect(row("Qubits").checked).toBe(true);
+    expect(add().textContent).toBe("Add to my plan (3)");
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect((box as HTMLInputElement).disabled).toBe(true);
+    }
+    expect(add().disabled).toBe(true);
+  });
+
+  it("shows the answer the conversation holds when it arrives after the card opened, as when the learner typed it", () => {
+    open(card(TWO_COURSES));
+    expect(add().disabled).toBe(false);
+
+    act(() => app.ontoolresult?.(answeredAs(["0:1", "0:2"])));
+
+    expect(row("Limits").checked).toBe(true);
+    expect(row("Sequences").checked).toBe(false);
+    expect(row("Series").checked).toBe(false);
+    expect(add().textContent).toBe("Add to my plan (2)");
+    expect(add().disabled).toBe(true);
   });
 
   it("shows an answered card as answered when it is opened again", () => {

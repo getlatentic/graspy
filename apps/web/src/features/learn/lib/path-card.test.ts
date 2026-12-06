@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@/lib/chat-db";
-import { PATH_UI, pathAnswerSummary, replacedPathCards } from "./path-card";
+import { PATH_UI, pathAnswerOf, replacedPathCards } from "./path-card";
 
 let n = 0;
 const card = (resourceUri: string): ChatMessage["metadata"] => ({
@@ -29,22 +29,73 @@ const said = (text: string) => message("user", text);
 const replaced = (messages: ChatMessage[]) =>
   messages.filter((m) => replacedPathCards(messages).has(m.id));
 
+const COURSES = {
+  paths: [
+    {
+      subject: "Real analysis",
+      steps: [
+        { title: "Limits", level: "SS 3" },
+        { title: "Sequences", level: "Undergraduate" },
+        { title: "Series", level: "Undergraduate" },
+      ],
+    },
+    {
+      subject: "Chess",
+      steps: [
+        { title: "Openings", level: "" },
+        { title: "Endgames", level: "" },
+      ],
+    },
+  ],
+};
+const shownPath = (structuredContent: object = COURSES): ChatMessage => {
+  const shown = path();
+  shown.metadata!.card!.toolResult.structuredContent = structuredContent;
+  return shown;
+};
+
 describe("the learner's answer to a path card", () => {
-  it("is read as the courses and how many topics were kept", () => {
-    expect(
-      pathAnswerSummary(
-        "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3\n- Series | SS 4\nCourse: Chess\n- Openings | ",
-      ),
-    ).toEqual({ subjects: "Real analysis, Chess", count: 3 });
+  it("is the topics the answer left out, by their course and place", () => {
+    const answer =
+      "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3\n- Series | Undergraduate\nCourse: Chess\n- Openings |";
+
+    expect(pathAnswerOf(answer, shownPath())).toEqual({
+      off: ["0:1", "1:1"],
+    });
+  });
+
+  it("keeps a last topic that has no level, in the text the host trimmed", () => {
+    const sent = "Add to my plan:\nCourse: Chess\n- Openings | \n- Endgames | ";
+
+    expect(pathAnswerOf(sent.trim(), shownPath())).toEqual({
+      off: ["0:0", "0:1", "0:2"],
+    });
+    expect(pathAnswerOf(sent, shownPath())).toEqual({
+      off: ["0:0", "0:1", "0:2"],
+    });
   });
 
   it.each([
-    "Add to my plan: real analysis please",
-    "Add to my plan:",
-    "Course: Real analysis\n- Limits",
-    "",
-  ])("is not read from %j, which is the learner's own words", (content) => {
-    expect(pathAnswerSummary(content)).toBeNull();
+    ["words with no course", "Add to my plan: real analysis please"],
+    ["only the head", "Add to my plan:"],
+    ["no head", "Course: Real analysis\n- Limits"],
+    ["nothing", ""],
+    ["a course of no topic of the card", "Add to my plan:\nCourse: Chess"],
+    [
+      "topics the card never offered",
+      "Add to my plan:\nCourse: Cooking\n- Eggs | SS 1",
+    ],
+  ])("is not read from %s, which is the learner's own words", (_, content) => {
+    expect(pathAnswerOf(content, shownPath())).toBeNull();
+  });
+
+  it("is not read from a card that lists no courses", () => {
+    expect(
+      pathAnswerOf(
+        "Add to my plan:\nCourse: Chess\n- Openings | ",
+        shownPath({}),
+      ),
+    ).toBeNull();
   });
 });
 

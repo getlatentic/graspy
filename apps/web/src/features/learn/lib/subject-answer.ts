@@ -1,5 +1,4 @@
-import type { ChatMessage } from "@/lib/chat-db";
-import { answersTo, type AnsweredMeta } from "./answers-to";
+import type { AnsweredMeta } from "./answers-to";
 
 /** The card of a class's subjects, to tap or to type another goal beside. */
 export const SUBJECTS_UI = "ui://graspy/subjects";
@@ -14,12 +13,5 @@ export function subjectAnswerOf(content: string): string | null {
   const goal = ANSWER.exec(content.trim())?.groups?.goal.trim();
   return goal ? goal : null;
 }
-
-/** The subjects cards the learner has answered, by the message that holds the card, and what
- * they chose. */
-export const answeredSubjects = (
-  messages: readonly ChatMessage[],
-): ReadonlyMap<string, string> =>
-  answersTo(messages, SUBJECTS_UI, subjectAnswerOf);
 
 export const subjectAnswerMeta = (goal: string): AnsweredMeta => ({ goal });

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
-import type { PathChoice } from "@/lib/content";
+import type { PathAnswer, PathChoice } from "@/lib/content";
 import { readViewState, writeViewState } from "@/shared/view-state";
 import { fill, type Words } from "@/shared/words";
 import { answerText, stepKey, MAX_CHANGES } from "./answer-text";
@@ -22,17 +22,21 @@ const isKept = (value: unknown): value is Kept => {
 
 /** The learner's choice among a path's topics. Nothing leaves the card until they answer: the
  * answer, or what they say is missing, goes to the chat once as their next message, and the card
- * is kept as answered only once the host has taken it. */
+ * is kept as answered only once the host has taken it. The host also says what was sent when the
+ * conversation holds the answer, which wins over what this view kept: it survives a view that kept
+ * nothing. */
 export function usePathChoice(
   app: App,
   viewUUID: string,
   choice: PathChoice,
   words: Words["path"],
+  answered?: PathAnswer | null,
 ) {
   const stateKey = `graspy.path.${viewUUID}`;
-  const [kept, setKept] = useState<Kept>(() =>
+  const [own, setKept] = useState<Kept>(() =>
     readViewState(stateKey, isKept, { off: [], sent: false }),
   );
+  const kept: Kept = answered ? { off: answered.off, sent: true } : own;
   // Not the state: a second press in the same frame reads the state before it changes.
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
