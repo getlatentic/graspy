@@ -1,6 +1,31 @@
-import { useMemo, type ReactNode } from "react";
+import { Children, isValidElement, useMemo, type ReactNode } from "react";
 import type { Components } from "react-markdown";
 import { Markdown } from "@/shared/markdown";
+
+const CODE_BLOCK =
+  "overflow-x-auto rounded-control bg-raised p-4 font-mono text-sm leading-6";
+
+// A fenced block is a `pre` holding one `code`. Its text is set plainly in the block: the pill
+// that marks code inside a sentence would shade and pad each line of it.
+function FencedCode({ children }: { children?: ReactNode }) {
+  const fence = Children.toArray(children)[0];
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(fence)) {
+    return <pre className={CODE_BLOCK}>{children}</pre>;
+  }
+  const language = fence.props.className ?? "";
+  // These are drawn by the `code` component below, each in its own box.
+  if (
+    language.includes("language-tikz") ||
+    language.includes("language-math")
+  ) {
+    return <>{children}</>;
+  }
+  return (
+    <pre className={CODE_BLOCK}>
+      <code>{fence.props.children}</code>
+    </pre>
+  );
+}
 
 function heading({ children }: { children?: ReactNode }) {
   return <h3 className="pt-2 text-base font-semibold text-ink">{children}</h3>;
@@ -23,11 +48,7 @@ const BLOCK_COMPONENTS: Components = {
   strong: ({ children }) => (
     <strong className="font-semibold">{children}</strong>
   ),
-  pre: ({ children }) => (
-    <pre className="overflow-x-auto rounded-control bg-raised p-4 text-sm">
-      {children}
-    </pre>
-  ),
+  pre: FencedCode,
   // A wide table scrolls in its own box rather than stretching the lesson
   // past a phone's screen.
   table: ({ children }) => (
@@ -57,7 +78,7 @@ function TikzSource({ source, caption }: { source: string; caption: string }) {
       <figcaption className="mb-1 text-xs uppercase tracking-wider text-muted">
         {caption}
       </figcaption>
-      <pre className="overflow-x-auto rounded-control bg-raised p-4 text-sm">
+      <pre className={CODE_BLOCK}>
         <code>{source}</code>
       </pre>
     </figure>

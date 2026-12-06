@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, isValidElement, type ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import "katex/dist/katex.min.css";
@@ -59,14 +59,24 @@ const REPLY: Components = {
       {children}
     </a>
   ),
-  code: ({ className, children }) =>
-    className ? (
-      <code className="block overflow-x-auto rounded-control bg-raised p-3 text-sm">
-        {children}
-      </code>
-    ) : (
-      <code className="rounded bg-raised px-1 py-0.5 text-sm">{children}</code>
-    ),
+  // A fenced block is a `pre` holding one `code`, set plainly in the block; only code inside a
+  // sentence gets the pill, which would otherwise shade and pad each line of a block.
+  pre: ({ children }) => (
+    <pre className="overflow-x-auto rounded-control bg-raised p-3 font-mono text-sm leading-6">
+      {Children.toArray(children).map((fence) =>
+        isValidElement<{ children?: ReactNode }>(fence) ? (
+          <code key={fence.key}>{fence.props.children}</code>
+        ) : (
+          fence
+        ),
+      )}
+    </pre>
+  ),
+  code: ({ children }) => (
+    <code className="rounded bg-raised px-1 py-0.5 font-mono text-sm">
+      {children}
+    </code>
+  ),
 };
 
 export function FailureNote({ text }: { text: string }) {

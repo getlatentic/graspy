@@ -142,3 +142,29 @@ describe("the refusal of a visitor past the limits", () => {
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
   });
 });
+
+describe("code in the tutor's reply", () => {
+  const tutor = (content: string): ChatMessage => ({
+    ...user(content),
+    sender: "tutor",
+  });
+
+  it("sets a fenced block as plain monospace lines, with or without a language", () => {
+    shown(tutor("```python\na = 5\nb = 7\n```\n\n```\nx = 1\n```"));
+
+    const blocks = [...document.querySelectorAll("pre > code")];
+    expect(blocks).toHaveLength(2);
+    for (const code of blocks) {
+      expect(code.className).toBe("");
+      expect(code.closest("pre")?.className).toContain("font-mono");
+    }
+  });
+
+  it("marks code inside a sentence with the pill", () => {
+    shown(tutor("Call `print()` to show it."));
+
+    const code = document.querySelector("code");
+    expect(code?.className).toContain("bg-raised");
+    expect(code?.closest("pre")).toBeNull();
+  });
+});
