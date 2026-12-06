@@ -22,14 +22,27 @@ const MAX_HIGHLIGHTED_CHARS = 20_000;
 let loaded: Highlighter | undefined;
 let loading: Promise<Highlighter> | undefined;
 
+/**
+ * True while the highlighter chunk is being fetched. A failed fetch of it is
+ * the block's own business (it stays plain), so the page must not reload for it.
+ */
+export function highlighterLoading(): boolean {
+  return loading !== undefined && loaded === undefined;
+}
+
 function loadHighlighter(): Promise<Highlighter> {
-  loading ??= import("./code-highlighter").then(
-    (module) => (loaded = module),
-    (error: unknown) => {
+  if (!loading) {
+    const attempt = import("./code-highlighter").then((module) => {
+      // Vite's preload helper settles with undefined when its error event was handled.
+      if (!module) throw new Error("The code highlighter did not load.");
+      return (loaded = module);
+    });
+    // A failed fetch is tried again by the next block that asks.
+    attempt.catch(() => {
       loading = undefined;
-      throw error;
-    },
-  );
+    });
+    loading = attempt;
+  }
   return loading;
 }
 

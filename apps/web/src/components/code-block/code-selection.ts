@@ -3,7 +3,12 @@
 // offsets into the block's text and put back on the new nodes. Twin:
 // apps/server/ui/src/shared/code-block/code-selection.ts.
 
-export type SelectionEnds = { start: number | null; end: number | null };
+export type SelectionEnds = {
+  start: number | null;
+  end: number | null;
+  // The selection's range when captured: a selection made since is another range.
+  range: Range;
+};
 
 function offsetOf(root: Node, node: Node, offset: number): number | null {
   if (!root.contains(node)) return null;
@@ -20,7 +25,7 @@ export function captureSelection(root: Node): SelectionEnds | null {
   const range = selection.getRangeAt(0);
   const start = offsetOf(root, range.startContainer, range.startOffset);
   const end = offsetOf(root, range.endContainer, range.endOffset);
-  return start === null && end === null ? null : { start, end };
+  return start === null && end === null ? null : { start, end, range };
 }
 
 function pointAt(root: Node, offset: number): [Node, number] {
@@ -34,11 +39,16 @@ function pointAt(root: Node, offset: number): [Node, number] {
   return [root, root.childNodes.length];
 }
 
-/** Puts the ends `captureSelection` found back on the nodes now in `root`. */
+/**
+ * Puts the ends `captureSelection` found back on the nodes now in `root`, when
+ * the selection is still the one it captured: a selection the learner made
+ * since is left alone.
+ */
 export function restoreSelection(root: Node, ends: SelectionEnds): void {
   const selection = document.getSelection();
   if (!selection || selection.rangeCount === 0) return;
   const range = selection.getRangeAt(0);
+  if (range !== ends.range) return;
   if (ends.start !== null) range.setStart(...pointAt(root, ends.start));
   if (ends.end !== null) range.setEnd(...pointAt(root, ends.end));
 }

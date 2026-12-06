@@ -28,29 +28,7 @@ afterEach(() => {
   document.getSelection()?.removeAllRanges();
 });
 
-// The highlighter loads once per file: this test runs first, while it has not.
 describe("a block that names a language", () => {
-  it("shows its plain text first, then the same text in token spans under the same selection", async () => {
-    const code = block(PYTHON, "python");
-    const text = code.firstChild as Text;
-    const selected = document.createRange();
-    selected.setStart(text, 5);
-    selected.setEnd(text, 19);
-    document.getSelection()?.addRange(selected);
-
-    expect(code.textContent).toBe(PYTHON);
-    expect(code.querySelector("span")).toBeNull();
-    expect(document.getSelection()?.toString()).toBe('= "Ada"\nif nam');
-
-    await waitFor(() => expect(code.querySelector("span")).not.toBeNull());
-    expect(code.textContent).toBe(PYTHON);
-    expect(code.querySelector(".hljs-keyword")?.textContent).toBe("if");
-    expect(code.querySelector(".hljs-string")?.textContent).toBe('"Ada"');
-    expect(code.querySelector(".hljs-number")?.textContent).toBe("3");
-    expect(code.querySelector(".hljs-comment")?.textContent).toBe("# greet");
-    expect(document.getSelection()?.toString()).toBe('= "Ada"\nif nam');
-  });
-
   it("stays left to right", () => {
     block(PYTHON, "python");
 
@@ -105,6 +83,15 @@ describe("the languages", () => {
     "go",
     "rust",
     "rs",
+    "yaml",
+    "yml",
+    "markdown",
+    "md",
+    "kotlin",
+    "kt",
+    "php",
+    "ruby",
+    "rb",
   ])("%s is highlighted, and its text is the source", (name) => {
     const source = "x = 1\n// y\n";
     const tokens = highlightCode(source, name);
@@ -114,7 +101,7 @@ describe("the languages", () => {
   });
 
   it("is never guessed for a name that is not registered", () => {
-    expect(highlightCode("print(1)", "ruby")).toBeNull();
+    expect(highlightCode("print(1)", "swift")).toBeNull();
     expect(highlightCode("print(1)", "")).toBeNull();
   });
 

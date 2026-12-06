@@ -126,7 +126,9 @@ from what the lesson taught.
 
 Write every field in `language`, with examples from `country`.
 
-{MATH_NOTATION}"""
+{MATH_NOTATION}
+
+{CODE_BLOCKS}"""
 
     subject: str = dspy.InputField(desc="The academic subject")
     topic: str = dspy.InputField(desc="Specific topic")
