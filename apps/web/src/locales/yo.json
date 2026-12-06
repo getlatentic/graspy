@@ -65,10 +65,6 @@
     "pathExists": "“{subject}” is already in your plan.",
     "pathsFull": "A plan holds at most {count} subjects.",
     "pathReplaced": "Ọ̀nà tuntun ti rọ́pò èyí.",
-    "pathAnswer": "Fi kún ètò mi: {subjects} ({count})",
-    "formAnswer": "{country} · {className}",
-    "formAnswerCourse": "{country} · {className} · {course}",
-    "subjectAnswer": "Mo fẹ́ kọ́ {subject}",
     "stop": "Dúró",
     "jumpToLatest": "Lọ sí ìfiránṣẹ́ tuntun",
     "activity": {

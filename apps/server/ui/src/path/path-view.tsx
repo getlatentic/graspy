@@ -1,5 +1,10 @@
 import { useId } from "react";
-import { isPathChoice, type PathChoice, type PlannedPath } from "@/lib/content";
+import {
+  isPathAnswer,
+  isPathChoice,
+  type PathChoice,
+  type PlannedPath,
+} from "@/lib/content";
 import { cn } from "@/shared/cn";
 import { useToolResult, type Shown } from "@/shared/use-tool-result";
 import { fill } from "@/shared/words";
@@ -19,7 +24,13 @@ export function PathView() {
 function Path({ shown }: { shown: Shown<PathChoice> }) {
   const { app, result, words } = shown;
   const choice = result.structuredContent;
-  const path = usePathChoice(app, result._meta.viewUUID, choice, words.path);
+  const path = usePathChoice(
+    app,
+    result._meta.viewUUID,
+    choice,
+    words.path,
+    isPathAnswer(result._meta.answered) ? result._meta.answered : null,
+  );
 
   return (
     <form

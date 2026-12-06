@@ -1,5 +1,4 @@
-import type { ChatMessage } from "@/lib/chat-db";
-import { answersTo, type AnsweredMeta } from "./answers-to";
+import type { AnsweredMeta } from "./answers-to";
 
 /** The card that asks the learner their country and class. */
 export const DETAILS_UI = "ui://graspy/details";
@@ -29,12 +28,6 @@ export function formAnswerOf(content: string): FormAnswer | null {
     course: found.course ?? "",
   };
 }
-
-/** The forms the learner has answered, by the message that holds the form, and what they chose. */
-export const answeredForms = (
-  messages: readonly ChatMessage[],
-): ReadonlyMap<string, FormAnswer> =>
-  answersTo(messages, DETAILS_UI, formAnswerOf);
 
 /** The choice as the form's view reads it from the result's `_meta`: the country by its code. */
 export const formAnswerMeta = ({

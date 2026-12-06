@@ -141,6 +141,32 @@ describe("a choice card", () => {
     expect(app.sendMessage).not.toHaveBeenCalledTimes(2);
   });
 
+  it("shows the option the conversation says was chosen, though the view kept nothing", () => {
+    open({
+      ...CARD,
+      _meta: { viewUUID: "b".repeat(32), answered: { option: "JSS 3" } },
+    });
+
+    expect(pressed("JSS 3")).toBe("true");
+    expect(pressed("JSS 1")).toBe("false");
+    for (const button of screen.getAllByRole("button")) {
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
+  it("keeps what it kept when the option the host names is not on the card", () => {
+    open({
+      ...CARD,
+      _meta: { viewUUID: "b".repeat(32), answered: { option: "Primary 6" } },
+    });
+
+    expect(pressed("JSS 1")).toBe("false");
+    expect(
+      (screen.getByRole("button", { name: "JSS 1" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+  });
+
   it("is told to wait while graspy is still answering, and can be tapped again", async () => {
     app.sendMessage = vi.fn().mockResolvedValue({ isError: true });
     open();

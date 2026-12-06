@@ -17,7 +17,7 @@ export interface ToolResult<C> {
     viewUUID: string;
     where?: Where | null;
     /** Added by the host to a card the learner has answered, from the conversation: what they chose. */
-    answered?: FormAnswer | SubjectAnswer | null;
+    answered?: FormAnswer | SubjectAnswer | PathAnswer | ChoiceAnswer | null;
   };
 }
 
@@ -31,6 +31,17 @@ export interface FormAnswer {
 /** What the learner chose on the subjects card: a subject tapped or a goal typed, as one line. */
 export interface SubjectAnswer {
   goal: string;
+}
+
+/** What the learner sent from a path card: the words of the answer, the view reads the topics kept
+ * from them. */
+export interface PathAnswer {
+  answer: string;
+}
+
+/** What the learner tapped on a choice card: the words of the option. */
+export interface ChoiceAnswer {
+  option: string;
 }
 
 interface Choices {
@@ -246,6 +257,14 @@ export function isFormAnswer(value: unknown): value is FormAnswer {
 export function isSubjectAnswer(value: unknown): value is SubjectAnswer {
   const answer = value as Partial<SubjectAnswer> | null;
   return isText(answer?.goal) && answer.goal.trim() !== "";
+}
+
+export function isPathAnswer(value: unknown): value is PathAnswer {
+  return isText((value as Partial<PathAnswer> | null)?.answer);
+}
+
+export function isChoiceAnswer(value: unknown): value is ChoiceAnswer {
+  return isText((value as Partial<ChoiceAnswer> | null)?.option);
 }
 
 export function isSubjectPick(value: unknown): value is SubjectPick {

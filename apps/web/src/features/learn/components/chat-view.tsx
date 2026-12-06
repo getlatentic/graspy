@@ -7,6 +7,7 @@ import { useConversation } from "@/features/learn/hooks/use-conversation";
 import { useConversationScroll } from "@/features/learn/hooks/use-conversation-scroll";
 import { useAppHost } from "@/features/learn/hooks/use-app-host";
 import { useOpenLesson } from "@/features/learn/hooks/use-open-lesson";
+import { answersIn } from "@/features/learn/lib/card-answers";
 import { groupTurns } from "@/features/learn/lib/chat-turns";
 import { currentTopic } from "@/features/learn/lib/current-topic";
 import { welcomeChips } from "@/features/learn/lib/welcome-chips";
@@ -45,7 +46,8 @@ export function ChatView({
   const chat = useChat();
   const { threadId, conversation, ready } = useConversation(scope);
   const turns = useMemo(() => groupTurns(conversation), [conversation]);
-  const scroll = useConversationScroll(turns[turns.length - 1]);
+  const answers = useMemo(() => answersIn(conversation), [conversation]);
+  const scroll = useConversationScroll(turns[turns.length - 1], answers);
   const lastMessage = conversation[conversation.length - 1];
   const state = threadState(chat, threadId, isGenerating);
   const [sending, setSending] = useState(false);
@@ -113,6 +115,7 @@ export function ChatView({
             scroll={scroll}
             ready={ready}
             turns={turns}
+            answers={answers}
             welcome={t(
               starting
                 ? "chat.startWelcome"

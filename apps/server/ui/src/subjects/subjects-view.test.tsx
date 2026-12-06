@@ -192,6 +192,8 @@ describe("a subjects card", () => {
 
     expect(field().value).toBe("AI");
     expect(field().readOnly).toBe(true);
+    // Read as a chosen chip is, not dimmed like a field that cannot be used.
+    expect(field().className).toContain("read-only:opacity-100");
     expect(screen.queryByRole("button", { name: "Go" })).toBeNull();
     for (const subject of SUBJECTS) expect(pressed(subject)).toBe("false");
   });

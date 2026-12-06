@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@/lib/chat-db";
-import { PATH_UI, pathAnswerSummary, replacedPathCards } from "./path-card";
+import { PATH_UI, pathAnswerOf, replacedPathCards } from "./path-card";
 
 let n = 0;
 const card = (resourceUri: string): ChatMessage["metadata"] => ({
@@ -30,12 +30,11 @@ const replaced = (messages: ChatMessage[]) =>
   messages.filter((m) => replacedPathCards(messages).has(m.id));
 
 describe("the learner's answer to a path card", () => {
-  it("is read as the courses and how many topics were kept", () => {
-    expect(
-      pathAnswerSummary(
-        "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3\n- Series | SS 4\nCourse: Chess\n- Openings | ",
-      ),
-    ).toEqual({ subjects: "Real analysis, Chess", count: 3 });
+  it("is told to the card in the words it sent", () => {
+    const answer =
+      "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3\n- Series | SS 4\nCourse: Chess\n- Openings | ";
+
+    expect(pathAnswerOf(answer)).toEqual({ answer });
   });
 
   it.each([
@@ -44,7 +43,7 @@ describe("the learner's answer to a path card", () => {
     "Course: Real analysis\n- Limits",
     "",
   ])("is not read from %j, which is the learner's own words", (content) => {
-    expect(pathAnswerSummary(content)).toBeNull();
+    expect(pathAnswerOf(content)).toBeNull();
   });
 });
 

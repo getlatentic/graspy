@@ -17,7 +17,7 @@ import {
   type ThreadScope,
 } from "@/lib/chat-db";
 import type { MessageStore } from "./message-store";
-import { pathAnswerSummary } from "./path-card";
+import { pathAnswerOf } from "./path-card";
 import { PlanChanges, PlanChangeUnconfirmed } from "./plan-changes";
 import type { Translate } from "@/lib/i18n-context";
 
@@ -126,8 +126,7 @@ function unansweredIn(
         message.sender === "user" &&
         message.id !== asking?.id &&
         !(
-          pathAnswerSummary(message.content) &&
-          since[index + 1]?.type === "complete"
+          pathAnswerOf(message.content) && since[index + 1]?.type === "complete"
         ),
     )
     .map((message) => message.content);

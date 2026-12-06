@@ -13,7 +13,6 @@ import {
   MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS,
 } from "@/features/learn/lib/markdown-plugins";
-import { answerLine } from "@/features/learn/lib/answer-line";
 
 const heading = ({ children }: { children?: ReactNode }) => (
   <p className="font-semibold">{children}</p>
@@ -83,7 +82,6 @@ export function FailureNote({ text }: { text: string }) {
 }
 
 export function ChatMessageItem({ message }: { message: ChatMessage }) {
-  const { t } = useI18n();
   if (message.type === "complete") return <AppNote message={message} />;
   if (message.type === "error") {
     return (
@@ -94,15 +92,13 @@ export function ChatMessageItem({ message }: { message: ChatMessage }) {
     );
   }
   if (message.sender === "user") {
-    // A card's answer is words for the server; the learner reads a line of their own.
-    const answer = answerLine(message.content, t);
     return (
       <div className="flex justify-end">
         <p
           dir="auto"
           className="max-w-5/6 whitespace-pre-wrap wrap-anywhere rounded-2xl rounded-ee-md bg-accent-soft px-4 py-2.5 text-base text-ink lg:text-sm"
         >
-          {answer ?? message.content}
+          {message.content}
         </p>
       </div>
     );

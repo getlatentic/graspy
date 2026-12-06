@@ -1,23 +1,38 @@
 import type { TutorCard } from "@/lib/a2a/reply-data";
 import type { ChatMessage } from "@/lib/chat-db";
-import type { AnsweredMeta } from "./answers-to";
-import { answeredForms, formAnswerMeta } from "./form-answer";
-import { answeredSubjects, subjectAnswerMeta } from "./subject-answer";
+import {
+  cardAnswers,
+  type AnsweredMeta,
+  type CardAnswers,
+  type CardReader,
+} from "./answers-to";
+import { CHOICE_UI, choiceAnswerOf } from "./choice-card";
+import { DETAILS_UI, formAnswerMeta, formAnswerOf } from "./form-answer";
+import { PATH_UI, pathAnswerOf } from "./path-card";
+import {
+  SUBJECTS_UI,
+  subjectAnswerMeta,
+  subjectAnswerOf,
+} from "./subject-answer";
 
-/** Every card the learner has answered, by the message that holds it, as its view reads the
- * choice. */
-export function answeredCards(
-  messages: readonly ChatMessage[],
-): ReadonlyMap<string, AnsweredMeta> {
-  const answered = new Map<string, AnsweredMeta>();
-  for (const [id, answer] of answeredForms(messages)) {
-    answered.set(id, formAnswerMeta(answer));
-  }
-  for (const [id, answer] of answeredSubjects(messages)) {
-    answered.set(id, subjectAnswerMeta(answer));
-  }
-  return answered;
-}
+const READERS: Readonly<Record<string, CardReader>> = {
+  [DETAILS_UI]: (content) => {
+    const answer = formAnswerOf(content);
+    return answer ? formAnswerMeta(answer) : null;
+  },
+  [SUBJECTS_UI]: (content) => {
+    const goal = subjectAnswerOf(content);
+    return goal ? subjectAnswerMeta(goal) : null;
+  },
+  [PATH_UI]: pathAnswerOf,
+  [CHOICE_UI]: choiceAnswerOf,
+};
+
+/** The cards of a conversation the learner has answered, as their views read the choice, and the
+ * learner's messages that were those answers. The one place that says whether a message is a
+ * card's answer or the learner's own words. */
+export const answersIn = (messages: readonly ChatMessage[]): CardAnswers =>
+  cardAnswers(messages, READERS);
 
 /** The card as a view is shown it once answered: the choice rides in the result's `_meta`, beside
  * what the server put there. */

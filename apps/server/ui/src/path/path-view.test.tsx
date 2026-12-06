@@ -219,6 +219,45 @@ describe("the path card", () => {
     ).toHaveLength(300);
   });
 
+  it("shows the topics the conversation says were added, though the view kept nothing", () => {
+    const answer = [
+      "Add to my plan:",
+      "Course: Real analysis",
+      "- Limits | SS 3",
+      "- Series | Undergraduate",
+      "Course: Quantum computing",
+      "- Qubits | Undergraduate",
+    ].join("\n");
+
+    open({
+      ...card(TWO_COURSES),
+      _meta: { viewUUID: "d".repeat(32), answered: { answer } },
+    });
+
+    expect(row("Limits").checked).toBe(true);
+    expect(row("Sequences").checked).toBe(false);
+    expect(row("Series").checked).toBe(true);
+    expect(row("Qubits").checked).toBe(true);
+    expect(add().textContent).toBe("Add to my plan (3)");
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect((box as HTMLInputElement).disabled).toBe(true);
+    }
+    expect(add().disabled).toBe(true);
+  });
+
+  it("keeps what it kept when the answer the host names is not of this card", () => {
+    open({
+      ...card(TWO_COURSES),
+      _meta: {
+        viewUUID: "e".repeat(32),
+        answered: { answer: "Add to my plan:\nCourse: Chess\n- Openings | " },
+      },
+    });
+
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+    expect(add().disabled).toBe(false);
+  });
+
   it("shows an answered card as answered when it is opened again", () => {
     localStorage.setItem(
       `graspy.path.${"c".repeat(32)}`,

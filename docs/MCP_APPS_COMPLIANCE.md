@@ -82,4 +82,4 @@ Of 234's six items, two are met, one is met with a small gap, and three are not 
 - **The Android app** hosts the same views in its own `AppView` and is not covered.
 - **Cloudflare Pages and the Worker.** The headers were read from the repository, not from a deployed response.
 
-The About you card's result carries a host-added `_meta.answered` (country code, class, course) once the learner has answered it. It is the host's own key beside the server's, read only by graspy's own view, and a host that never sets it leaves the form as before.
+The result of each card the learner answers (the About you form, the subjects card, a path card, a choice card) carries a host-added `_meta.answered` (the form: country code, class, course; the subjects card: the goal; a path card: the words of the answer; a choice card: the option) once the learner has answered it. It is the host's own key beside the server's, read only by graspy's own view, and a host that never sets it leaves the form as before.

@@ -15,6 +15,9 @@ const FOCUS =
 // dropped from under them while the answer is sent; the press does nothing then.
 const CHIP = `inline-flex min-h-11 items-center rounded-full border-2 px-4 py-2 text-start text-sm font-semibold transition-colors aria-disabled:cursor-default ${FOCUS}`;
 const FIELD = `min-h-11 min-w-0 flex-1 rounded-full border-2 border-line bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors placeholder:font-normal placeholder:text-muted hover:border-accent read-only:cursor-default read-only:opacity-50 read-only:hover:border-line ${FOCUS}`;
+// A goal the learner typed is their answer, so it reads as a chosen chip does, not as a dimmed field.
+const TYPED =
+  "border-accent bg-accent-soft read-only:opacity-100 read-only:hover:border-accent";
 const SEND = `min-h-11 rounded-full border-2 border-accent bg-accent px-5 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-strong disabled:cursor-default disabled:opacity-50 disabled:hover:bg-accent aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-accent ${FOCUS}`;
 
 export function SubjectsView() {
@@ -98,7 +101,7 @@ function Subjects({ shown }: { shown: Shown<SubjectPick> }) {
               readOnly={pick.locked}
               placeholder={words.subjects.placeholder}
               onChange={(event) => pick.write(event.target.value)}
-              className={FIELD}
+              className={cn(FIELD, typedGoal && TYPED)}
             />
             {!pick.answered && (
               <button

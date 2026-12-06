@@ -350,9 +350,14 @@ it("plans a path in the chat, adds the topics the learner keeps, and makes the l
     .first()
     .uncheck();
   answerTo(() =>
-    view("Learning path").contains("button", /^Add to my plan/).click(),
+    view("Learning path")
+      .contains("button", /^Add to my plan/)
+      .click(),
   );
   cy.contains(/Added the path “.+” to your plan\./);
+  // The answer is the card's own state, not a message of the learner's.
+  cy.get('[role="log"]').should("not.contain", "Add to my plan:");
+  view("Learning path").find('input[type="checkbox"]').should("be.disabled");
   // The lesson is made first; the button to open it comes only then, and the chat stays put.
   view("Start a lesson").contains("button", /^Open /, MODEL);
   cy.location("pathname").should("eq", TOPIC_CHAT);

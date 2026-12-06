@@ -1,0 +1,198 @@
+import { describe, expect, it } from "vitest";
+import type { ChatMessage } from "@/lib/chat-db";
+import { answersIn, withAnswered } from "./card-answers";
+import { CHOICE_UI } from "./choice-card";
+import { DETAILS_UI } from "./form-answer";
+import { PATH_UI } from "./path-card";
+import { SUBJECTS_UI } from "./subject-answer";
+
+let n = 0;
+const message = (
+  sender: "ai" | "user",
+  content: string,
+  card?: { resourceUri: string; structuredContent?: Record<string, unknown> },
+): ChatMessage => ({
+  id: `m${n++}`,
+  threadId: "t",
+  type: sender === "user" ? "user" : "system",
+  content,
+  timestamp: n,
+  sender,
+  ...(card
+    ? {
+        metadata: {
+          card: {
+            resourceUri: card.resourceUri,
+            toolName: "x",
+            toolInput: {},
+            toolResult: {
+              content: [],
+              structuredContent: card.structuredContent,
+              _meta: { kept: true },
+            },
+          },
+        },
+      }
+    : {}),
+});
+const card = (
+  resourceUri: string,
+  structuredContent?: Record<string, unknown>,
+) => message("ai", "Here.", { resourceUri, structuredContent });
+const said = (text: string) => message("user", text);
+
+const FORM_ANSWER = "Country: Nigeria (NG). Class: SS 3.";
+const PATH_ANSWER = "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3";
+
+describe("the About you form's answer", () => {
+  it("is what the learner's next message says, and the card shows it", () => {
+    const form = card(DETAILS_UI);
+    const answer = said(FORM_ANSWER);
+
+    const { answered, answerIds } = answersIn([form, answer]);
+
+    expect(answered.get(form.id)).toEqual({
+      country: "NG",
+      className: "SS 3",
+      course: "",
+    });
+    expect(answerIds).toEqual(new Set([answer.id]));
+  });
+
+  it("carries the course of a learner after school", () => {
+    const form = card(DETAILS_UI);
+
+    const { answered } = answersIn([
+      form,
+      said("Country: Slovakia (SK). Class: Graduate. Course: Law."),
+    ]);
+
+    expect(answered.get(form.id)).toEqual({
+      country: "SK",
+      className: "Graduate",
+      course: "Law",
+    });
+  });
+
+  it("is only that of the form the answer follows", () => {
+    const first = card(DETAILS_UI);
+    const second = card(DETAILS_UI);
+
+    const { answered } = answersIn([
+      first,
+      said("Hello"),
+      second,
+      said(FORM_ANSWER),
+    ]);
+
+    expect([...answered.keys()]).toEqual([second.id]);
+  });
+
+  it("answers every form that came before one reply", () => {
+    const a = card(DETAILS_UI);
+    const b = card(DETAILS_UI);
+
+    const { answered } = answersIn([a, b, said(FORM_ANSWER)]);
+
+    expect([...answered.keys()]).toEqual([a.id, b.id]);
+  });
+});
+
+describe("the subjects card's answer", () => {
+  it("is the goal the next message names, tapped or typed", () => {
+    const subjects = card(SUBJECTS_UI);
+    const answer = said("I want to learn: Learning to fly.");
+
+    const { answered, answerIds } = answersIn([subjects, answer]);
+
+    expect(answered.get(subjects.id)).toEqual({ goal: "Learning to fly" });
+    expect(answerIds.has(answer.id)).toBe(true);
+  });
+});
+
+describe("the path card's answer", () => {
+  it("is the words the card sent, which it reads the topics kept from", () => {
+    const path = card(PATH_UI);
+    const answer = said(PATH_ANSWER);
+
+    const { answered, answerIds } = answersIn([path, answer]);
+
+    expect(answered.get(path.id)).toEqual({ answer: PATH_ANSWER });
+    expect(answerIds.has(answer.id)).toBe(true);
+  });
+
+  it("is not what the learner says is missing", () => {
+    const path = card(PATH_UI);
+    const note = said("Something is missing: black holes");
+
+    const { answered, answerIds } = answersIn([path, note]);
+
+    expect(answered.size).toBe(0);
+    expect(answerIds.size).toBe(0);
+  });
+});
+
+describe("the choice card's answer", () => {
+  const options = { question: "Which class?", options: ["JSS 1", "JSS 2"] };
+
+  it("is the option the learner's next message is the words of", () => {
+    const choice = card(CHOICE_UI, options);
+    const answer = said("JSS 2");
+
+    const { answered, answerIds } = answersIn([choice, answer]);
+
+    expect(answered.get(choice.id)).toEqual({ option: "JSS 2" });
+    expect(answerIds.has(answer.id)).toBe(true);
+  });
+
+  it("is not a message that is none of the options", () => {
+    const choice = card(CHOICE_UI, options);
+
+    const { answered, answerIds } = answersIn([choice, said("Primary 6")]);
+
+    expect(answered.size).toBe(0);
+    expect(answerIds.size).toBe(0);
+  });
+
+  it("is not read from a card with no options", () => {
+    expect(answersIn([card(CHOICE_UI), said("JSS 2")]).answered.size).toBe(0);
+  });
+});
+
+describe("a message that is the learner's own words", () => {
+  it.each([
+    ["with no card before it", [said(FORM_ANSWER)]],
+    ["after a card of another kind", [card(SUBJECTS_UI), said(FORM_ANSWER)]],
+    ["after a reply with no card", [message("ai", "Hi"), said(PATH_ANSWER)]],
+    ["that no answer follows", [card(DETAILS_UI), said("Why?")]],
+  ] as const)("is not an answer, %s", (_, messages) => {
+    const { answered, answerIds } = answersIn(messages);
+
+    expect(answered.size).toBe(0);
+    expect(answerIds.size).toBe(0);
+  });
+
+  it("is one the card does not read, though another message answered it", () => {
+    const form = card(DETAILS_UI);
+    const first = said(FORM_ANSWER);
+    const later = said("Country: Ghana (GH). Class: Basic 5.");
+
+    const { answerIds } = answersIn([form, first, later]);
+
+    expect(answerIds).toEqual(new Set([first.id]));
+  });
+});
+
+describe("a card that was answered", () => {
+  it("carries the choice in the result's _meta, beside what was there", () => {
+    const shown = card(SUBJECTS_UI).metadata!.card!;
+
+    const answered = withAnswered(shown, { goal: "AI" });
+
+    expect(answered.toolResult._meta).toEqual({
+      kept: true,
+      answered: { goal: "AI" },
+    });
+    expect(shown.toolResult._meta).toEqual({ kept: true });
+  });
+});

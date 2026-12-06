@@ -1,4 +1,5 @@
 import type { ChatMessage } from "@/lib/chat-db";
+import type { AnsweredMeta } from "./answers-to";
 
 /** The card that proposes a path, whose topics the learner chooses among. */
 export const PATH_UI = "ui://graspy/path";
@@ -7,19 +8,12 @@ export const PATH_UI = "ui://graspy/path";
  * agent/path_answer.py, and the card's own words). */
 const ANSWER_HEAD = "Add to my plan:";
 
-/** What the learner's answer to a path card says, as a line to show in place of the list of every
- * topic it names: the courses, and how many topics were kept. Null for any other message. */
-export function pathAnswerSummary(
-  content: string,
-): { subjects: string; count: number } | null {
+/** The learner's answer to a path card as the card is told it, which reads the topics kept from
+ * the words it sent: null for any other message, which is the learner's own. */
+export function pathAnswerOf(content: string): AnsweredMeta | null {
   if (!content.startsWith(ANSWER_HEAD)) return null;
-  const lines = content.split("\n");
-  const subjects = lines
-    .filter((line) => line.startsWith("Course: "))
-    .map((line) => line.slice("Course: ".length));
-  if (subjects.length === 0) return null;
-  const count = lines.filter((line) => line.startsWith("- ")).length;
-  return { subjects: subjects.join(", "), count };
+  const names = content.split("\n").some((line) => line.startsWith("Course: "));
+  return names ? { answer: content } : null;
 }
 
 const holdsPath = (message: ChatMessage) =>
