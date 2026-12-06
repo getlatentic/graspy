@@ -146,7 +146,7 @@ describe("the refusal of a visitor past the limits", () => {
 describe("code in the tutor's reply", () => {
   const tutor = (content: string): ChatMessage => ({
     ...user(content),
-    sender: "tutor",
+    sender: "ai",
   });
 
   it("sets a fenced block as plain monospace lines, with or without a language", () => {
