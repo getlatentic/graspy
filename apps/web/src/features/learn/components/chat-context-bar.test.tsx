@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ReactNode } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,8 +14,10 @@ vi.mock("@/lib/env", async (original) => ({
   ...(await original<typeof import("@/lib/env")>()),
   FIREBASE_CONFIG: { apiKey: "key" },
 }));
+const learner = vi.hoisted(() => ({ threads: [] as { scope: unknown }[] }));
 vi.mock("../learner-context", () => ({
-  usePlan: () => ({ curriculum: null }),
+  usePlan: () => ({ curriculum: null, nextSubject: null }),
+  useChat: () => ({ threads: learner.threads }),
 }));
 vi.mock("@/features/learn/components/chat-directory", () => ({
   ChatDirectory: () => null,
@@ -27,8 +30,15 @@ const t = (key: string) =>
 
 const GENERAL: ThreadScope = { kind: "general", planId: "plan-1" };
 
-function bar(path: string, changeable: boolean, welcoming = false) {
-  render(
+const EARLIER_CHAT = { scope: { kind: "earlier", planId: "plan-1" } };
+
+function bar(
+  path: string,
+  changeable: boolean,
+  welcoming = false,
+  trailing: ReactNode = <button>Hide</button>,
+) {
+  return render(
     <I18nContext.Provider
       value={{ t, locale: "en", setLocale: () => {} } as never}
     >
@@ -37,7 +47,7 @@ function bar(path: string, changeable: boolean, welcoming = false) {
           scope={GENERAL}
           changeable={changeable}
           welcoming={welcoming}
-          trailing={<button>Hide</button>}
+          trailing={trailing}
         />
       </MemoryRouter>
     </I18nContext.Provider>,
@@ -45,6 +55,7 @@ function bar(path: string, changeable: boolean, welcoming = false) {
 }
 
 beforeEach(() => {
+  learner.threads = [];
   window.sessionStorage.clear();
   setAccount(null);
 });
@@ -60,10 +71,32 @@ describe("the chat's header", () => {
     },
   );
 
-  it("keeps the topic change on its own", () => {
+  it("offers Change when there is another conversation to open", () => {
+    learner.threads = [EARLIER_CHAT];
+
     bar("/app/learn/ask/general", true);
 
     expect(screen.getByRole("button", { name: "Change" })).toBeTruthy();
+  });
+
+  it("has no Change when there is nowhere to switch to", () => {
+    bar("/app/learn/ask/general", true);
+
+    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+  });
+
+  it("is not there at all for the general chat with nowhere to switch to and nothing beside it", () => {
+    const { container } = bar("/app/learn/ask/general", true, false, null);
+
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("stays for the general chat when another conversation can be opened", () => {
+    learner.threads = [EARLIER_CHAT];
+
+    const { container } = bar("/app/learn/ask/general", true, false, null);
+
+    expect(container.firstChild).not.toBeNull();
   });
 
   it("names the general chat once a message exists", () => {
@@ -73,6 +106,8 @@ describe("the chat's header", () => {
   });
 
   it("leaves the general chat's name to the welcome while nothing has been said, with Change still there", () => {
+    learner.threads = [EARLIER_CHAT];
+
     bar("/app/learn/ask/general", true, true);
 
     expect(screen.queryByText(t("ask.anything"))).toBeNull();
