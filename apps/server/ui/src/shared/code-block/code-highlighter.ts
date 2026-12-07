@@ -1,5 +1,5 @@
 // The only file that imports highlight.js. use-highlighted-code.ts loads it on
-// demand, so a page with no code never fetches the grammars. Twin:
+// demand, so a page with no code never fetches the grammars or their colours. Twin:
 // apps/web/src/components/code-block/code-highlighter.ts.
 import { createLowlight } from "lowlight";
 import bash from "highlight.js/lib/languages/bash";
@@ -21,6 +21,9 @@ import sql from "highlight.js/lib/languages/sql";
 import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
+import { installCodeTheme } from "./code-theme";
+
+installCodeTheme();
 
 // Each grammar brings its own aliases: py, js, ts, sh, zsh, html, cs, c++, rs,
 // golang, yml, md, kt, rb and the like. A language not registered here is never

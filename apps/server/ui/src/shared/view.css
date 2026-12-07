@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "./tokens.css";
-@import "./code-tokens.css";
 
 /* The palette is content/design/tokens.json (tokens.css: light until the
    host's theme says dark); the type follows apps/web/src/index.css, so a card

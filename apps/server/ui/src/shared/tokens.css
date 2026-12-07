@@ -1,4 +1,4 @@
-/* graspy-tokens source=354a42c4d0c407fcb8c36bc35ec2fd1bfcc177bf4f6da12aeda634ae0f3c3c7b content=26cf80834faa6f305944a1be1bcfcc90ce87dc1a0b1c587247e1b2f375037d4f */
+/* graspy-tokens source=4f8157b4466e72bd5bded59bae93fc62bd1365023c24ab057e71dedf938e031a content=d4610cbc55b5418299804a1f055d690ec82f7367fb8ebb2a28d180af42de6a40 */
 /* Generated from content/design/tokens.json; do not edit. Regenerate: node content/design/build.mjs */
 @theme {
   /* Page ground behind cards. */
@@ -69,10 +69,6 @@
   --color-art-ground-end: #c4e2fe;
   /* Text on the art screens' ground, from art-ground-start to art-ground-end. */
   --color-on-art: #12232e;
-  /* Strings in a code block, on raised. 6.0:1; dark 7.1:1. Keywords use accent-ink, comments muted. */
-  --color-code-string: #9a4a0c;
-  /* Numbers and constants in a code block, on raised. 5.9:1; dark 6.7:1. */
-  --color-code-number: #6b4bc2;
 }
 
 /* The host's theme (hostContext.theme), applied by the view as data-theme. */
@@ -107,6 +103,4 @@
   --color-tint-purple: #a994f2;
   --color-tint-purple-soft: #241f47;
   --color-on-danger: #3a1714;
-  --color-code-string: #f0a868;
-  --color-code-number: #b9a6ff;
 }
