@@ -159,6 +159,23 @@ describe("keepDetails", () => {
     });
   });
 
+  it("keeps the language asked for in the chat on the plan, and the profile's own language", async () => {
+    const { db, keepDetails, profile } = await device();
+    await db.saveCurriculum({
+      country: "Nigeria",
+      language: "English",
+      lessonLanguage: "Yoruba",
+      gradeLevel: "",
+      subjects: [],
+      topics: {},
+    });
+
+    const plan = await keepDetails(primary, false);
+
+    expect(plan).toMatchObject({ lessonLanguage: "Yoruba", languageCode: "en" });
+    expect(profile.getUserProfile()?.language).toBe("en");
+  });
+
   it("keeps no plan for any other class with none saved", async () => {
     const { db, keepDetails } = await device();
 

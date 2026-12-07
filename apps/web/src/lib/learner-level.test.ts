@@ -68,6 +68,12 @@ describe("the learner's level", () => {
     ).toBeLessThanOrEqual(100);
   });
 
+  it("describes a level after school alone when there is no course", () => {
+    expect(afterSchoolDescriptor("undergraduate", "  ")).toBe(
+      "Undergraduate student",
+    );
+  });
+
   it.each([
     [learner({ system: "NG", level: "jss-1", levelNames: JSS_1.name }), true],
     [learner({ system: "NG", level: "jss-1" }), false],

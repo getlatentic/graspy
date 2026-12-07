@@ -149,8 +149,8 @@ def class_named(country_code: str, name: str) -> str | None:
 
 
 DETAILS_SAVED = (
-    "The learner's details are saved this turn. Say in a few words what you saved and "
-    "carry on with what they came to learn"
+    "The learner's details are saved this turn, so nothing more is saved. Say in a few words "
+    "what you saved and take up what they came to learn as your rules say"
 )
 
 

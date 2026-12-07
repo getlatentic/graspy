@@ -26,6 +26,7 @@ class PathPlanner(Protocol):
         grade_level: str,
         goal: str,
         revision: Revision | None = None,
+        known: str = "",
     ) -> dict: ...
 
 

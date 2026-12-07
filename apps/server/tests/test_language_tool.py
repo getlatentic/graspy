@@ -243,12 +243,12 @@ async def test_a_refused_call_after_a_saved_language_does_not_block_the_lesson()
 @pytest.mark.parametrize(
     "message",
     [
-        "Country: Nigeria (NG). Language: Yoruba (yo). Class: SS 3.",
-        "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3",
+        "Country: Nigeria (NG). Class: Undergraduate. Course: Teaching in Yoruba.",
+        "Add to my plan:\nCourse: Teaching in Yoruba\n- Limits | SS 3",
     ],
 )
 def test_a_message_the_app_wrote_never_asks_for_a_language(message):
-    told, outputs = run(message, language="Yoruba", said="Language: Yoruba")
+    told, outputs = run(message, language="Yoruba", said="Teaching in Yoruba")
 
     assert "error" in told and outputs.actions == []
 
@@ -309,7 +309,9 @@ class AskedPlanner(FakePlanner):
         super().__init__()
         self.languages: list[str] = []
 
-    async def plan_path(self, country, language, grade_level, goal, revision=None):
+    async def plan_path(
+        self, country, language, grade_level, goal, revision=None, known=""
+    ):
         self.languages.append(language)
         return await super().plan_path(country, language, grade_level, goal)
 

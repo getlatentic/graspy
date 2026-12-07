@@ -284,6 +284,45 @@ describe("the About you form", () => {
     expect(screen.getByLabelText("What do you study?")).toBeTruthy();
   });
 
+  it("asks no course of a learner who already said what they want to learn, and sends the level alone", async () => {
+    open(card({ ...FORM, asksCourse: false }));
+
+    choose("Undergraduate");
+    expect(screen.queryByLabelText("What do you study?")).toBeNull();
+    expect(cont().disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+
+    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
+      "Country: Slovakia (SK). Class: Undergraduate.",
+    );
+  });
+
+  it("asks the course of a form that names nothing of it, as one kept before it could", () => {
+    open(card({ ...FORM, asksCourse: true }));
+    choose("Graduate");
+    expect(screen.getByLabelText("What do you study?")).toBeTruthy();
+
+    cleanup();
+    open();
+    choose("Graduate");
+    expect(screen.getByLabelText("What do you study?")).toBeTruthy();
+  });
+
+  it("has no language field", () => {
+    open();
+
+    expect(screen.queryByLabelText("Language")).toBeNull();
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+  });
+
+  it("ignores a form whose asksCourse is not a flag", () => {
+    open(card({ ...FORM, asksCourse: "no" }));
+
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
   it("takes the course away again when a school class is chosen instead", () => {
     open();
     choose("Undergraduate");

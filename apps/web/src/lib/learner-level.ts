@@ -48,14 +48,16 @@ export function schoolDescriptor(
     : `${level.name.en}, ${where}`.slice(0, LEVEL_MAX);
 }
 
-/** The course chooses the subjects (measured: Accounting gets Auditing, Taxation). */
+/** The course chooses the subjects (measured: Accounting gets Auditing, Taxation). A learner who
+ * came to the chat with a goal of their own has none. */
 export function afterSchoolDescriptor(
   level: AfterSchool,
   course: string,
 ): string {
   const who =
     level === "graduate" ? "Graduate student" : "Undergraduate student";
-  return `${who}, studying ${course.trim()}`;
+  const studies = course.trim();
+  return studies ? `${who}, studying ${studies}` : who;
 }
 
 export function levelLabel(

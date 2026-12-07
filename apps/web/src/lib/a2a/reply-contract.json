@@ -115,10 +115,7 @@
         "className": "JSS 2",
         "country": "Nigeria",
         "course": "",
-        "countryCode": "NG",
-        "language": "",
-        "languageCode": "",
-        "languageChanged": false
+        "countryCode": "NG"
       },
       {
         "type": "set_language",
@@ -310,14 +307,12 @@
           "content": [
             {
               "type": "text",
-              "text": "A form asking the learner their country, class and language."
+              "text": "A form asking the learner their country and class."
             }
           ],
           "structuredContent": {
             "country": "NG",
             "className": "JSS 2",
-            "language": null,
-            "languages": [],
             "stage": "high_school",
             "countries": [
               "NG",
@@ -368,7 +363,8 @@
             "afterSchool": [
               "Undergraduate",
               "Graduate"
-            ]
+            ],
+            "asksCourse": true
           },
           "_meta": {
             "viewUUID": "d1f3a5b7c9e0d2f4a6b8c0e1f3a5b7c9",

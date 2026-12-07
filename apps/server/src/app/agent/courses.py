@@ -10,7 +10,7 @@ from ..domains.path.service import Revision
 from .cards import PATH_DESCRIPTION
 from .context import LearnerContext
 from .language import LanguageNow
-from .path_card import clean_changes, path_card, plan_courses
+from .path_card import clean_changes, clean_known, path_card, plan_courses
 from .refusal import refusal
 from .reply import MAX_PATH_GOALS, Outcome
 from .subject_match import candidates, normalise
@@ -36,7 +36,10 @@ def propose_path_tool(
     now: LanguageNow,
 ) -> Callable[..., Awaitable[dict | Outcome]]:
     async def propose_path(
-        goals: list[str] | str = "", goal: str = "", changes: str = ""
+        goals: list[str] | str = "",
+        goal: str = "",
+        changes: str = "",
+        known: str = "",
     ) -> dict | Outcome:
         """Offer the learner a new course: a subject of its own, planned from their grade up
         to the goal, shown as a card where they choose which of its topics to add. Use it for
@@ -52,6 +55,7 @@ def propose_path_tool(
         Args:
             goals: One entry per course, in the learner's words, e.g. ["machine learning", "quantum computing"].
             changes: Only when changing the path you showed: what the learner said is missing or wrong, in their words.
+            known: How much of the goal the learner said they already know, in their words, e.g. "used to know it, rusty"; the path starts where that leaves off. Leave out when they did not say.
         """
         wanted = _asked(goals or goal)
         if isinstance(wanted, dict):
@@ -73,7 +77,9 @@ def propose_path_tool(
         if revision == UNAVAILABLE:
             return refusal(CHANGE_LOST)
         offered, left_out = new[:room], new[room:]
-        planned = await plan_courses(workshop, now.of(context), offered, revision)
+        planned = await plan_courses(
+            workshop, now.of(context), offered, revision, clean_known(known)
+        )
         if not planned.paths:
             return _unplanned(planned.failed)
         return Outcome(

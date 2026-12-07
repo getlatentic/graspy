@@ -66,12 +66,6 @@ interface SetDetailsAction {
   /** The catalogue's code for the country, empty when the server could not place it: the app
    * saves by it, and by the name only without it. */
   countryCode?: string;
-  /** The language the form confirmed for the course, by name and code; absent when the answer
-   * names none. */
-  language?: string;
-  languageCode?: string;
-  /** Whether the learner changed it from the language the form showed. */
-  languageChanged?: boolean;
 }
 
 interface SetLanguageAction {
@@ -216,11 +210,6 @@ function isSetDetails(value: unknown): value is SetDetailsAction {
     typeof action.className === "string" &&
     typeof action.country === "string" &&
     typeof action.course === "string" &&
-    (action.language === undefined || typeof action.language === "string") &&
-    (action.languageCode === undefined ||
-      typeof action.languageCode === "string") &&
-    (action.languageChanged === undefined ||
-      typeof action.languageChanged === "boolean") &&
     (action.className.trim() !== "" || action.country.trim() !== "")
   );
 }

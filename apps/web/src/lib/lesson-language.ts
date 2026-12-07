@@ -110,7 +110,7 @@ export const planLanguageOf = (plan: Written): string =>
 
 /** The language the learner asked for this plan, by name, or null when they asked for none. It is
  * one lessons can be asked in, or the plan's own language, which they may ask for back. */
-export function askedLanguageOf(plan: Written): string | null {
+function askedLanguageOf(plan: Written): string | null {
   const supported = supportedLessonLanguage(plan.lessonLanguage);
   if (supported) return supported;
   const own = planLanguageOf(plan);
@@ -119,10 +119,6 @@ export function askedLanguageOf(plan: Written): string | null {
     ? own
     : null;
 }
-
-/** The language the learner saved for themselves, as their plan holds it, or null when it holds none. */
-export const savedLanguageOf = (plan: Written): string | null =>
-  cleaned(plan.languageName) ?? cleaned(plan.language);
 
 /** The language the plan's lessons, courses and tutor are written in, by name: the one the learner
  * asked the tutor for, else the plan's own whatever it is. The app's language follows the profile

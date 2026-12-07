@@ -26,8 +26,6 @@ export interface FormAnswer {
   country: string;
   className: string;
   course: string;
-  /** The language's code. Absent from an answer given to a form that offered none. */
-  language?: string;
 }
 
 /** What the learner chose on the subjects card: a subject tapped or a goal typed, as one line. */
@@ -74,12 +72,6 @@ export interface ChoiceSet {
   options: string[];
 }
 
-/** A language the form offers: the code that is saved and the English name that is shown. */
-export interface LanguageOption {
-  code: string;
-  name: string;
-}
-
 /** The "About you" form: every country's classes, sent once each (cards.py's AboutYou). */
 export interface AboutYou {
   /** The country code the form starts on; the learner confirms or changes it. */
@@ -87,10 +79,6 @@ export interface AboutYou {
   /** The class the form starts on, one of that country's; the learner confirms or changes it.
    * Absent on a form kept before it was sent. */
   className?: string | null;
-  /** The code of the language the form starts on, one of `languages`; the learner confirms or
-   * changes it. Absent on a form kept before it was sent. */
-  language?: string | null;
-  languages?: LanguageOption[];
   /** The stage of school the learner named: only that stage's classes are shown, the rest one
    * press away. Absent or null narrows nothing. */
   stage?: string | null;
@@ -104,8 +92,11 @@ export interface AboutYou {
   classLists: string[][];
   /** Which of `classLists` each country has. */
   classListOf: Record<string, number>;
-  /** The classes that ask for a course. */
+  /** The levels after school. */
   afterSchool: string[];
+  /** Whether a level after school asks what the learner studies: not when they already said what
+   * they want to learn. Absent on a form kept before it was sent, which asks. */
+  asksCourse?: boolean;
 }
 
 /** The school subjects of the learner's class, and a field for any other goal (cards.py's
@@ -261,8 +252,7 @@ export function isFormAnswer(value: unknown): value is FormAnswer {
     answer.country !== "" &&
     isText(answer.className) &&
     answer.className !== "" &&
-    isText(answer.course) &&
-    (answer.language === undefined || isText(answer.language))
+    isText(answer.course)
   );
 }
 
@@ -292,11 +282,6 @@ const isCounts = (value: unknown): value is number[] =>
   Array.isArray(value) &&
   value.every((count) => Number.isInteger(count) && count >= 0);
 
-function isLanguageOption(value: unknown): value is LanguageOption {
-  const option = value as Partial<LanguageOption> | null;
-  return isText(option?.code) && isText(option.name);
-}
-
 export function isAboutYou(value: unknown): value is AboutYou {
   const form = value as Partial<AboutYou> | null;
   const lists = form?.classLists;
@@ -305,8 +290,6 @@ export function isAboutYou(value: unknown): value is AboutYou {
   return (
     (form?.country === null || isText(form?.country)) &&
     (form?.className == null || isText(form.className)) &&
-    (form?.language == null || isText(form.language)) &&
-    (form?.languages == null || form.languages.every(isLanguageOption)) &&
     (form?.stage == null || isText(form.stage)) &&
     (form?.stages == null || isTexts(form.stages)) &&
     (form?.classStageCounts == null ||
@@ -324,7 +307,8 @@ export function isAboutYou(value: unknown): value is AboutYou {
       const list = lists[listOf[code]];
       return isText(names[code]) && list !== undefined && list.length > 0;
     }) &&
-    isTexts(form.afterSchool)
+    isTexts(form.afterSchool) &&
+    (form.asksCourse === undefined || typeof form.asksCourse === "boolean")
   );
 }
 

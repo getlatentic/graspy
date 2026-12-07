@@ -9,7 +9,7 @@ import dspy
 
 from ..caller import Caller
 from ..learner.answers import PracticeAnswer
-from .about_you import DEFAULT_LINE, form_card, lacks_class
+from .about_you import DEFAULT_LINE, describe_answer, form_card, lacks_class
 from .answer_gate import verdicts_in
 from .app_tools import AppCall, describe_calls
 from .cards import Card, placed
@@ -17,7 +17,7 @@ from .decision import withdraw_offers
 from .lesson_start import NOT_MADE, lacks_start, owed_start
 from .memory import Exchange
 from .path_answer import describe_added
-from .reply import AddPaths
+from .reply import AddPaths, SetDetails
 from .toolkit import Turn, TurnOutputs
 from .workshop import GenerationBudget, PathPlanner, SubjectLister, Workshop
 
@@ -78,9 +78,16 @@ def workshop_for(
     return Workshop(paths, subjects, caller, budget or GenerationBudget(None, None))
 
 
-def app_told(calls: list[AppCall] | None, added: AddPaths | None) -> str:
-    """What the learner did in the app with their message: the cards' taps, and a path card's answer."""
+def app_told(
+    calls: list[AppCall] | None,
+    added: AddPaths | None,
+    form_answer: SetDetails | None = None,
+) -> str:
+    """What the learner did in the app with their message: the cards' taps, a path card's answer
+    and the About you form's."""
     told = [describe_calls(calls)] if calls else []
     if added:
         told.append(describe_added(added))
+    if form_answer:
+        told.append(describe_answer(form_answer))
     return "\n\n".join(told) or NO_APP_CALLS

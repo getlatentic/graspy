@@ -7,8 +7,6 @@ import { classesOf, narrows, visibleClasses } from "./visible-classes";
 
 interface Answers {
   country: string;
-  /** The language's code; empty on a form that offers none. */
-  language: string;
   className: string;
   course: string;
 }
@@ -17,34 +15,20 @@ interface Kept extends Answers {
   sent: boolean;
 }
 
-// A form kept before it offered a language holds none: it is read as the form's own.
 const isKept = (value: unknown): value is Kept => {
   const kept = value as Partial<Kept> | null;
   return (
     typeof kept?.country === "string" &&
-    (kept.language === undefined || typeof kept.language === "string") &&
     typeof kept.className === "string" &&
     typeof kept.course === "string" &&
     typeof kept.sent === "boolean"
   );
 };
 
-/** The language's line of the message: none from a form that offers none. A language changed from
- * the one the form started on names that one, so the reader never works out again what the learner
- * saw: it is the card's own. */
-function languageLine(form: AboutYou, code: string): string {
-  const option = form.languages?.find((language) => language.code === code);
-  if (!option) return "";
-  const started = startingLanguage(form);
-  const was = started && started !== code ? `, was ${started}` : "";
-  return ` Language: ${option.name} (${option.code}${was}).`;
-}
-
-/** The message the form sends, in the words the server reads back (agent/app_written.py), whatever
- * language the learner reads the form in. The server finds the country and the language by their
- * codes. */
+/** The message the form sends, in the words the server reads back (agent/about_you.py), whatever
+ * language the learner reads the form in. The server finds the country by its code. */
 export function answerText(form: AboutYou, answers: Answers): string {
-  const where = `Country: ${form.names[answers.country]} (${answers.country}).${languageLine(form, answers.language)} Class: ${answers.className}`;
+  const where = `Country: ${form.names[answers.country]} (${answers.country}). Class: ${answers.className}`;
   return answers.course ? `${where}. Course: ${answers.course}.` : `${where}.`;
 }
 
@@ -52,12 +36,6 @@ export function answerText(form: AboutYou, answers: Answers): string {
  * on its placeholder. */
 const startingCountry = (form: AboutYou): string =>
   form.country && form.countries.includes(form.country) ? form.country : "";
-
-/** The language the form starts on; none when the form offers none or does not list it. */
-const startingLanguage = (form: AboutYou): string =>
-  form.language && form.languages?.some(({ code }) => code === form.language)
-    ? form.language
-    : "";
 
 /** The class the form starts on: the one it was given, when the starting country has it. */
 const startingClass = (form: AboutYou): string => {
@@ -79,21 +57,15 @@ export function useAboutYou(
   answered?: FormAnswer | null,
 ) {
   const stateKey = `graspy.details.${viewUUID}`;
-  const [kept, setAnswers] = useState<Kept>(() =>
+  const [own, setAnswers] = useState<Kept>(() =>
     readViewState(stateKey, isKept, {
       country: startingCountry(form),
-      language: startingLanguage(form),
       className: startingClass(form),
       course: "",
       sent: false,
     }),
   );
-  // A form kept, or answered, before it offered a language shows the one it started on.
-  const started = startingLanguage(form);
-  const own: Kept = { ...kept, language: kept.language || started };
-  const answers: Kept = answered
-    ? { ...answered, language: answered.language || started, sent: true }
-    : own;
+  const answers: Kept = answered ? { ...answered, sent: true } : own;
   const [showAll, setShowAll] = useState(false);
   // Not the state: a second press in the same frame reads the state before it changes.
   const sending = useRef(false);
@@ -112,11 +84,10 @@ export function useAboutYou(
     answers.className,
     showAll,
   );
-  const needsCourse = form.afterSchool.includes(answers.className);
-  const asksLanguage = Boolean(form.languages?.length);
+  const needsCourse =
+    form.asksCourse !== false && form.afterSchool.includes(answers.className);
   const ready =
     classesOf(form, answers.country).includes(answers.className) &&
-    (!asksLanguage || answers.language !== "") &&
     (!needsCourse || finalCourse(answers.course) !== "");
   const locked = answers.sent || pending;
 
@@ -126,8 +97,6 @@ export function useAboutYou(
     setShowAll(false);
     keep({ ...answers, country, className: stays ? answers.className : "" });
   };
-  const chooseLanguage = (language: string) =>
-    locked || keep({ ...answers, language });
   const chooseClass = (className: string) =>
     locked || keep({ ...answers, className });
   const writeCourse = (typed: string) => {
@@ -143,7 +112,6 @@ export function useAboutYou(
     setPending(true);
     const answered = {
       country: answers.country,
-      language: answers.language,
       className: answers.className,
       course: needsCourse ? finalCourse(answers.course) : "",
     };
@@ -175,9 +143,7 @@ export function useAboutYou(
     toggleShowAll: () => setShowAll((all) => !all),
     refused,
     clipped,
-    asksLanguage,
     chooseCountry,
-    chooseLanguage,
     chooseClass,
     writeCourse,
     submit,

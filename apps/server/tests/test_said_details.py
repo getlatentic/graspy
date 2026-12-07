@@ -291,6 +291,7 @@ def test_the_tool_schema_the_model_sees_names_the_country_and_class_it_takes():
         "country",
         "class_name",
         "stage",
+        "goal_stated",
     }
     assert function["parameters"]["required"] == []
     assert (
@@ -298,6 +299,7 @@ def test_the_tool_schema_the_model_sees_names_the_country_and_class_it_takes():
     )
     assert 'class_name: The class they named, as they said it, e.g. "JSS 2"' in text
     assert "stage: The stage of school they named, one of" in text
+    assert "goal_stated: true when they already said what they want to learn" in text
     assert "never about someone else" in text
 
 

@@ -151,7 +151,7 @@ def test_a_language_the_learner_saved_on_one_device_is_not_undone_by_a_mention_o
     assert merged.language == "ha"
 
 
-def test_a_saved_language_changed_in_the_form_comes_with_the_language_of_its_course():
+def test_the_newer_plan_brings_its_own_language_and_its_course_language_together():
     stored = plan(updated=1, own="en", language="Yoruba")
     sent = plan(updated=2, own="ha", language="Hausa")
 

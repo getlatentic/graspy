@@ -179,7 +179,7 @@ class Tutor:
             "studying": context.describe_studying(),
             "record": record,
             "conversation": render([*earlier.exchanges, *missed], earlier.summary),
-            "app": app_told(calls, added),
+            "app": app_told(calls, added, form_answer),
             "skills_in_effect": rendered(ages),
             "message": message,
         }

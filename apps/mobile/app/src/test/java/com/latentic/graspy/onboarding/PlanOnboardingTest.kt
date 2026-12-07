@@ -5,6 +5,7 @@ import com.latentic.graspy.plan.Names
 import com.latentic.graspy.plan.SchoolLevel
 import com.latentic.graspy.plan.SchoolStage
 import com.latentic.graspy.plan.SchoolSystem
+import com.latentic.graspy.plan.afterSchoolDescriptor
 import com.latentic.graspy.plan.schoolDescriptor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,6 +38,11 @@ class PlanOnboardingTest {
         assertTrue(withCourse.complete)
         assertEquals("Undergraduate student, studying Accounting", withCourse.details().gradeLevel)
         assertEquals("", withCourse.details().system)
+    }
+
+    @Test
+    fun `a level after school with no course is written as the web writes it`() {
+        assertEquals("Graduate student", afterSchoolDescriptor("graduate", "  "))
     }
 
     @Test

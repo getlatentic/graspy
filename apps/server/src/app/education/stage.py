@@ -12,8 +12,22 @@ from .model import Level
 from .route import named
 
 # As the apps write a class after school: "Undergraduate student, studying
-# Accounting" (afterSchoolDescriptor on the web and on Android).
-AFTER_SCHOOL_PREFIXES = ("Undergraduate student, ", "Graduate student, ")
+# Accounting", or "Undergraduate student" alone for a learner who came with a
+# goal of their own (afterSchoolDescriptor on the web and on Android).
+AFTER_SCHOOL_STUDENTS = ("Undergraduate student", "Graduate student")
+AFTER_SCHOOL_PREFIXES = tuple(f"{student}, " for student in AFTER_SCHOOL_STUDENTS)
+
+
+def after_school_descriptor(level: str, course: str) -> str:
+    """The class of a level after school as the apps write it, with the course when there is one."""
+    who = f"{level} student"
+    return f"{who}, studying {course}" if course else who
+
+
+def is_after_school(grade_level: str) -> bool:
+    return grade_level in AFTER_SCHOOL_STUDENTS or grade_level.startswith(
+        AFTER_SCHOOL_PREFIXES
+    )
 
 
 class Stage(StrEnum):
@@ -84,7 +98,7 @@ def stage_of(grade_level: str | None) -> LearnerStage | None:
     the apps write it; None for a class the catalogue does not hold."""
     if not grade_level:
         return None
-    if grade_level.startswith(AFTER_SCHOOL_PREFIXES):
+    if is_after_school(grade_level):
         return LearnerStage(Stage.AFTER_SCHOOL, None)
     found = named(grade_level)
     if found is None:

@@ -82,3 +82,19 @@ async def test_a_translation_of_the_wrong_length_keeps_the_original():
 async def test_a_path_with_no_steps_is_an_error():
     with pytest.raises(ValueError):
         await plan([plan_answer("Real analysis")])
+
+
+async def test_what_the_learner_knows_of_the_goal_reaches_the_planner():
+    lm, context = stand_in([plan_answer("Rust", ("Ownership", "Undergraduate"))])
+    with context:
+        await LearningPathService().plan_path(
+            "Nigeria", "English", "Undergraduate student", "Rust", known="rusty"
+        )
+
+    assert inputs(lm, 0)["known"] == "rusty"
+
+
+async def test_a_learner_who_said_nothing_of_what_they_know_sends_it_empty():
+    _, lm = await plan([plan_answer("Real analysis", ("Limits", "SS 3"))])
+
+    assert inputs(lm, 0)["known"] == ""

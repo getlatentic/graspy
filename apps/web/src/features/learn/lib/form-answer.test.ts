@@ -7,7 +7,6 @@ describe("the answer of the About you form", () => {
     expect(formAnswerOf(answer.text)).toEqual({
       country: answer.country,
       code: answer.code,
-      language: answer.languageCode ?? "",
       className: answer.className,
       course: answer.course,
     });
@@ -22,22 +21,9 @@ describe("the answer of the About you form", () => {
       formAnswerMeta({
         country: "Nigeria",
         code: "NG",
-        language: "",
         className: "Undergraduate",
         course: "Law",
       }),
     ).toEqual({ country: "NG", className: "Undergraduate", course: "Law" });
-  });
-
-  it("tells the form the language the learner chose", () => {
-    expect(
-      formAnswerMeta({
-        country: "Nigeria",
-        code: "NG",
-        language: "yo",
-        className: "SS 3",
-        course: "",
-      }),
-    ).toEqual({ country: "NG", className: "SS 3", course: "", language: "yo" });
   });
 });

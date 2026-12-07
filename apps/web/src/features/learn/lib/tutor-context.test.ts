@@ -42,14 +42,6 @@ describe("scopeContext", () => {
     expect(sent.subjects).toBeUndefined();
   });
 
-  it("sends the language the form starts on: the one asked for in the chat, else the plan's saved one for a signed-in learner, else the device's", () => {
-    const general = { kind: "general", planId: "plan-1" } as const;
-    const asked = { ...curriculum, lessonLanguage: "Hausa" };
-
-    expect(scopeContext(asked, general).formLanguage).toBe("Hausa");
-    expect(scopeContext(curriculum, general).formLanguage).toBe("English");
-  });
-
   it("sends the language the learner asked for in place of the plan's own", () => {
     const general = { kind: "general", planId: "plan-1" } as const;
     const asked = { ...curriculum, lessonLanguage: "Hausa" };
@@ -88,7 +80,6 @@ describe("scopeContext", () => {
       country: "Nigeria",
       language: "Yoruba",
       planLanguage: "Yoruba",
-      formLanguage: "English",
       gradeLevel: "JSS 1",
       planId: "plan-1",
       subject: "Mathematics",

@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 
 from ..education.route import ClassAsk
-from ..education.stage import AFTER_SCHOOL_PREFIXES
+from ..education.stage import is_after_school
 from ..learner.route import learns_by_voice
 from .app_written import is_form_answer
 from .cards import (
@@ -70,7 +70,7 @@ SHOWN = (
 
 
 def _past_school(grade_level: str) -> bool:
-    return grade_level in AFTER_SCHOOL or grade_level.startswith(AFTER_SCHOOL_PREFIXES)
+    return grade_level in AFTER_SCHOOL or is_after_school(grade_level)
 
 
 async def _refused_for(

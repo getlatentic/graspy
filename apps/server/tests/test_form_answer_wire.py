@@ -21,8 +21,6 @@ def test_the_server_reads_the_code_class_and_course(answer):
     assert match["code"] == answer["code"]
     assert match["class"] == answer["className"]
     assert (match["course"] or "") == answer["course"]
-    assert (match["language"] or "") == answer.get("languageCode", "")
-    assert (match["was"] or "") == answer.get("languageWas", "")
 
 
 @pytest.mark.parametrize("text", FIXTURE["notAnswers"])
