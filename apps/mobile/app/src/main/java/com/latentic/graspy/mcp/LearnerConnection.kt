@@ -6,6 +6,8 @@ import com.latentic.graspy.lesson.LessonServer
 import com.latentic.graspy.lesson.OfflineLessons
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.HttpUrl
 
@@ -22,7 +24,7 @@ class LearnerConnection(
     stillLearning: () -> Boolean,
 ) : ViewServer {
     private val mcp = McpClient(calls, endpoint)
-    private val outbox = McpOutbox(database.keptCallDao(), ownerId, mcp::callTool, stillLearning, { keep -> database.withTransaction { keep() } })
+    private val outbox = McpOutbox(database.keptCallDao(), ownerId, { name, arguments -> mcp.callTool(name, arguments) }, stillLearning, { keep -> database.withTransaction { keep() } })
     private val views = OfflineViews(database.keptViewDao(), mcp::view, keeper)
 
     val lessons = OfflineLessons(
@@ -52,6 +54,9 @@ class LearnerConnection(
     override suspend fun view(uri: String): UiView = views.view(uri)
 
     override suspend fun call(name: String, arguments: JsonObject): JsonObject = outbox.callOrKeep(name, arguments)
+
+    override suspend fun answer(name: String, arguments: JsonObject, learner: JsonObject): JsonObject =
+        mcp.callTool(name, arguments, buildJsonObject { put("learner", learner) })
 
     /** A call that only reads: never kept to send later, so without a connection it fails. */
     suspend fun read(name: String, arguments: JsonObject): JsonObject = mcp.callTool(name, arguments)

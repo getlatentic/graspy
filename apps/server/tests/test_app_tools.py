@@ -111,6 +111,15 @@ def test_past_the_cap_the_newest_calls_are_kept_so_the_messages_own_answer_is_ne
     assert details_in(calls, NEW) is not None
 
 
+def test_calls_that_are_not_valid_push_out_no_valid_one():
+    answer = view_call(ANSWER_DETAILS, details_arguments("NG", "SS 3"))
+    junk = [call(name="no_such_tool"), call(method="tools/list"), {"method": 1}]
+
+    calls = app_calls(parts(answer, *junk * 10))
+
+    assert [c.name for c in calls] == [ANSWER_DETAILS]
+
+
 def test_a_cards_answer_is_never_told_from_the_raw_call():
     [answer] = app_calls(
         parts(view_call(ANSWER_DETAILS, details_arguments("NG", "SS 3")))

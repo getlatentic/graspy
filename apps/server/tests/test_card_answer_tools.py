@@ -72,6 +72,60 @@ async def test_the_refusal_says_what_to_change(app):
     assert language.content[0].text == NOT_A_LANGUAGE
 
 
+def answer_in(code: str, name: str, started_on: str) -> dict:
+    return {
+        "country": "NG",
+        "className": "SS 3",
+        "language": {"code": code, "name": name},
+        "startedOn": started_on,
+    }
+
+
+@pytest.mark.parametrize(
+    ("learner", "arguments", "saved"),
+    [
+        # The plan's own language, which the form offers beside the lesson languages.
+        ({"planLanguage": "Spanish"}, answer_in("es", "Spanish", "en"), "es"),
+        # The device's locale, which lessons cannot be asked in, passed through as the start.
+        ({"formLanguage": "Swahili"}, answer_in("sw", "Swahili", "sw"), "sw"),
+        # The learner's saved language picked back after a language was asked for in the chat.
+        (
+            {"formLanguage": "Yoruba", "planLanguage": "French"},
+            answer_in("fr", "French", "yo"),
+            "fr",
+        ),
+    ],
+    ids=["plan-language", "device-locale", "saved-language-picked-back"],
+)
+async def test_a_language_the_learners_form_offered_is_taken_with_their_context(
+    app, learner, arguments, saved
+):
+    async with connected(app) as client:
+        result = await client.call_tool(
+            "answer_details", arguments, meta={"learner": learner}
+        )
+
+    assert not result.is_error, result.content[0].text
+    assert result.structured_content["language"] == saved
+
+
+async def test_a_language_the_learners_form_never_offered_is_refused_with_their_context(
+    app,
+):
+    async with connected(app) as client:
+        crafted = await client.call_tool(
+            "answer_details",
+            answer_in("de", "German", "en"),
+            meta={"learner": {"planLanguage": "Spanish"}},
+        )
+        without = await client.call_tool(
+            "answer_details", answer_in("es", "Spanish", "en")
+        )
+
+    assert crafted.is_error and crafted.content[0].text == NOT_A_LANGUAGE
+    assert without.is_error and without.content[0].text == NOT_A_LANGUAGE
+
+
 @pytest.mark.parametrize(
     "arguments",
     [

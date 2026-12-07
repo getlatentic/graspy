@@ -3,6 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
+from app.agent.cards import PathChoice, PathStep, PlannedPath
 from app.agent.context import LearnerContext, SubjectRef
 from app.agent.path_answer import (
     MAX_STEPS,
@@ -127,22 +128,49 @@ def test_a_course_named_twice_in_one_answer_is_added_once():
     assert [p.subject for p in added.paths] == ["Chess"]
 
 
-def test_answers_merged_keep_each_course_once_as_it_was_chosen_last():
-    first = chose(("Chess", ["Openings"]), ("Go", ["Ko"]))
-    later = chose(("chess", ["Endings"]))
+def card(*courses: tuple[str, list[str]]) -> str:
+    """A path card as the conversation keeps it."""
+    return PathChoice(
+        paths=[
+            PlannedPath(
+                subject=name,
+                goal=name,
+                steps=[PathStep(title=t, level="Beginner") for t in topics],
+            )
+            for name, topics in courses
+        ]
+    ).describe()
 
-    answer = merged([first, later])
 
+GAMES = card(("Chess", ["Openings", "Endings"]), ("Go", ["Ko"]))
+CHESS_AGAIN = card(("Chess", ["Openings", "Endings", "Tactics"]))
+
+
+def topics_of(answer: PathAnswer | None) -> list[tuple[str, list[str]]]:
     assert answer is not None
-    assert [(c.subject, [s.title for s in c.steps]) for c in answer.courses] == [
-        ("chess", ["Endings"]),
+    return [(c.subject, [s.title for s in c.steps]) for c in answer.courses]
+
+
+def test_the_newest_answer_to_a_card_replaces_its_earlier_ones_whole():
+    first = chose(("Chess", ["Openings"]), ("Go", ["Ko"]))
+    later = chose(("Chess", ["Endings"]))
+
+    assert topics_of(merged([first, later], [GAMES])) == [("Chess", ["Endings"])]
+
+
+def test_answers_to_different_cards_keep_each_course_once_as_it_was_chosen_last():
+    first = chose(("Chess", ["Openings"]), ("Go", ["Ko"]))
+    later = chose(("chess", ["Tactics"]))
+
+    assert topics_of(merged([first, later], [GAMES, CHESS_AGAIN])) == [
+        ("chess", ["Tactics"]),
         ("Go", ["Ko"]),
     ]
 
 
 def test_no_answers_merge_into_none():
-    assert merged([]) is None
-    assert merged([PathAnswer(courses=[])]) is None
+    assert merged([], [GAMES]) is None
+    assert merged([PathAnswer(courses=[])], [GAMES]) is None
 
 
 def test_a_slug_the_plan_holds_is_not_taken_again_but_numbered():

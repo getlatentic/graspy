@@ -94,14 +94,6 @@ class McpOutboxTest {
     }
 
     @Test
-    fun `a card answer is never kept, and offline the view is told it failed`() {
-        for (tool in listOf(ANSWER_DETAILS, ANSWER_PATH)) {
-            assertThrows(IOException::class.java) { runBlocking { outbox.callOrKeep(tool, JsonObject(emptyMap())) } }
-        }
-        assertEquals(0, dao.rows.size)
-    }
-
-    @Test
     fun `what was kept waits while the server does not take it, and goes once it does`() = runBlocking {
         outbox.callOrKeep("first", JsonObject(emptyMap()))
         listOf(SessionRefusal("graspy did not issue a session"), McpRefusal("tools/call failed: HTTP 429", aboutTheCall = false)).forEach {

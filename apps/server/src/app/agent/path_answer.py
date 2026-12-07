@@ -88,11 +88,25 @@ def _cleaned(course: ChosenCourse) -> tuple[str, list[PathStep]]:
     return clean_title(course.subject, MAX_GOAL), [step for step in steps if step.title]
 
 
-def merged(answers: list[PathAnswer]) -> PathAnswer | None:
-    """One answer of several, as from a message whose turn failed and the one after it: a course
-    chosen again is the later choice, in the place it was first chosen."""
-    latest: dict[str, ChosenCourse] = {}
+def _card_of(answer: PathAnswer, shown: list[dict[str, set[str]]]) -> int:
+    """The last path card that showed every course of the answer; -1 when none did."""
+    names = {course.subject.casefold() for course in answer.courses}
+    return next(
+        (i for i in reversed(range(len(shown))) if names <= shown[i].keys()), -1
+    )
+
+
+def merged(answers: list[PathAnswer], cards: list[str]) -> PathAnswer | None:
+    """One answer of several, as from a message whose turn failed and the one after it. The newest
+    answer to a path card replaces that card's earlier answers whole, so what the learner unticked
+    since is not added; across cards, a course chosen again is the later choice, in the place it was
+    first chosen."""
+    shown = [_card_topics(card) for card in cards]
+    newest: dict[int, PathAnswer] = {}
     for answer in answers:
+        newest[_card_of(answer, shown)] = answer
+    latest: dict[str, ChosenCourse] = {}
+    for answer in newest.values():
         for course in answer.courses:
             latest[course.subject.casefold()] = course
     courses = list(latest.values())[:MAX_PATH_GOALS]
@@ -151,21 +165,29 @@ PATH_TOOL = AppTool(
 SHOWN_STEP = re.compile(r"^\d+\. (?P<title>.+) \([^()]*\)$")
 
 
+def _card_topics(card: str) -> dict[str, set[str]]:
+    """The topics of each course a path card showed, as it was described to the tutor (cards.py's
+    PathChoice.describe), by course; nothing for any other card."""
+    shown: dict[str, set[str]] = {}
+    if not card.startswith(PATH_DESCRIPTION):
+        return shown
+    course = ""
+    for line in card.splitlines()[1:]:
+        step = SHOWN_STEP.match(line)
+        if step and course:
+            shown[course].add(step["title"].casefold())
+        elif line.endswith(":"):
+            course = line[:-1].casefold()
+            shown.setdefault(course, set())
+    return shown
+
+
 def _shown_topics(cards: list[str]) -> dict[str, set[str]]:
-    """The topics of each course the path cards among these cards showed, as they were described
-    to the tutor (cards.py's PathChoice.describe), by course."""
+    """The topics of each course the path cards among these cards showed, by course."""
     shown: dict[str, set[str]] = {}
     for card in cards:
-        if not card.startswith(PATH_DESCRIPTION):
-            continue
-        course = ""
-        for line in card.splitlines()[1:]:
-            step = SHOWN_STEP.match(line)
-            if step and course:
-                shown[course].add(step["title"].casefold())
-            elif line.endswith(":"):
-                course = line[:-1].casefold()
-                shown.setdefault(course, set())
+        for course, topics in _card_topics(card).items():
+            shown.setdefault(course, set()).update(topics)
     return shown
 
 

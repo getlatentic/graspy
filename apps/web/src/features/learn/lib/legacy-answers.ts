@@ -15,17 +15,49 @@ const hasCalls = (message: ChatMessage): boolean =>
 const FORM_ANSWER =
   /^Country: .+? \((?<code>[A-Z]{2})\)\. (?:Language: .+? \((?<language>[^(),]{2,80})(?:, was [^()]{2,80})?\)\. )?Class: (?<className>.+?)(?:\. Course: (?<course>.+))?\.$/;
 
-/** The form's answer a message kept from before the form answered by a call wrote. */
-export function legacyFormAnswerOf(message: ChatMessage): AnsweredMeta | null {
+/** What of the form a card shows, as the server sent it (cards.py's AboutYou). */
+interface FormShown {
+  countries?: string[];
+  classLists?: string[][];
+  classListOf?: Record<string, number>;
+  afterSchool?: string[];
+  languages?: { code: string }[];
+}
+
+/** Whether the form `card` showed offered this answer: its country, a class of that country, a
+ * course after school, and a language it listed. */
+function offeredOn(answer: AnsweredMeta, card: ChatMessage): boolean {
+  const form = card.metadata?.card?.toolResult.structuredContent as
+    FormShown | undefined;
+  const country = String(answer.country);
+  const className = String(answer.className);
+  if (!form?.countries?.includes(country)) return false;
+  const after = form.afterSchool?.includes(className) ?? false;
+  const classes = form.classLists?.[form.classListOf?.[country] ?? -1] ?? [];
+  if (after ? answer.course === "" : !classes.includes(className)) return false;
+  const languages = form.languages ?? [];
+  return (
+    answer.language === undefined ||
+    languages.some((offered) => offered.code === answer.language)
+  );
+}
+
+/** The form's answer a message kept from before the form answered by a call wrote, read only when
+ * the form `card` it answers offered it, so words a learner typed that look like one stay theirs. */
+export function legacyFormAnswerOf(
+  message: ChatMessage,
+  card: ChatMessage,
+): AnsweredMeta | null {
   if (hasCalls(message)) return null;
   const found = FORM_ANSWER.exec(message.content.trim())?.groups;
   if (!found) return null;
-  return {
+  const answer = {
     country: found.code,
     className: found.className,
     course: found.course ?? "",
     ...(found.language ? { language: found.language } : {}),
   };
+  return offeredOn(answer, card) ? answer : null;
 }
 
 const PATH_HEAD = "Add to my plan:";

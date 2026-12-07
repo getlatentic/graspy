@@ -17,8 +17,8 @@ import {
 } from "./subject-answer";
 
 const READERS: Readonly<Record<string, CardReader>> = {
-  [DETAILS_UI]: (message) =>
-    formAnswerOf(message) ?? legacyFormAnswerOf(message),
+  [DETAILS_UI]: (message, card) =>
+    formAnswerOf(message) ?? legacyFormAnswerOf(message, card),
   [SUBJECTS_UI]: ({ content }) => {
     const goal = subjectAnswerOf(content);
     return goal ? subjectAnswerMeta(goal) : null;

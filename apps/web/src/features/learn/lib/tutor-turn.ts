@@ -17,11 +17,7 @@ import {
   type ThreadScope,
 } from "@/lib/chat-db";
 import type { MessageStore } from "./message-store";
-import {
-  ANSWER_PATH,
-  answeringCallsOf,
-  callsToSend,
-} from "./answering-calls";
+import { ANSWER_PATH, answeringCallsOf, callsToSend } from "./answering-calls";
 import { PlanChanges, PlanChangeUnconfirmed } from "./plan-changes";
 import type { Translate } from "@/lib/i18n-context";
 
@@ -126,34 +122,57 @@ interface Unanswered {
   calls: AppCallRequest[];
 }
 
-/** Questions whose turns failed, so the tutor never read them. A note the app wrote is not an
- * answer: it can come before the tutor's reply. A path the learner chose that the app has already
- * added, as its note says, is not asked again. */
+const isReply = (message: ChatMessage) =>
+  message.sender === "ai" &&
+  message.type !== "error" &&
+  message.type !== "complete";
+
+/** A reply the turn completed: one that stopped or failed part way was streaming when it ended. */
+const isCompletedReply = (message: ChatMessage) =>
+  isReply(message) && !message.metadata?.stopped;
+
+/** What the tutor never read or never finished answering, after the last reply of the right kind:
+ * a question is read once any reply follows it, an answer is saved only once a reply completes.
+ * A note the app wrote is no reply: it can come before the tutor's. A path the learner chose that
+ * the app has already added, as a note after it says, is not sent again, nor its words; the
+ * message's other answers are. */
 export function unansweredIn(
   messages: readonly ChatMessage[],
   asking?: ChatMessage,
 ): Unanswered {
-  const answered = messages.findLastIndex(
-    (message) =>
-      message.sender === "ai" &&
-      message.type !== "error" &&
-      message.type !== "complete",
-  );
-  const since = messages.slice(answered + 1);
-  const missed = since.filter(
-    (message, index) =>
-      message.sender === "user" &&
-      message.id !== asking?.id &&
-      !(addsPath(message) && since[index + 1]?.type === "complete"),
-  );
+  const learnersAfter = (isAnswer: (message: ChatMessage) => boolean) => {
+    const since = messages.slice(messages.findLastIndex(isAnswer) + 1);
+    return since.flatMap((message, index) =>
+      message.sender === "user" && message.id !== asking?.id
+        ? [{ message, added: pathAdded(since, index) }]
+        : [],
+    );
+  };
   return {
-    texts: missed.map((message) => message.content),
-    calls: missed.flatMap(answeringCallsOf),
+    texts: learnersAfter(isReply)
+      .filter(({ added }) => !added)
+      .map(({ message }) => message.content),
+    calls: learnersAfter(isCompletedReply).flatMap(({ message, added }) =>
+      answeringCallsOf(message).filter(
+        (call) => !(added && call.params.name === ANSWER_PATH),
+      ),
+    ),
   };
 }
 
-const addsPath = (message: ChatMessage) =>
-  answeringCallsOf(message).some((call) => call.params.name === ANSWER_PATH);
+/** Whether the learner's message at `index` chose a path and the app noted it added, before their
+ * next message. */
+function pathAdded(since: readonly ChatMessage[], index: number): boolean {
+  if (
+    !answeringCallsOf(since[index]).some((c) => c.params.name === ANSWER_PATH)
+  )
+    return false;
+  const rest = since.slice(index + 1);
+  const next = rest.findIndex((message) => message.sender === "user");
+  return (next < 0 ? rest : rest.slice(0, next)).some(
+    (message) => message.type === "complete",
+  );
+}
 
 function questionOf(threadId: string, request: TurnRequest): NewChatMessage {
   return {
@@ -210,7 +229,8 @@ async function failed(
     return;
   }
   console.error("Tutor response failed:", error);
-  await shown?.finish(null, {});
+  // What streamed before the failure is kept as stopped: it is not a reply the turn completed.
+  await shown?.finish(null, { stopped: true });
   if (!shown) return;
   await store.addMessage(
     {

@@ -2,6 +2,7 @@ import { useCallback, useRef } from "react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { onceForAnswers } from "@/features/haptics/lib/answer-cue";
 import { haptics } from "@/features/haptics/lib/haptics";
+import type { LearnerContext } from "@/lib/a2a/client";
 import { appCall, type AppCallRequest } from "@/lib/a2a/request-data";
 import type { ChatMessage } from "@/lib/chat-db";
 import { callOrKeep } from "@/lib/mcp/outbox";
@@ -21,6 +22,9 @@ interface AppHostDeps {
   keepContext?: (threadId: string, messageId: string, text: string) => void;
   /** Where a card's button takes the learner, when it names a place in the app. */
   open?: (url: string) => void;
+  /** The learner as the conversation's turns describe them, which the server checks a card's
+   * answer against as the turn will. */
+  learner: () => LearnerContext;
   /** Calls a card's answering tool on the server. */
   callAnswer?: typeof callAppTool;
 }
@@ -50,6 +54,7 @@ export function useAppHost({
   keepViewCalls,
   keepContext,
   open,
+  learner,
   callAnswer = callAppTool,
 }: AppHostDeps) {
   const pending = useRef<AppCallRequest[]>([]);
@@ -62,7 +67,9 @@ export function useAppHost({
       return {
         callTool: (name, args) => {
           if (!isAnsweringTool(name)) return callOrKeep(name, args);
-          return answerable ? callAnswer(name, args) : Promise.resolve(NOT_NOW);
+          return answerable
+            ? callAnswer(name, args, undefined, { learner: learner() })
+            : Promise.resolve(NOT_NOW);
         },
         // Felt as the tap arrives, graded here as the card grades it. A card sends
         // its answers again with the message, and one kept on the message came
@@ -103,6 +110,15 @@ export function useAppHost({
         open,
       };
     },
-    [ask, busy, callAnswer, keepContext, keepViewCalls, lastMessageId, open],
+    [
+      ask,
+      busy,
+      callAnswer,
+      keepContext,
+      keepViewCalls,
+      lastMessageId,
+      learner,
+      open,
+    ],
   );
 }

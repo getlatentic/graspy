@@ -10,10 +10,10 @@ interface Kept {
   seq: number;
 }
 
-/** What a send takes of the cards' contexts: the text, and how far it reaches. */
+/** What a send takes of the cards' contexts: the text, and the update of each card it holds. */
 export interface PendingContext {
   text: string;
-  upTo: number;
+  taken: ReadonlyMap<string, number>;
 }
 
 /** What the chat's cards last asked to keep in the tutor's context (ui/update-model-context), by
@@ -34,26 +34,27 @@ export class ModelContexts {
     }
   };
 
-  /** The thread's cards' contexts, the latest last, as one text the server takes whole. */
+  /** The thread's cards' contexts, the latest last, as one text the server takes whole. The
+   * oldest that do not fit wait for a later send. */
   readonly pending = (threadId: string): PendingContext => {
-    const kept = [...this.byCard.values()].filter(
-      (entry) => entry.threadId === threadId,
+    const kept = [...this.byCard].filter(
+      ([, entry]) => entry.threadId === threadId,
     );
     let text = "";
-    for (const entry of kept.reverse()) {
+    const taken = new Map<string, number>();
+    for (const [cardId, entry] of kept.reverse()) {
       const next = text ? `${entry.text}\n\n${text}` : entry.text;
       if (next.length > MAX_CONTEXT) break;
       text = next;
+      taken.set(cardId, entry.seq);
     }
-    return { text, upTo: this.seq };
+    return { text, taken };
   };
 
-  /** Forgets what a send took of the thread's contexts; an update made since stays. */
-  readonly sent = (threadId: string, { upTo }: PendingContext): void => {
-    for (const [cardId, entry] of this.byCard) {
-      if (entry.threadId === threadId && entry.seq <= upTo) {
-        this.byCard.delete(cardId);
-      }
+  /** Forgets what a send took; a card's update made since, and what did not fit, stay. */
+  readonly sent = ({ taken }: PendingContext): void => {
+    for (const [cardId, seq] of taken) {
+      if (this.byCard.get(cardId)?.seq === seq) this.byCard.delete(cardId);
     }
   };
 }

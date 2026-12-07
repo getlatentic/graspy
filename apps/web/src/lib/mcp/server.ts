@@ -165,15 +165,21 @@ export async function reachServer(pin?: ServerPin): Promise<void> {
   await server(pin);
 }
 
-/** Calls a view's tool, for the learner `pin` holds when given. */
+/** Calls a view's tool, for the learner `pin` holds when given, with `meta` beside it (MCP's
+ * `_meta`) when given. */
 export async function callAppTool(
   name: string,
   args: Record<string, unknown>,
   pin?: ServerPin,
+  meta?: Record<string, unknown>,
 ): Promise<CallToolResult> {
   const { client, appTools } = await server(pin);
   if (!appTools.has(name)) throw new NotForViews(name);
-  return (await client.callTool({ name, arguments: args })) as CallToolResult;
+  return (await client.callTool({
+    name,
+    arguments: args,
+    ...(meta ? { _meta: meta } : {}),
+  })) as CallToolResult;
 }
 
 /** The view `name`'s result is shown in. */

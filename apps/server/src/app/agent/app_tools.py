@@ -23,8 +23,11 @@ logger = logging.getLogger(__name__)
 PART_KEY = "appCalls"
 TOOLS_CALL = "tools/call"
 # A tap sends one or two; an answer whose turn failed rides with the next message. The app puts a
-# message's own answer last, so the newest calls are the ones kept.
+# message's own answer last, so the newest valid calls are the ones kept.
 MAX_CALLS = 5
+# How many of the newest requests are read for those: a call that is not valid takes no place among
+# the five, and the work stays bounded whatever the app sends.
+MAX_READ = 50
 
 
 APP_TOOLS: dict[str, AppTool] = {
@@ -72,8 +75,8 @@ def app_calls(parts: Iterable[Mapping[str, Any]]) -> list[AppCall]:
     for part in parts:
         data = part.get("data")
         if isinstance(data, Mapping) and isinstance(data.get(PART_KEY), list):
-            calls = (_call(request) for request in data[PART_KEY][-MAX_CALLS:])
-            return [call for call in calls if call is not None]
+            calls = (_call(request) for request in data[PART_KEY][-MAX_READ:])
+            return [call for call in calls if call is not None][-MAX_CALLS:]
     return []
 
 

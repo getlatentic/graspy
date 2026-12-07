@@ -20,7 +20,7 @@ describe("what the cards keep in the tutor's context", () => {
     const taken = contexts.pending(T);
     contexts.keep(T, "b", "B, while the turn ran.");
 
-    contexts.sent(T, taken);
+    contexts.sent(taken);
 
     expect(contexts.pending(T).text).toBe("B, while the turn ran.");
   });
@@ -40,7 +40,7 @@ describe("what the cards keep in the tutor's context", () => {
     contexts.keep("thread-2", "b", "B.");
 
     expect(contexts.pending(T).text).toBe("A.");
-    contexts.sent(T, contexts.pending(T));
+    contexts.sent(contexts.pending(T));
     expect(contexts.pending("thread-2").text).toBe("B.");
   });
 
@@ -66,6 +66,28 @@ describe("what the cards keep in the tutor's context", () => {
     contexts.keep(T, "b", half);
 
     expect(contexts.pending(T).text).toBe(half);
+  });
+
+  it("keeps what did not fit until a later send takes it", () => {
+    const contexts = new ModelContexts();
+    const half = "x".repeat(MAX_CONTEXT / 2);
+    contexts.keep(T, "a", `a${half}`);
+    contexts.keep(T, "b", half);
+
+    contexts.sent(contexts.pending(T));
+
+    expect(contexts.pending(T).text).toBe(`a${half}`);
+  });
+
+  it("keeps a card updated again while the send ran", () => {
+    const contexts = new ModelContexts();
+    contexts.keep(T, "a", "A.");
+    const taken = contexts.pending(T);
+    contexts.keep(T, "a", "A, later.");
+
+    contexts.sent(taken);
+
+    expect(contexts.pending(T).text).toBe("A, later.");
   });
 
   it("keeps the eight latest cards", () => {

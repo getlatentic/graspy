@@ -32,7 +32,7 @@ from .details import (
     preselected,
     stages_of,
 )
-from .details_answer import DetailsAnswer, details_of
+from .details_answer import DetailsAnswer, details_of, form_offers
 from .form_language import offered, starting_language
 from .language import LanguageNow
 from .memory import Exchange
@@ -167,13 +167,13 @@ def ask_about_you_tool(
 
 def details_in(calls: list[AppCall], context: LearnerContext) -> SetDetails | None:
     """The details the learner's last answer on the form makes, read again from the view's call with
-    the turn's own context: none for a learner whose details are kept, whose plan was written for
-    what they said before, and none for a language the learner's form did not offer."""
+    the turn's own context and checked as the tool checked it (`form_offers`): none for a learner
+    whose details are kept, whose plan was written for what they said before, and none for a
+    language the learner's form did not offer."""
     answers = [c.arguments for c in calls if isinstance(c.arguments, DetailsAnswer)]
     if not answers or kept(context):
         return None
-    form_offered = offered(starting_language(context), context)
-    saved = details_of(answers[-1], frozenset(option.code for option in form_offered))
+    saved = details_of(answers[-1], form_offers(answers[-1], context))
     return None if isinstance(saved, str) else saved
 
 
@@ -239,12 +239,22 @@ def forms_shown(earlier: list[Exchange]) -> int:
     return max(held, earlier[-1].get("forms", 0) if earlier else 0)
 
 
-def form_due(earlier: list[Exchange]) -> bool:
+def form_refused(
+    calls: list[AppCall], context: LearnerContext, saved: SetDetails | None
+) -> bool:
+    """Whether the learner answered a form and the turn saved nothing of it, for a learner whose
+    details are not kept: the form they answered is not answered, and they are given it again."""
+    answered = any(isinstance(call.arguments, DetailsAnswer) for call in calls)
+    return answered and saved is None and not kept(context)
+
+
+def form_due(earlier: list[Exchange], refused: bool = False) -> bool:
     """Whether the form is owed after these earlier exchanges (not the turn's own run before it was
-    retried). It is owed until the class is saved, but never twice in a row and no more than
-    MAX_FORMS times in all, after which the tutor asks in words. Never left to the model, so a
-    learner is not left with a reply and nothing to tap."""
+    retried). It is owed until the class is saved, but never twice in a row, unless the turn refused
+    the answer to the last (`refused`), and no more than MAX_FORMS times in all, after which the
+    tutor asks in words. Never left to the model, so a learner is not left with a reply and nothing
+    to tap."""
     just_asked = bool(earlier) and earlier[-1].get("card", "").startswith(
         FORM_DESCRIPTION
     )
-    return not just_asked and forms_shown(earlier) < MAX_FORMS
+    return (refused or not just_asked) and forms_shown(earlier) < MAX_FORMS

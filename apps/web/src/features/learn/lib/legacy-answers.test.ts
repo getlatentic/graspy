@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@/lib/chat-db";
+import { FORM_SHOWN } from "./form-shown.fixture";
 import { legacyFormAnswerOf, legacyPathCoursesOf } from "./legacy-answers";
 
 const kept = (content: string): ChatMessage => ({
@@ -10,6 +11,24 @@ const kept = (content: string): ChatMessage => ({
   content,
   timestamp: 1,
 });
+
+/** The About you card the kept answer follows. */
+const FORM: ChatMessage = {
+  id: "c",
+  threadId: "t",
+  type: "system",
+  sender: "ai",
+  content: "Tell me about you.",
+  timestamp: 0,
+  metadata: {
+    card: {
+      resourceUri: "ui://graspy/details",
+      toolName: "ask_about_you",
+      toolInput: {},
+      toolResult: { content: [], structuredContent: FORM_SHOWN },
+    },
+  },
+};
 
 describe("a form's answer a conversation kept in words", () => {
   it.each([
@@ -23,18 +42,42 @@ describe("a form's answer a conversation kept in words", () => {
     ],
     [
       "Country: Nigeria (NG). Language: Hausa (ha, was yo). Class: Undergraduate. Course: Law.",
-      { country: "NG", className: "Undergraduate", course: "Law", language: "ha" },
+      {
+        country: "NG",
+        className: "Undergraduate",
+        course: "Law",
+        language: "ha",
+      },
     ],
   ])("reads %s", (content, answered) => {
-    expect(legacyFormAnswerOf(kept(content))).toEqual(answered);
+    expect(legacyFormAnswerOf(kept(content), FORM)).toEqual(answered);
   });
 
-  it.each(["Continue", "Country: Nigeria. Class: SS 3.", "I am in SS 3"])(
-    "is not %s",
-    (content) => {
-      expect(legacyFormAnswerOf(kept(content))).toBeNull();
-    },
-  );
+  it.each([
+    "Continue",
+    "Country: Nigeria. Class: SS 3.",
+    "I am in SS 3",
+    // Look-alikes the card never offered stay the learner's words.
+    "Country: Ghana (GH). Class: SS 3.",
+    "Country: Nigeria (NG). Class: Year 12.",
+    "Country: Nigeria (NG). Class: Undergraduate.",
+    "Country: Nigeria (NG). Language: Spanish (es). Class: SS 3.",
+  ])("is not %s", (content) => {
+    expect(legacyFormAnswerOf(kept(content), FORM)).toBeNull();
+  });
+
+  it("is never read after a card that is not the form", () => {
+    const other = {
+      ...FORM,
+      metadata: {
+        card: { ...FORM.metadata!.card!, toolResult: { content: [] } },
+      },
+    };
+
+    expect(
+      legacyFormAnswerOf(kept("Country: Nigeria (NG). Class: SS 3."), other),
+    ).toBeNull();
+  });
 });
 
 describe("a path card's answer a conversation kept in words", () => {
@@ -63,10 +106,11 @@ describe("a path card's answer a conversation kept in words", () => {
     ]);
   });
 
-  it.each(["Add to my plan (2)", "Add to my plan: chess", "Course: Chess\n- A | B"])(
-    "is not %s",
-    (content) => {
-      expect(legacyPathCoursesOf(kept(content))).toBeNull();
-    },
-  );
+  it.each([
+    "Add to my plan (2)",
+    "Add to my plan: chess",
+    "Course: Chess\n- A | B",
+  ])("is not %s", (content) => {
+    expect(legacyPathCoursesOf(kept(content))).toBeNull();
+  });
 });

@@ -28,18 +28,31 @@ fun callsToSend(own: List<JsonObject>, failedAnswers: List<JsonObject>): List<Js
 data class Unanswered(val texts: List<String> = emptyList(), val calls: List<JsonObject> = emptyList())
 
 /**
- * Questions whose turns failed, so the tutor never read them. The server saves a card's answer only with a
- * reply, so the next message carries those answers again. A note the app wrote is not an answer: it can come
- * before the tutor's reply. A path the learner chose that the app has already added, as its note says, is
- * not asked again. As the web reads them (lib/tutor-turn.ts).
+ * What the tutor never read or never finished answering, after the last reply of the right kind: a question is
+ * read once any reply follows it, an answer is saved only once a reply completes (one kept as stopped, after a
+ * stop or a failure, did not). A note the app wrote is no reply. A path the learner chose that the app has
+ * already added, as a note after it says, is not sent again, nor its words; the message's other answers are.
+ * As the web reads them (lib/tutor-turn.ts).
  */
 fun unansweredIn(messages: List<ChatMessage>): Unanswered {
-    val answered = messages.indexOfLast { it.kind == MessageKind.TUTOR }
-    val since = messages.drop(answered + 1)
-    val missed = since.filterIndexed { index, message ->
-        message.kind == MessageKind.LEARNER && !(addsPath(message) && since.getOrNull(index + 1)?.kind == MessageKind.DONE)
-    }
-    return Unanswered(missed.map { it.content }, missed.flatMap(::answeringCallsOf))
+    val texts = learnersAfter(messages) { it.kind == MessageKind.TUTOR }
+        .filterNot { (_, added) -> added }
+        .map { (message, _) -> message.content }
+    val calls = learnersAfter(messages) { it.kind == MessageKind.TUTOR && !it.metadata.stopped }
+        .flatMap { (message, added) -> answeringCallsOf(message).filterNot { added && it.toolName() == ANSWER_PATH } }
+    return Unanswered(texts, calls)
 }
 
-private fun addsPath(message: ChatMessage) = answeringCallsOf(message).any { it.toolName() == ANSWER_PATH }
+/** The learner's messages after the last reply [isReply] takes, each with whether the app noted its path added. */
+private fun learnersAfter(messages: List<ChatMessage>, isReply: (ChatMessage) -> Boolean): List<Pair<ChatMessage, Boolean>> {
+    val since = messages.drop(messages.indexOfLast(isReply) + 1)
+    return since.mapIndexedNotNull { index, message ->
+        if (message.kind == MessageKind.LEARNER) message to pathAdded(since, index) else null
+    }
+}
+
+/** Whether the learner's message at [index] chose a path and the app noted it added, before their next message. */
+private fun pathAdded(since: List<ChatMessage>, index: Int): Boolean {
+    if (answeringCallsOf(since[index]).none { it.toolName() == ANSWER_PATH }) return false
+    return since.drop(index + 1).takeWhile { it.kind != MessageKind.LEARNER }.any { it.kind == MessageKind.DONE }
+}

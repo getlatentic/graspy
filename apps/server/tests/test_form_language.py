@@ -114,13 +114,25 @@ def test_a_language_of_the_learners_own_plan_is_taken_under_its_own_name():
 
 @pytest.mark.parametrize(
     ("code", "name", "started"),
-    [("es", "Spanish", "es"), ("es", "Spanish", None), ("tamil", "Tamil", "tamil")],
-    ids=["known-claims-it-started-there", "known", "own-name-not-in-plan"],
+    [("es", "Spanish", "en"), ("es", "Spanish", None), ("tamil", "Tamil", "en")],
+    ids=["known", "known-no-start", "own-name-not-in-plan"],
 )
 def test_a_crafted_call_naming_a_language_the_learners_form_never_offered_saves_nothing(
     code, name, started
 ):
     assert answer(code, name, started_on=started) is None
+
+
+def test_the_language_a_form_started_on_is_taken_after_a_sign_in_changed_the_context():
+    """Shown signed out on the device's French; signed in since, the plan's Spanish is where a
+    form would start now. The card the learner answered started on French."""
+    signed_in = NEW.model_copy(
+        update={"plan_language": "Spanish", "form_language": "Spanish"}
+    )
+
+    saved = answer("fr", "French", started_on="fr", context=signed_in)
+
+    assert (saved.language_code, saved.language_changed) == ("fr", False)
 
 
 @pytest.mark.parametrize(

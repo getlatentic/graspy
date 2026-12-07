@@ -16,12 +16,20 @@ const answer = (key: string, over = {}) => ({
 
 function host(message: Partial<ChatMessage>) {
   const { result: hook } = renderHook(() =>
-    useAppHost({ busy: false, ask: vi.fn(), keepViewCalls: vi.fn() }),
+    useAppHost({
+      learner: LEARNER,
+      busy: false,
+      ask: vi.fn(),
+      keepViewCalls: vi.fn(),
+    }),
   );
   return hook.current(message as ChatMessage);
 }
 
 const felt = () => vi.spyOn(haptics, "trigger").mockImplementation(() => {});
+
+// What the conversation's turns say of the learner, which a card's answer is checked against.
+const LEARNER = () => ({ planLanguage: "Spanish" });
 
 describe("a chat card's answers", () => {
   it("are felt as the tap arrives, and not again when sent with the message", () => {
@@ -58,7 +66,13 @@ describe("a card's button to open a lesson", () => {
   it("is handed to the host's own way of going there, and to nothing else", () => {
     const open = vi.fn();
     const { result } = renderHook(() =>
-      useAppHost({ busy: false, ask: vi.fn(), keepViewCalls: vi.fn(), open }),
+      useAppHost({
+        learner: LEARNER,
+        busy: false,
+        ask: vi.fn(),
+        keepViewCalls: vi.fn(),
+        open,
+      }),
     );
 
     result.current({} as ChatMessage).open?.("/app/learn/maths/lesson/0");
@@ -79,7 +93,13 @@ describe("a choice card's tap", () => {
     lastMessageId?: string,
   ) => {
     const { result } = renderHook(() =>
-      useAppHost({ busy, lastMessageId, ask, keepViewCalls: vi.fn() }),
+      useAppHost({
+        learner: LEARNER,
+        busy,
+        lastMessageId,
+        ask,
+        keepViewCalls: vi.fn(),
+      }),
     );
     return result.current(message as ChatMessage);
   };
@@ -162,7 +182,14 @@ describe("a card's answer", () => {
     const keepViewCalls = vi.fn();
     const callAnswer = vi.fn(async () => CHECKED);
     const { result } = renderHook(() =>
-      useAppHost({ busy, lastMessageId, ask, keepViewCalls, callAnswer }),
+      useAppHost({
+        learner: LEARNER,
+        busy,
+        lastMessageId,
+        ask,
+        keepViewCalls,
+        callAnswer,
+      }),
     );
     return { ask, keepViewCalls, callAnswer, view: () => result.current(FORM) };
   }
@@ -171,7 +198,9 @@ describe("a card's answer", () => {
     const { callAnswer, view } = answering();
 
     expect(await view().callTool?.("answer_details", ARGS)).toBe(CHECKED);
-    expect(callAnswer).toHaveBeenCalledWith("answer_details", ARGS);
+    expect(callAnswer).toHaveBeenCalledWith("answer_details", ARGS, undefined, {
+      learner: LEARNER(),
+    });
   });
 
   it.each([
@@ -219,7 +248,13 @@ describe("a card's answer", () => {
     const ask = vi.fn();
     const { result, rerender } = renderHook(
       ({ busy }) =>
-        useAppHost({ busy, lastMessageId: "m3", ask, keepViewCalls: vi.fn() }),
+        useAppHost({
+          learner: LEARNER,
+          busy,
+          lastMessageId: "m3",
+          ask,
+          keepViewCalls: vi.fn(),
+        }),
       { initialProps: { busy: true } },
     );
     result.current(FORM).toolCalled("answer_details", ARGS, CHECKED);
@@ -237,6 +272,7 @@ describe("what a card keeps in the tutor's context", () => {
     const keepContext = vi.fn();
     const { result } = renderHook(() =>
       useAppHost({
+        learner: LEARNER,
         busy: false,
         ask: vi.fn(),
         keepViewCalls: vi.fn(),

@@ -20,8 +20,8 @@ class AnsweringCallsTest {
         })
     }
 
-    private fun message(kind: MessageKind, text: String, calls: List<JsonObject> = emptyList()) =
-        ChatMessage(text, "t", kind, text, 0, MessageMetadata(appCalls = calls))
+    private fun message(kind: MessageKind, text: String, calls: List<JsonObject> = emptyList(), stopped: Boolean = false) =
+        ChatMessage(text, "t", kind, text, 0, MessageMetadata(appCalls = calls, stopped = stopped))
 
     private val tap = call("answer_practice", 1)
     private val form = call(ANSWER_DETAILS, 2)
@@ -69,6 +69,35 @@ class AnsweringCallsTest {
 
         assertEquals(listOf("and chess?"), unanswered.texts)
         assertEquals(emptyList<JsonObject>(), unanswered.calls)
+    }
+
+    @Test
+    fun `an answer goes again when the connection dropped after the reply began, but not its words`() {
+        val messages = listOf(
+            message(MessageKind.TUTOR, "About you"),
+            message(MessageKind.LEARNER, "Continue", listOf(form)),
+            message(MessageKind.TUTOR, "Thanks, let me", stopped = true),
+            message(MessageKind.FAILED, "x"),
+        )
+
+        val unanswered = unansweredIn(messages)
+
+        assertEquals(emptyList<String>(), unanswered.texts)
+        assertEquals(listOf(form), unanswered.calls)
+    }
+
+    @Test
+    fun `a message whose path the app added keeps its form answer`() {
+        val messages = listOf(
+            message(MessageKind.TUTOR, "Which topics?"),
+            message(MessageKind.LEARNER, "Add to my plan (2)", listOf(path, form)),
+            message(MessageKind.DONE, "Added 2 topics"),
+        )
+
+        val unanswered = unansweredIn(messages)
+
+        assertEquals(emptyList<String>(), unanswered.texts)
+        assertEquals(listOf(form), unanswered.calls)
     }
 
     @Test

@@ -43,6 +43,9 @@ class LearnerViews internal constructor(
 
     override suspend fun call(name: String, arguments: JsonObject): JsonObject = connection.call(name, arguments)
 
+    override suspend fun answer(name: String, arguments: JsonObject, learner: JsonObject): JsonObject =
+        connection.answer(name, arguments, learner)
+
     override suspend fun openToolView(name: String, arguments: JsonObject): ViewCard = connection.openToolView(name, arguments)
 }
 

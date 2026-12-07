@@ -7,6 +7,7 @@ import { I18nContext } from "@/lib/i18n-context";
 import { answersIn } from "../lib/card-answers";
 import { groupTurns } from "../lib/chat-turns";
 import { PATH_UI } from "../lib/path-card";
+import { FORM_SHOWN } from "../lib/form-shown.fixture";
 
 vi.mock("../ui-apps/app-frame", () => ({
   AppFrame: ({
@@ -60,6 +61,8 @@ const pathAnswer = () =>
   });
 
 let n = 0;
+const DETAILS_UI = "ui://graspy/details";
+
 const message = (
   sender: "ai" | "user",
   content: string,
@@ -88,6 +91,9 @@ const message = (
                       ],
                     },
                   }
+                : {}),
+              ...(resourceUri === DETAILS_UI
+                ? { structuredContent: FORM_SHOWN }
                 : {}),
             },
           },

@@ -7,6 +7,7 @@ import { CHOICE_UI } from "./choice-card";
 import { DETAILS_UI } from "./form-answer";
 import { PATH_UI } from "./path-card";
 import { SUBJECTS_UI } from "./subject-answer";
+import { FORM_SHOWN } from "./form-shown.fixture";
 
 let n = 0;
 const message = (
@@ -199,7 +200,12 @@ describe("the choice card's answer", () => {
 
 describe("a message that is the learner's own words", () => {
   it.each([
-    ["the form's", DETAILS_UI, "Country: Nigeria (NG). Class: SS 3.", undefined],
+    [
+      "the form's",
+      DETAILS_UI,
+      "Country: Nigeria (NG). Class: SS 3.",
+      FORM_SHOWN,
+    ],
     [
       "a path card's",
       PATH_UI,

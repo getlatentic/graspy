@@ -31,7 +31,17 @@ class ModelContextsTest {
         contexts.keep("t1", "m1", "taken")
         val taken = contexts.pending("t1")
         contexts.keep("t1", "m2", "later")
-        contexts.sent("t1", taken)
+        contexts.sent(taken)
+
+        assertEquals("later", contexts.pending("t1").text)
+    }
+
+    @Test
+    fun `a card updated again while the send ran keeps its update`() {
+        contexts.keep("t1", "m1", "first")
+        val taken = contexts.pending("t1")
+        contexts.keep("t1", "m1", "later")
+        contexts.sent(taken)
 
         assertEquals("later", contexts.pending("t1").text)
     }
@@ -52,6 +62,8 @@ class ModelContextsTest {
         contexts.keep("t1", "m3", "new")
 
         assertEquals("$long\n\nnew", contexts.pending("t1").text)
+        contexts.sent(contexts.pending("t1"))
+        assertEquals("oldest", contexts.pending("t1").text)
 
         val many = ModelContexts()
         (1..9).forEach { many.keep("t", "m$it", "c$it") }

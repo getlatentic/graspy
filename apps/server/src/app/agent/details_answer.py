@@ -1,7 +1,7 @@
 """The About you form's answer: the tool its view calls with what the learner chose, which the
-server checks against the catalogue before anything is kept. The view shows the answer the tool
-returns; the turn the view's message starts reads the same call again, with the learner's context,
-and the app saves what it makes of it."""
+server checks against the catalogue and the learner's context before anything is kept. The view
+shows the answer the tool returns; the turn the view's message starts reads the same call again,
+checks it the same way, and the app saves what it makes of it."""
 
 from __future__ import annotations
 
@@ -9,13 +9,14 @@ from pydantic import Field
 
 from ..app_tool import AppTool, tool_error
 from ..caller import Caller
-from ..config.languages import LESSON_LANGUAGES, MAX_NAME
+from ..config.languages import MAX_NAME
 from ..education.catalogue import countries, country_name
 from ..wire import Wire
 from .cards import MAX_LANGUAGE_CODE, LanguageOption
+from .context import LearnerContext
 from .course import clean_course
 from .details import AFTER_SCHOOL, class_named
-from .form_language import confirmed_language
+from .form_language import confirmed_language, offered, starting_language
 from .reply import SetDetails
 
 ANSWER_DETAILS = "answer_details"
@@ -52,11 +53,14 @@ class DetailsAnswered(Wire):
     language: str | None = None
 
 
-def offered_without_context(answer: DetailsAnswer) -> frozenset[str]:
-    """The codes a form can offer whoever it was shown to: the languages lessons can be asked in,
-    and the one it says it started on. The turn checks against what the learner's own form offered."""
-    started = {answer.started_on} if answer.started_on else set()
-    return frozenset({language.code for language in LESSON_LANGUAGES} | started)
+def form_offers(answer: DetailsAnswer, context: LearnerContext) -> frozenset[str]:
+    """The language codes the learner's form offered: those `offered` gives for their context, and
+    the one the card says it started on, which a context changed since (a sign-in) no longer
+    starts on. The tool and the turn both check an answer against this."""
+    codes = {option.code for option in offered(starting_language(context), context)}
+    if answer.started_on:
+        codes.add(answer.started_on)
+    return frozenset(codes)
 
 
 def details_of(answer: DetailsAnswer, offered: frozenset[str]) -> SetDetails | str:
@@ -112,9 +116,11 @@ def described(saved: SetDetails) -> str:
     return "They answered the About you form: " + ", ".join(parts) + "."
 
 
-async def answer_details(answer: DetailsAnswer, _caller: Caller) -> dict:
-    """Nothing is kept here: the app saves the details from the turn the answer starts."""
-    saved = details_of(answer, offered_without_context(answer))
+async def answer_details(answer: DetailsAnswer, caller: Caller) -> dict:
+    """Nothing is kept here: the app saves the details from the turn the answer starts. The
+    learner's context is the one the app sends with the call, as it sends it with a turn."""
+    context = LearnerContext.from_metadata(caller.sent)
+    saved = details_of(answer, form_offers(answer, context))
     if isinstance(saved, str):
         return tool_error(saved)
     return {

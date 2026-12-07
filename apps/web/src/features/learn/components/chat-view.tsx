@@ -10,6 +10,7 @@ import { useOpenLesson } from "@/features/learn/hooks/use-open-lesson";
 import { answersIn } from "@/features/learn/lib/card-answers";
 import { groupTurns } from "@/features/learn/lib/chat-turns";
 import { currentTopic } from "@/features/learn/lib/current-topic";
+import { scopeContext } from "@/features/learn/lib/tutor-context";
 import { welcomeChips } from "@/features/learn/lib/welcome-chips";
 import {
   isWelcoming,
@@ -67,7 +68,7 @@ export function ChatView({
         calls,
         ...(context.text ? { modelContext: context.text } : {}),
       })
-      .then((read) => read && contexts.sent(thread, context))
+      .then((read) => read && contexts.sent(context))
       .finally(() => setSending(false));
   };
   const retry = (message: ChatMessage) => {
@@ -92,6 +93,7 @@ export function ChatView({
     keepViewCalls: chat.keepViewCalls,
     keepContext: contexts.keep,
     open,
+    learner: () => scopeContext(curriculum, scope),
   });
 
   // A learner with no subjects yet is asked what they would like to learn, and the question

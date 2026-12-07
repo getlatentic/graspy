@@ -26,7 +26,8 @@ from .workshop import GenerationBudget, PathPlanner, SubjectLister, Workshop
 NO_APP_CALLS = "None: the learner did nothing in the app with this message."
 FORM_NOT_TAKEN = (
     "They pressed the About you form's button, but nothing of it is saved: their details are "
-    "already kept, or the answer is not one the form offered."
+    "already kept, or the answer is not one the form offered. Say in a few words that it was not "
+    "saved; when their details are not kept, the app shows them the form again to answer."
 )
 PATH_NOT_TAKEN = (
     "They pressed the path card's button, but nothing of it is added: none of what they chose "

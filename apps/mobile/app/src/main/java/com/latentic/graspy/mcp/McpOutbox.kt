@@ -35,8 +35,7 @@ fun interface ToolCaller {
  * A view's tools/call the server did not take is kept and sent in order later, as the web's MCP outbox does
  * (lib/mcp/outbox.ts). These calls record what the learner did, and the server takes each again without harm.
  * A call leaves the device only once the server takes it or refuses that very call ([refusesTheCall]); a lost
- * connection, a server failing or a session refused keeps it. A card's answer is not kept ([isAnsweringTool]): the
- * view shows it failed, and the learner answers again. Nothing is kept once the device no longer learns
+ * connection, a server failing or a session refused keeps it. Nothing is kept once the device no longer learns
  * as the learner ([stillLearning]), so a wipe leaves nothing of them.
  */
 class McpOutbox(
@@ -59,7 +58,7 @@ class McpOutbox(
         } catch (failure: IOException) {
             failure
         }
-        if (failure.refusesTheCall() || isAnsweringTool(name) || !keep(name, arguments)) throw failure
+        if (failure.refusesTheCall() || !keep(name, arguments)) throw failure
         return KEPT_RESULT
     }
 

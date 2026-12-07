@@ -2,8 +2,8 @@ package com.latentic.graspy.ask
 
 import com.latentic.graspy.mcp.MAX_CONTEXT
 
-/** What a send takes of the cards' contexts: the text, and how far it reaches. */
-data class PendingContext(val text: String, val upTo: Long)
+/** What a send takes of the cards' contexts: the text, and the update of each card it holds. */
+data class PendingContext(val text: String, val taken: Map<String, Long>)
 
 /**
  * What the chat's cards last asked to keep in the tutor's context (ui/update-model-context), by the message
@@ -26,22 +26,25 @@ class ModelContexts {
         if (byCard.size > MAX_CARDS) byCard.remove(byCard.keys.first())
     }
 
-    /** The thread's cards' contexts, the latest last, as one text the server takes whole. */
+    /** The thread's cards' contexts, the latest last, as one text the server takes whole. The oldest that do
+     * not fit wait for a later send. */
     @Synchronized
     fun pending(threadId: String): PendingContext {
         var text = ""
-        for (entry in byCard.values.filter { it.threadId == threadId }.asReversed()) {
+        val taken = mutableMapOf<String, Long>()
+        for ((cardId, entry) in byCard.entries.filter { it.value.threadId == threadId }.asReversed()) {
             val next = if (text.isEmpty()) entry.text else "${entry.text}\n\n$text"
             if (next.length > MAX_CONTEXT) break
             text = next
+            taken[cardId] = entry.seq
         }
-        return PendingContext(text, seq)
+        return PendingContext(text, taken)
     }
 
-    /** Forgets what a send took of the thread's contexts; an update made since stays. */
+    /** Forgets what a send took; a card's update made since, and what did not fit, stay. */
     @Synchronized
-    fun sent(threadId: String, pending: PendingContext) {
-        byCard.values.removeAll { it.threadId == threadId && it.seq <= pending.upTo }
+    fun sent(pending: PendingContext) {
+        pending.taken.forEach { (cardId, seq) -> if (byCard[cardId]?.seq == seq) byCard.remove(cardId) }
     }
 
     private companion object {

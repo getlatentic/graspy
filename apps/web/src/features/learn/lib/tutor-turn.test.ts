@@ -509,12 +509,61 @@ describe("a turn whose answer changes the plan", () => {
       return { ...REPLY, cards: [] };
     });
     const tap = appCall("answer_practice", { chosenIndex: 1 });
-    const again = appCall("answer_details", { country: "SK", className: "Grade 8" });
+    const again = appCall("answer_details", {
+      country: "SK",
+      className: "Grade 8",
+    });
 
     await turn.run("Continue", undefined, { calls: [DETAILS_CALL] });
     await turn.run("Continue", undefined, { calls: [again, tap] });
 
     expect(sent[0].appCalls).toEqual([tap, DETAILS_CALL, again]);
+  });
+
+  it("sends an answer again when the connection drops after the reply began, but not its words", async () => {
+    const sent: TutorTurn[] = [];
+    let attempt = 0;
+    const turn = turnWith(async (asked, listener) => {
+      attempt += 1;
+      if (attempt === 1) {
+        listener.onDelta?.("Thanks, let me");
+        throw new ApiError("Failed", 0);
+      }
+      sent.push(asked);
+      return { ...REPLY, cards: [] };
+    });
+
+    await turn.run("Continue", undefined, { calls: [DETAILS_CALL] });
+    await turn.run("Hello?");
+
+    const partial = turn.shown().find((m) => m.content === "Thanks, let me");
+    expect(partial?.metadata).toEqual({ stopped: true });
+    expect(sent[0].unanswered).toEqual([]);
+    expect(sent[0].appCalls).toEqual([DETAILS_CALL]);
+  });
+
+  it("keeps the form answer of a message whose path the app added before its turn failed", async () => {
+    let turn: ReturnType<typeof turnWith>;
+    const { carryOut } = noting(() => turn);
+    const sent: TutorTurn[] = [];
+    let attempt = 0;
+    turn = turnWith(async (asked, listener) => {
+      attempt += 1;
+      if (attempt === 1) {
+        listener.onActions?.([ADD]);
+        throw new ApiError("Failed", 0);
+      }
+      sent.push(asked);
+      return { ...REPLY, cards: [] };
+    }, carryOut);
+
+    await turn.run(PATH_ANSWER, undefined, {
+      calls: [PATH_CALL, DETAILS_CALL],
+    });
+    await turn.run("Hello?");
+
+    expect(sent[0].unanswered).toEqual([]);
+    expect(sent[0].appCalls).toEqual([DETAILS_CALL]);
   });
 
   it("tells the tutor what the cards keep in its context, with this message only", async () => {

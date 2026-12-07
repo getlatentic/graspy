@@ -19,6 +19,7 @@ from ..learner.notes import NOTHING_YET
 from .about_you import (
     details_in,
     form_due,
+    form_refused,
     forms_shown,
     learner_with,
     surviving,
@@ -165,7 +166,10 @@ class Tutor:
         added = _added(calls or [], context, shown)
         context = context.model_copy(
             update={
-                "forms_due": form_due(list(earlier.exchanges)),
+                "forms_due": form_due(
+                    list(earlier.exchanges),
+                    form_refused(calls or [], context, form_answer),
+                ),
                 "subjects_due": subjects_due(list(earlier.exchanges)),
             }
         )
@@ -365,7 +369,7 @@ def _added(
     in the answer of a message whose turn failed, which the app sends again with it, since an
     add_paths action reaches the app only with a reply."""
     answers = [c.arguments for c in calls if isinstance(c.arguments, PathAnswer)]
-    chosen = merged(answers)
+    chosen = merged(answers, shown)
     return confirmed(path_answer(chosen, context), shown) if chosen else None
 
 
