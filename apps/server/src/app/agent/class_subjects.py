@@ -18,7 +18,8 @@ MAX_SUBJECTS = 24
 MAX_SUBJECT = 40
 # Listing a class's subjects is one model call, and the longest a learner waits for it.
 LIST_SECONDS = 30
-# Lessons are in English, so the list is too, whatever language the learner writes in.
+# One list is kept for each class and shared by every learner of it, so it is in English whatever
+# language a learner's lessons are in.
 LIST_LANGUAGE = "English"
 
 

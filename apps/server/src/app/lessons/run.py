@@ -97,10 +97,20 @@ class LessonRunner:
         if not finished.success:
             return at("ready", lesson)
         lesson_id = uuid.uuid4().hex
-        lesson = lesson.model_copy(update={"target_key": job.target.key(None)})
+        lesson = lesson.model_copy(
+            update={
+                "target_key": job.target.key(None),
+                "language": job.target.language,
+            }
+        )
         await self.lessons.keep(lesson_id, lesson)
         if job.learner:
             await self.learners.change(
-                job.learner, LessonKept(topic=job.target.ref(), lesson_id=lesson_id)
+                job.learner,
+                LessonKept(
+                    topic=job.target.ref(),
+                    lesson_id=lesson_id,
+                    language=job.target.language,
+                ),
             )
         return at("ready", lesson, lesson_id=lesson_id, whole=True)

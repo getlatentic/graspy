@@ -137,6 +137,9 @@ class Lesson(Wire):
     # The topic the lesson was made for, by LessonTarget.key(None) (lessons/making.py): a lesson is
     # opened by its id only for that topic. None for one kept before lessons named it.
     target_key: str | None = None
+    # The language it is written in, as LessonTarget.language names it. None for one kept before
+    # lessons named it, which was written in English.
+    language: str | None = None
 
     @field_validator("slides", mode="before")
     @classmethod

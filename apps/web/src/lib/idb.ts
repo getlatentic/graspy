@@ -22,9 +22,10 @@ const DB_NAME = "graspy-db";
 // 9: spoken answers to voice lessons, kept until the server has them.
 // 10: lesson copies indexed by the lesson each holds, to list without cards.
 // 11: threads found by scope; threads and messages marked until the server has them.
+// 12: lesson copies are kept for each language a topic's lesson is opened in.
 // A shipped upgrade is never changed: a new rewrite, or a new lesson format
 // (which must clear the lesson store), is a new version.
-const DB_VERSION = 11;
+const DB_VERSION = 12;
 
 export const CURRICULUM_STORE = "curriculum";
 export const CHAT_STORE = "chat-history";
@@ -145,7 +146,23 @@ const UPGRADES: [version: number, step: Upgrade][] = [
       tx.objectStore(LESSON_COPY_STORE).createIndex(BY_LESSON, "lessonId"),
   ],
   [11, (db, tx) => keepForSending(db, tx)],
+  [12, (db, tx) => keepCopiesByLanguage(db, tx)],
 ];
+
+const COPY_KEY = [...TOPIC_KEY, "languageKey"];
+
+// Copies made before they named a language stand for any language, filed under none.
+function keepCopiesByLanguage(db: IDBDatabase, tx: IDBTransaction): void {
+  const read = tx.objectStore(LESSON_COPY_STORE).getAll();
+  read.onsuccess = () => {
+    db.deleteObjectStore(LESSON_COPY_STORE);
+    const store = db.createObjectStore(LESSON_COPY_STORE, {
+      keyPath: COPY_KEY,
+    });
+    store.createIndex(BY_LESSON, "lessonId");
+    for (const copy of read.result) store.put({ ...copy, languageKey: "" });
+  };
+}
 
 // Everything kept so far is unsent: a device signed in sends it to its learner, and one
 // signed out keeps it until it signs in. Marked once the upgrade has committed: a cursor

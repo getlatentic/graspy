@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
+from ..config.languages import same_language
 from ..domains.lesson.lesson import Lesson, LessonProgress
 from ..learner.record import TopicRef
 from ..wire import Wire
@@ -31,7 +32,11 @@ class LessonTarget(TopicRef):
     subject: Title
     total_topics: int = Field(ge=1, le=500)
     country: Short
+    # The language the lessons are written in: the one the learner asked the tutor for, else the plan's.
     language: Short
+    # The plan's own language, which lessons made before a language could be asked for are written in.
+    # Not part of the key, so a lesson keeps its place whichever language is asked.
+    plan_language: Short | None = None
     grade_level: Short | None = None
     # For the topic a learner asked to learn, reached by a path: the steps
     # before it they have not studied, which the lesson recaps as it needs.
@@ -40,11 +45,19 @@ class LessonTarget(TopicRef):
     def ref(self) -> TopicRef:
         return TopicRef.model_validate(self.model_dump())
 
+    def is_written_in(self, lesson: Lesson) -> bool:
+        """Whether a lesson kept for this topic is written in the language asked for now. One that
+        names no language is not rejected here: the mark decides whether it is this language's."""
+        return lesson.language is None or same_language(lesson.language, self.language)
+
     def key(self, learner: str | None) -> str:
         """One per learner and topic: each lesson is aimed at the learner's
         own record. Learning a step first does not make another lesson."""
         named = json.dumps(
-            [learner or "", self.model_dump(by_alias=True, exclude={"builds_on"})],
+            [
+                learner or "",
+                self.model_dump(by_alias=True, exclude={"builds_on", "plan_language"}),
+            ],
             sort_keys=True,
         )
         return hashlib.sha256(named.encode()).hexdigest()[:40]

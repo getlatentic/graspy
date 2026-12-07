@@ -24,6 +24,7 @@ from .cards import (
     TextContent,
 )
 from .context import LearnerContext
+from .language import UNSETTLED, LanguageNow
 from .refusal import refusal
 from .reply import AddedPath, AddPaths, Outcome
 from .subject_match import candidates
@@ -91,7 +92,8 @@ def target_for(
             topic=steps[index].title,
             total_topics=len(steps),
             country=context.country or "",
-            language=context.language or "",
+            language=context.lesson_language(),
+            plan_language=context.plan_language,
             grade_level=steps[index].level or context.grade_level,
             # The course ends with its goal, whose lesson recaps the steps before it.
             builds_on=[s.title for s in steps[:index]]
@@ -199,6 +201,7 @@ def start_lesson_tool(
     context: LearnerContext,
     added: AddPaths | None,
     workshop: Workshop | None,
+    now: LanguageNow,
     pause: Pause = asyncio.sleep,
 ) -> Callable[..., Awaitable[dict | Outcome]]:
     async def start_lesson(topic: str, subject: str = "") -> dict | Outcome:
@@ -211,10 +214,14 @@ def start_lesson_tool(
             topic: The topic's title, as it was on the path card.
             subject: Which course it is in, only when more than one has a topic by that name.
         """
+        if now.unsettled:
+            return refusal(UNSETTLED)
         picked = chosen_topic(added, topic, subject)
         if isinstance(picked, dict):
             return picked
-        return await make_start(context, picked.path, picked.index, workshop, pause)
+        return await make_start(
+            now.of(context), picked.path, picked.index, workshop, pause
+        )
 
     return start_lesson
 

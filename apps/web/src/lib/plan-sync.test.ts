@@ -339,6 +339,69 @@ describe("syncPlan on starting the app", () => {
   });
 });
 
+describe("syncPlan and the language the learner asked for", () => {
+  const asking = (base: CurriculumData, lessonLanguage: string) => ({
+    ...base,
+    lessonLanguage,
+  });
+
+  it("gives the account's plan the language the device's has when the account has none", async () => {
+    await joinedWith(asking(plan("plan-1", 10), "Yoruba"));
+    server.accountPlan.mockResolvedValue(plan("plan-1", 10));
+    server.sendPlan.mockImplementation(async (sent) => sent);
+
+    await expect(syncPlan()).resolves.toBeNull();
+
+    expect(server.sendPlan).toHaveBeenCalledWith(
+      asking(plan("plan-1", 10), "Yoruba"),
+      expect.any(Function),
+    );
+  });
+
+  it("keeps the device's language on a newer account plan that has none", async () => {
+    await joinedWith(asking(plan("plan-1", 10), "Yoruba"));
+    server.accountPlan.mockResolvedValue(plan("plan-1", 20));
+    server.sendPlan.mockImplementation(async (sent) => sent);
+
+    const held = await syncPlan();
+
+    expect(held?.lessonLanguage).toBe("Yoruba");
+    expect(device?.lessonLanguage).toBe("Yoruba");
+    expect(device?.updatedAt).toBe(20);
+  });
+
+  it("takes the language of the newer plan when both name one", async () => {
+    await joinedWith(asking(plan("plan-1", 10), "Yoruba"));
+    server.accountPlan.mockResolvedValue(asking(plan("plan-1", 20), "English"));
+
+    await syncPlan();
+
+    expect(server.sendPlan).not.toHaveBeenCalled();
+    expect(device?.lessonLanguage).toBe("English");
+  });
+
+  it("keeps the device's language on signing in to an account plan with none", async () => {
+    device = asking(plan("plan-device", 10), "Yoruba");
+    server.joinPlan.mockResolvedValue(plan("plan-account", 20));
+
+    await syncPlan();
+
+    expect(device?.planId).toBe("plan-account");
+    expect(device?.lessonLanguage).toBe("Yoruba");
+  });
+
+  it("keeps the device's language when the server answers a save with a newer plan that has none", async () => {
+    await joinedWith(asking(plan("plan-1", 10), "Yoruba"));
+    device = asking(plan("plan-1", 11), "Yoruba");
+    server.sendPlan.mockResolvedValue(plan("plan-2", 15));
+
+    await syncPlan();
+
+    expect(device?.planId).toBe("plan-2");
+    expect(device?.lessonLanguage).toBe("Yoruba");
+  });
+});
+
 describe("syncPlan adopting a plan", () => {
   it("takes the details of the account's plan on joining", async () => {
     device = plan("plan-device", 10);

@@ -54,6 +54,13 @@ describe("a topic's lesson", () => {
     expect(lessonTarget(PLAN, MATHS, 3)).toBeNull();
   });
 
+  it("is in the language the learner asked the tutor for, and in English until they do", () => {
+    const asked = { ...PLAN, lessonLanguage: "Yoruba" };
+
+    expect(lessonTarget(PLAN, MATHS, 0)?.language).toBe("English");
+    expect(lessonTarget(asked, MATHS, 0)?.language).toBe("Yoruba");
+  });
+
   it("says, for a path's goal, which steps to it were skipped", () => {
     const path: CurriculumData = {
       ...PLAN,

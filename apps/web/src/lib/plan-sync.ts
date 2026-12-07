@@ -7,6 +7,7 @@ import { getCurriculum, holdCurriculum } from "@/lib/curriculum-db";
 import type { CurriculumData } from "@/lib/curriculum-record";
 import { settleDetailsDue, withDetailsDue } from "@/lib/details-due";
 import { followPlan } from "@/lib/follow-plan";
+import { keepingLessonLanguage } from "@/lib/lesson-language";
 import { pinTo, type LearnerPin } from "@/lib/learner-pin";
 import { completedPlan } from "@/lib/plan-details";
 import { accountPlan, joinPlan, sendPlan } from "@/lib/shared-plan-api";
@@ -78,7 +79,10 @@ async function pulled(
   if (!account || local.updatedAt > account.updatedAt) {
     return sendPlan(local, pin.holds);
   }
-  return account;
+  // The account's plan has no language the learner asked for where this device's has: it takes it,
+  // and the server keeps it for the learner's other devices.
+  const carrying = keepingLessonLanguage(account, local);
+  return carrying === account ? account : sendPlan(carrying, pin.holds);
 }
 
 function exchanged(
@@ -123,7 +127,7 @@ async function syncOnce(
   // A save made while the server answered is newer than the answer: the next sync sends it.
   if (stamp(await getCurriculum()) !== stamp(local)) return null;
   pin.hold();
-  return adopt(held, learner, pin);
+  return adopt(keepingLessonLanguage(held, local), learner, pin);
 }
 
 const syncFor = (pin: Pin) => (pin.learner ? syncOnce(pin.learner, pin) : null);

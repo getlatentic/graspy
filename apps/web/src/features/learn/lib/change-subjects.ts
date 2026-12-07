@@ -4,6 +4,7 @@ import type {
   CurriculumSubject,
 } from "@/lib/curriculum-record";
 import { changePlanRecord } from "@/lib/learner-record";
+import { lessonLanguageOf } from "@/lib/lesson-language";
 import { normalizeSubjectList } from "@/lib/slug";
 import { getUserProfile, saveUserProfile } from "@/lib/user-storage";
 import { CurriculumAccumulator } from "./curriculum-accumulator";
@@ -38,7 +39,7 @@ export async function changeSubjects(
   const change = subjectChange(curriculum.subjects, names);
   const added = change.added.length
     ? await topicsForNewSubjects(
-        curriculumRequest(profile, change.added),
+        curriculumRequest(profile, change.added, lessonLanguageOf(curriculum)),
         change.kept,
         change.added,
       )

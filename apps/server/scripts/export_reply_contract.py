@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import get_args
 
@@ -53,6 +54,7 @@ from app.agent.reply import (
     RebuildPlan,
     ReplyData,
     SetDetails,
+    SetLanguage,
     actions_wire,
 )
 from app.agent.subject_offer import subjects_card
@@ -61,6 +63,7 @@ from app.agent.unanswered import PART_KEY as UNANSWERED_KEY
 from app.caller import Caller, Keeping
 from app.chatlog import kinds as event_kinds
 from app.chatlog.log import Event
+from app.config.languages import LESSON_LANGUAGES, OTHER_LANGUAGES
 from app.domains.lesson.lesson import (
     CitedObjective,
     CitedPassage,
@@ -202,9 +205,33 @@ CHOSEN = AddedPath(
     ],
 )
 PLAN_CONTEXT = LearnerContext(
-    planId="plan-1", country="Nigeria", language="English", gradeLevel="JSS 1"
+    planId="plan-1",
+    country="Nigeria",
+    language="English",
+    planLanguage="English",
+    gradeLevel="JSS 1",
 )
 CHOSEN_TARGET = target_for(PLAN_CONTEXT, CHOSEN, len(CHOSEN.steps) - 1)
+# The same course for plans in other languages: the plan's own, and the one the learner asked for.
+TARGET_PLANS = [
+    {"language": "Yoruba", "lessonLanguage": None},
+    {"language": "Spanish", "lessonLanguage": None},
+    {"language": "Spanish", "lessonLanguage": "Yoruba"},
+    {"language": "English", "lessonLanguage": "Hausa"},
+]
+
+
+def _target_in(plan: dict) -> dict:
+    context = PLAN_CONTEXT.model_copy(
+        update={
+            "plan_language": plan["language"],
+            "language": plan["lessonLanguage"] or plan["language"],
+        }
+    )
+    target = target_for(context, CHOSEN, len(CHOSEN.steps) - 1)
+    return {**plan, "target": target.model_dump(by_alias=True)}
+
+
 PATH = path_card(
     [PlannedPath(subject=CHOSEN.subject, goal=CHOSEN.goal, steps=CHOSEN.steps)],
     ["real analysis"],
@@ -228,6 +255,7 @@ EXAMPLE = ReplyData(
         RebuildPlan(),
         AddPaths(paths=[CHOSEN]),
         SetDetails(class_name="JSS 2", country="Nigeria", course="", country_code="NG"),
+        SetLanguage(language="Yoruba", language_code="yo"),
     ],
     cards=[
         pinned(PRACTICE, PRACTICE_VIEW),
@@ -409,6 +437,9 @@ def contract() -> str:
         "early": EARLY_WIRE,
         "lesson": {"name": "give_lesson", "arguments": LESSON_ASK},
         "learner": RECORD,
+        "lessonLanguages": [asdict(language) for language in LESSON_LANGUAGES],
+        "otherLanguages": [asdict(language) for language in OTHER_LANGUAGES],
+        "targetsInLanguages": [_target_in(plan) for plan in TARGET_PLANS],
     }
     return json.dumps(wire, indent=2, ensure_ascii=False) + "\n"
 

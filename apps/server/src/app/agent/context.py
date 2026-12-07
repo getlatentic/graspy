@@ -18,6 +18,7 @@ from pydantic import (
     ValidationError,
 )
 
+from ..config.languages import cleaned_language, lesson_language_or_default
 from ..domains.lesson.lesson import Lesson
 from ..education.catalogue import countries
 from ..education.route import ClassAsk, voice_only
@@ -152,7 +153,18 @@ class LearnerContext(BaseModel):
     device_country: Annotated[str | None, BeforeValidator(_catalogued)] = Field(
         default=None, alias="deviceCountry"
     )
-    language: Short | None = None
+    # The language their lessons are written in, as the app keeps it for the plan: the one they asked
+    # the tutor for, else the plan's own, whatever it is.
+    language: Annotated[str | None, BeforeValidator(cleaned_language)] = None
+    # The plan's own language, which a lesson kept before a language could be asked for is in.
+    plan_language: Annotated[str | None, BeforeValidator(cleaned_language)] = Field(
+        default=None, alias="planLanguage"
+    )
+    # The language the form starts on, which the app works out: the one they asked for, else the
+    # one saved for a signed-in learner, else the device's.
+    form_language: Annotated[str | None, BeforeValidator(cleaned_language)] = Field(
+        default=None, alias="formLanguage"
+    )
     grade_level: Short | None = Field(default=None, alias="gradeLevel")
     # Sent by an app whose learner's plan has no subjects yet.
     empty_plan: bool = Field(default=False, alias="emptyPlan")
@@ -187,6 +199,10 @@ class LearnerContext(BaseModel):
     def with_edge_country(self, code: str | None) -> LearnerContext:
         """The learner with the country the edge placed the connection in, if the catalogue has it."""
         return self.model_copy(update={"edge_country": _catalogued(code)})
+
+    def lesson_language(self) -> str:
+        """The language the learner's lessons are written in: the plan's, English when it has none."""
+        return lesson_language_or_default(self.language)
 
     def needs_class(self) -> bool:
         """A new learner whose class is not given: what is written for them

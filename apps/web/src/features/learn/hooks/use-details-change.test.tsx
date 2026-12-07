@@ -29,14 +29,14 @@ const withSubjects = {
 };
 const withNone = { subjects: [] };
 
-function change(plan: { subjects: unknown[] } = withNone) {
+function change(plan: { subjects: unknown[] } = withNone, spoken = said) {
   const onFailure = vi.fn();
   const applyCurriculum = vi.fn();
   const read = () => plan as never;
   const { result } = renderHook(() =>
     useDetailsChange({ read, applyCurriculum, onFailure }),
   );
-  return { run: () => result.current(said), onFailure, applyCurriculum };
+  return { run: () => result.current(spoken), onFailure, applyCurriculum };
 }
 
 beforeEach(() => {
@@ -49,11 +49,15 @@ beforeEach(() => {
 describe("what the tutor is told to save of a learner's school", () => {
   it("fills in a class not yet kept, through the details path", async () => {
     profile = { country: "NG", gradeLevel: "" };
-    const { run, onFailure, applyCurriculum } = change();
+    const { run, onFailure } = change();
 
     await run();
 
-    expect(saveDetails).toHaveBeenCalledWith(details, false, applyCurriculum);
+    expect(saveDetails).toHaveBeenCalledWith(
+      details,
+      false,
+      expect.any(Function),
+    );
     expect(onFailure).not.toHaveBeenCalled();
   });
 

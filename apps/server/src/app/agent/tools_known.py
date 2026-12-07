@@ -14,6 +14,7 @@ READ_ONLY_TOOLS = frozenset(
         "give_choice",
         "ask_about_you",
         "set_details",
+        "set_language",
         "load_skill",
     }
 )

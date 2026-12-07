@@ -27,9 +27,38 @@
       "code": "GB",
       "className": "Graduate",
       "course": "Bachelor of Science in Electrical and Electronic Engineering"
+    },
+    {
+      "text": "Country: Nigeria (NG). Language: Yoruba (yo). Class: SS 3.",
+      "country": "Nigeria",
+      "code": "NG",
+      "language": "Yoruba",
+      "languageCode": "yo",
+      "className": "SS 3",
+      "course": ""
+    },
+    {
+      "text": "Country: United Kingdom (GB). Language: Spanish (es). Class: Undergraduate. Course: Law.",
+      "country": "United Kingdom",
+      "code": "GB",
+      "language": "Spanish",
+      "languageCode": "es",
+      "className": "Undergraduate",
+      "course": "Law"
+    },
+    {
+      "text": "Country: Nigeria (NG). Language: Hausa (ha, was yo). Class: SS 3.",
+      "country": "Nigeria",
+      "code": "NG",
+      "language": "Hausa",
+      "languageCode": "ha",
+      "languageWas": "yo",
+      "className": "SS 3",
+      "course": ""
     }
   ],
   "notAnswers": [
+    "Country: Nigeria (NG). Language: Yoruba. Class: SS 3.",
     "Country: Nigeria. Class: SS 3.",
     "My country is Nigeria and my class is SS 3",
     "Country: Nigeria (NG). Class: SS 3",

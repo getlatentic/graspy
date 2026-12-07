@@ -5,6 +5,7 @@ import type { CurriculumData } from "@/lib/curriculum-record";
 import { useChatPlanEdits, type ActionOf } from "./use-chat-plan-edits";
 import type { LearnerPlan } from "./use-learner-plan";
 import { useDetailsChange } from "./use-details-change";
+import { useLanguageChange } from "./use-language-change";
 import { useSubjectChange } from "./use-subject-change";
 
 export type PendingPlanChange =
@@ -67,6 +68,7 @@ export function useTutorActions(deps: TutorActionDeps) {
   });
   const { askToChange, setSubjects } = subjects;
   const keepDetails = useDetailsChange({ ...deps, read, applyCurriculum });
+  const keepLanguage = useLanguageChange({ ...deps, read, applyCurriculum });
 
   const carryOut = useCallback(
     async (actions: readonly TutorAction[]) => {
@@ -78,6 +80,7 @@ export function useTutorActions(deps: TutorActionDeps) {
         change_subjects: askToChange,
         rebuild_plan: () => setPending({ type: "rebuild_plan" }),
         set_details: keepDetails,
+        set_language: keepLanguage,
       };
       for (const action of actions) {
         const handle = handlers[action.type] as (
@@ -86,7 +89,7 @@ export function useTutorActions(deps: TutorActionDeps) {
         await handle(action);
       }
     },
-    [askToChange, edits, keepDetails],
+    [askToChange, edits, keepDetails, keepLanguage],
   );
 
   const confirmPlanChange = useCallback(async () => {

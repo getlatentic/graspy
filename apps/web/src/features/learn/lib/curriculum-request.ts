@@ -1,15 +1,20 @@
 import type { CurriculumRequest } from "@/lib/curriculum-api";
 import type { CurriculumData } from "@/lib/curriculum-record";
+import { lessonLanguageOf } from "@/lib/lesson-language";
+import { getLanguageName } from "@/lib/locale";
 import { getUserProfile, type UserProfile } from "@/lib/user-storage";
 import { pathsOf } from "./curriculum-edit";
 
+/** The language is the one topics are written in, by the English name the server reads: the
+ * profile's, unless the learner asked the tutor for another for their lessons. */
 export function curriculumRequest(
   profile: UserProfile,
   subjects: string[] = profile.preferredSubjects,
+  language: string = getLanguageName(profile.language),
 ): CurriculumRequest {
   return {
     country: profile.country,
-    language: profile.language,
+    language,
     gradeLevel: profile.gradeLevel,
     subjects,
     system: profile.system,
@@ -34,5 +39,7 @@ export function rebuildRequest(
     .filter((subject) => !paths.has(subject))
     .map((subject) => subject.name);
   // An empty list asks the server to invent a whole curriculum.
-  return profile && names.length > 0 ? curriculumRequest(profile, names) : null;
+  return profile && names.length > 0
+    ? curriculumRequest(profile, names, lessonLanguageOf(curriculum))
+    : null;
 }

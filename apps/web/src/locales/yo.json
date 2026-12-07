@@ -47,6 +47,7 @@
     "confirmYes": "Bẹ́ẹ̀ni, ṣe é",
     "confirmNo": "Fi ètò mi sílẹ̀ bí ó ṣe wà",
     "detailsNotKept": "Your details were not saved. Try again.",
+    "languageNotKept": "Your lesson language was not saved. Try again.",
     "subjectsChanged": "A ti ṣàtúnṣe àwọn kókó-ẹ̀kọ́ rẹ.",
     "topicAdded": "A ti fi “{topic}” kún {subject}.",
     "pathAdded": "A ti fi ọ̀nà “{subject}” kún ètò rẹ.",
@@ -81,6 +82,7 @@
       "ask_about_you": "Getting to know you...",
       "offer_subjects": "À ń wo àwọn ẹ̀kọ́ rẹ...",
       "set_details": "Saving your details...",
+      "set_language": "Saving your lesson language...",
       "start_lesson": "À ń ṣe ẹ̀kọ́ rẹ...",
       "load_skill": "Mò ń yan ọ̀nà tí màá fi kọ́ ọ..."
     },

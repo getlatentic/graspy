@@ -42,6 +42,23 @@ describe("scopeContext", () => {
     expect(sent.subjects).toBeUndefined();
   });
 
+  it("sends the language the form starts on: the one asked for in the chat, else the plan's saved one for a signed-in learner, else the device's", () => {
+    const general = { kind: "general", planId: "plan-1" } as const;
+    const asked = { ...curriculum, lessonLanguage: "Hausa" };
+
+    expect(scopeContext(asked, general).formLanguage).toBe("Hausa");
+    expect(scopeContext(curriculum, general).formLanguage).toBe("English");
+  });
+
+  it("sends the language the learner asked for in place of the plan's own", () => {
+    const general = { kind: "general", planId: "plan-1" } as const;
+    const asked = { ...curriculum, lessonLanguage: "Hausa" };
+
+    expect(scopeContext(asked, general).language).toBe("Hausa");
+    expect(scopeContext(curriculum, general).language).toBe("Yoruba");
+    expect(scopeContext(asked, general).planLanguage).toBe("Yoruba");
+  });
+
   it("says a plan is empty only when it has no subjects", () => {
     const sent = scopeContext(curriculum, {
       kind: "general",
@@ -70,6 +87,8 @@ describe("scopeContext", () => {
     expect(scopeContext(curriculum, topicScope)).toEqual({
       country: "Nigeria",
       language: "Yoruba",
+      planLanguage: "Yoruba",
+      formLanguage: "English",
       gradeLevel: "JSS 1",
       planId: "plan-1",
       subject: "Mathematics",
@@ -80,11 +99,23 @@ describe("scopeContext", () => {
     });
   });
 
-  it("falls back to codes when the plan has no display names", () => {
+  it("sends the language of a plan that has only a code as it is, and keeps the country code", () => {
     const { countryName: _c, languageName: _l, ...plain } = curriculum;
     const context = scopeContext(plain, topicScope);
     expect([context.country, context.language]).toEqual(["NG", "yo"]);
   });
+
+  it.each([["Spanish"], ["Arabic"]])(
+    "sends the language of a plan in %s as it is, as before a language could be asked for",
+    (language) => {
+      const own = { ...curriculum, language, languageName: language };
+
+      expect(scopeContext(own, topicScope).language).toBe(language);
+      expect(
+        scopeContext({ ...own, lessonLanguage: "Yoruba" }, topicScope).language,
+      ).toBe("Yoruba");
+    },
+  );
 
   it("sends a subject without a topic, and neither for a general chat", () => {
     const subject = scopeContext(curriculum, {

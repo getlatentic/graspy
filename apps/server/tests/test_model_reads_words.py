@@ -208,6 +208,7 @@ REFUSALS = [
     ("ask_about_you", {}, PLAN, True),
     ("offer_subjects", {}, PLAN, True),
     ("set_details", {}, PLAN, True),
+    ("set_language", {"language": "Klingon", "said": "Klingon please"}, PLAN, True),
     ("give_practice", {"instruction": "x", "questions": []}, PLAN, True),
     (
         "give_practice",

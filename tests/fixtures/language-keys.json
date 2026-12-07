@@ -1,0 +1,18 @@
+{
+  "keys": [
+    { "input": "English", "key": "en" },
+    { "input": "en", "key": "en" },
+    { "input": "English (Nigeria)", "key": "en" },
+    { "input": "Yorùbá", "key": "yo" },
+    { "input": "Spanish (Mexico)", "key": "es" },
+    { "input": "Español", "key": "es" },
+    { "input": "Polish", "key": "polish" },
+    { "input": "Polish (Poland)", "key": "polish" },
+    { "input": "  Polish  ", "key": "polish" },
+    { "input": "pl-PL", "key": "pl" },
+    { "input": "Tok Pisin", "key": "tok pisin" },
+    { "input": "Bokmål", "key": "bokmal" },
+    { "input": "Tamil_IN", "key": "tamil" },
+    { "input": "", "key": "en" }
+  ]
+}

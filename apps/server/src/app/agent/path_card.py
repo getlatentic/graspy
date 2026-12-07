@@ -93,7 +93,7 @@ async def _plan_one(
         raw = await asyncio.wait_for(
             workshop.planner.plan_path(
                 context.country or "",
-                context.language or "English",
+                context.lesson_language(),
                 context.grade_level or "",
                 goal,
                 revision,

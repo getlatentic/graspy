@@ -47,6 +47,7 @@
     "confirmYes": "Yes, go ahead",
     "confirmNo": "Keep my plan",
     "detailsNotKept": "Your details were not saved. Try again.",
+    "languageNotKept": "Your lesson language was not saved. Try again.",
     "subjectsChanged": "Your subjects are updated.",
     "topicAdded": "Added “{topic}” to {subject}.",
     "pathAdded": "Added the path “{subject}” to your plan.",
@@ -81,6 +82,7 @@
       "ask_about_you": "Getting to know you...",
       "offer_subjects": "Looking at your subjects...",
       "set_details": "Saving your details...",
+      "set_language": "Saving your lesson language...",
       "start_lesson": "Making your lesson...",
       "load_skill": "Choosing how to teach this..."
     },

@@ -1,7 +1,12 @@
 import { CurriculumAccumulator } from "@/features/learn/lib/curriculum-accumulator";
 import { streamCurriculum, type CurriculumRequest } from "@/lib/curriculum-api";
-import { deleteCurriculum, saveCurriculum } from "@/lib/curriculum-db";
+import {
+  deleteCurriculum,
+  getCurriculum,
+  saveCurriculum,
+} from "@/lib/curriculum-db";
 import type { CurriculumData } from "@/lib/curriculum-record";
+import { supportedLessonLanguage } from "@/lib/lesson-language";
 import { planDetails } from "@/lib/plan-details";
 import type { LearnerDetails } from "@/lib/user-storage";
 
@@ -29,26 +34,39 @@ async function followStream(
   return failure;
 }
 
+/** The language the plan the learner has now is written in, when they asked the tutor for one:
+ * a plan made again is written in it too. */
+async function askedLanguage(): Promise<{ lessonLanguage?: string }> {
+  const previous = await getCurriculum().catch(() => null);
+  const asked = supportedLessonLanguage(previous?.lessonLanguage);
+  return asked ? { lessonLanguage: asked } : {};
+}
+
 /** The plan of a class that learns by voice alone: who it is for, which the learner's
- * devices share, and no subjects, so the model is not asked. Replaces any plan they had. */
-export function keepVoiceOnlyPlan(
+ * devices share, and no subjects, so the model is not asked. Replaces any plan they had, and keeps
+ * the language they asked for. */
+export async function keepVoiceOnlyPlan(
   learner: LearnerDetails,
 ): Promise<CurriculumData> {
   return saveCurriculum({
     ...planDetails(learner),
+    ...(await askedLanguage()),
     subjects: [],
     topics: {},
     assessment: { nextSubject: null },
   });
 }
 
-/** Replaces any plan the learner had. The server is sent English names. */
+/** Replaces any plan the learner had, in the language they asked the tutor for when they did. The
+ * server is sent English names. */
 export async function generatePlan({
   request,
   learner,
 }: PlanOrder): Promise<GenerationStats> {
   const details = planDetails(learner);
-  const { country, language } = details;
+  const asked = await askedLanguage();
+  const country = details.country;
+  const language = asked.lessonLanguage ?? details.language;
   try {
     await deleteCurriculum();
   } catch (e) {
@@ -65,6 +83,7 @@ export async function generatePlan({
   const { subjects, topics, sources } = accumulator;
   await saveCurriculum({
     ...details,
+    ...asked,
     gradeLevel: details.gradeLevel || "middle school",
     subjects,
     topics,

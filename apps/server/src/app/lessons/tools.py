@@ -3,14 +3,17 @@ calls the rest."""
 
 from __future__ import annotations
 
+import json
+
 from pydantic import Field
 
 from ..app_tool import AppTool
 from ..caller import Caller
+from ..config.languages import cleaned_language
 from ..domains.lesson.lesson import Lesson
 from ..learner.answers import PracticeAnswer, answered
 from ..learner.notes import notes_for
-from ..learner.record import LearnerRecord, Learnt, LessonKept, TopicRef
+from ..learner.record import LearnerRecord, Learnt, LessonKept, TopicMark, TopicRef
 from ..learner.time import now_ms
 from ..voice.lesson_store import lesson_day
 from ..wire import Wire
@@ -55,22 +58,52 @@ def _review(record: LearnerRecord, target: LessonTarget) -> list[int]:
     ]
 
 
+async def _plan_language(target: LessonTarget, caller: Caller) -> str | None:
+    """The plan's own language: the target's, else the stored plan's when it is the target's plan,
+    so a client that does not send it is not served a lesson in another language than the plan's."""
+    if target.plan_language or not caller.learner:
+        return target.plan_language
+    stored = await caller.keeping.learners.plan(caller.learner)
+    try:
+        plan = json.loads(stored) if stored else None
+    except ValueError:
+        return None
+    if not isinstance(plan, dict) or plan.get("planId") != target.plan_id:
+        return None
+    return cleaned_language(plan.get("languageName")) or cleaned_language(
+        plan.get("language")
+    )
+
+
 async def _kept(
     target: LessonTarget, caller: Caller, record: LearnerRecord
-) -> Making | None:
+) -> tuple[TopicMark, str] | None:
+    """The topic's mark and the id of the lesson it keeps in the target's language, if there is one."""
     mark = record.mark(target.ref())
-    if not mark or not mark.lesson_id:
+    if mark is None:
         return None
-    lesson = await caller.keeping.lessons.find(mark.lesson_id)
-    if lesson is None:
+    lesson_id = mark.lesson_in(target.language, await _plan_language(target, caller))
+    return (mark, lesson_id) if lesson_id else None
+
+
+async def _kept_lesson(
+    target: LessonTarget, caller: Caller, record: LearnerRecord
+) -> tuple[Making, TopicMark] | None:
+    found = await _kept(target, caller, record)
+    if found is None:
         return None
-    return Making(
+    mark, lesson_id = found
+    lesson = await caller.keeping.lessons.find(lesson_id)
+    if lesson is None or not target.is_written_in(lesson):
+        return None
+    making = Making(
         status="ready",
         lesson=lesson,
-        lesson_id=mark.lesson_id,
+        lesson_id=lesson_id,
         whole=True,
         updated_at=now_ms(),
     )
+    return making, mark
 
 
 async def _offered(ask: LessonAsk, caller: Caller) -> Making | None:
@@ -80,7 +113,11 @@ async def _offered(ask: LessonAsk, caller: Caller) -> Making | None:
     # Only the lesson made for this very topic: an id alone opens nothing else.
     if lesson_id is None or lesson is None or lesson.target_key != ask.target.key(None):
         return None
-    await caller.change(LessonKept(topic=ask.target.ref(), lesson_id=lesson_id))
+    await caller.change(
+        LessonKept(
+            topic=ask.target.ref(), lesson_id=lesson_id, language=lesson.language
+        )
+    )
     return Making(
         status="ready",
         lesson=lesson,
@@ -131,10 +168,27 @@ def _notes(record: LearnerRecord, target: LessonTarget) -> str:
     )
 
 
+async def _reopened(
+    target: LessonTarget, caller: Caller, making: Making, mark: TopicMark
+) -> None:
+    """The lesson the learner opens again is the one their answers are filed under."""
+    if mark.lesson_id != making.lesson_id and making.lesson and making.lesson_id:
+        await caller.change(
+            LessonKept(
+                topic=target.ref(),
+                lesson_id=making.lesson_id,
+                language=making.lesson.language,
+            )
+        )
+
+
 async def give_lesson(ask: LessonAsk, caller: Caller) -> dict:
     target = ask.target
     record = await caller.record()
-    making = await _kept(target, caller, record) or await _offered(ask, caller)
+    kept = await _kept_lesson(target, caller, record)
+    if kept:
+        await _reopened(target, caller, *kept)
+    making = (kept and kept[0]) or await _offered(ask, caller)
     if making is None:
         job = Job(
             learner=caller.learner,
@@ -147,10 +201,13 @@ async def give_lesson(ask: LessonAsk, caller: Caller) -> dict:
 
 
 async def lesson_progress(ask: LessonAsk, caller: Caller) -> dict:
+    """Reads only: the lesson a learner reopens is filed by give_lesson, never here."""
     target = ask.target
     record = await caller.record()
-    making = await _kept(target, caller, record)
-    making = making or await caller.keeping.making.progress(target.key(caller.learner))
+    kept = await _kept_lesson(target, caller, record)
+    making = (kept and kept[0]) or await caller.keeping.making.progress(
+        target.key(caller.learner)
+    )
     # Nothing under the key: never asked for here, or its maker has gone.
     return _result(target, making or Making(status="failed"), caller, record)
 

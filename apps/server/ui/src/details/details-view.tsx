@@ -50,6 +50,15 @@ function Details({ shown }: { shown: Shown<AboutYou> }) {
         disabled={about.sent}
         onChange={about.chooseCountry}
       />
+      {about.asksLanguage && (
+        <LanguageField
+          words={words}
+          options={form.languages ?? []}
+          value={about.language}
+          disabled={about.sent}
+          onChange={about.chooseLanguage}
+        />
+      )}
       <ClassField
         words={words}
         classes={about.classes}
@@ -125,6 +134,50 @@ function CountryField({
               {words.details.chooseCountry}
             </option>
           )}
+          {options.map(({ code, name }) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute end-4 top-1/2 size-4 -translate-y-1/2 text-muted"
+        />
+      </div>
+    </div>
+  );
+}
+
+interface LanguageFieldProps {
+  words: Words;
+  options: { code: string; name: string }[];
+  value: string;
+  disabled: boolean;
+  onChange: (code: string) => void;
+}
+
+function LanguageField({
+  words,
+  options,
+  value,
+  disabled,
+  onChange,
+}: LanguageFieldProps) {
+  const id = useId();
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className={LABEL}>
+        {words.details.language}
+      </label>
+      <div className="relative">
+        <select
+          id={id}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+          className={cn(FIELD, "appearance-none pe-10")}
+        >
           {options.map(({ code, name }) => (
             <option key={code} value={code}>
               {name}

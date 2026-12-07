@@ -5,6 +5,7 @@ import {
   type CurriculumData,
   type CurriculumSubject,
 } from "@/lib/curriculum-record";
+import { lessonLanguageOf, planLanguageOf } from "@/lib/lesson-language";
 import { callAppTool, openToolView, viewOf } from "@/lib/mcp/server";
 import { goalIndex, topicLevel } from "./curriculum-edit";
 
@@ -23,6 +24,8 @@ export interface LessonTarget {
   totalTopics: number;
   country: string;
   language: string;
+  /** The plan's own language, which a lesson kept before languages could be asked for is in. */
+  planLanguage?: string;
   gradeLevel: string;
   /** A path goal's unlearnt earlier steps, which its lesson recaps. */
   buildsOn?: string[];
@@ -57,7 +60,8 @@ export function lessonTarget(
     topic,
     totalTopics: topics.length,
     country: plan.country,
-    language: plan.language,
+    language: lessonLanguageOf(plan),
+    planLanguage: planLanguageOf(plan),
     gradeLevel: topicLevel(plan, subject, topic),
     ...(buildsOn.length ? { buildsOn } : {}),
   };

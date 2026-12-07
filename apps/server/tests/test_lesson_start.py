@@ -21,6 +21,7 @@ from app.agent import lesson_start
 from app.agent.about_you import surviving
 from app.agent.cards import StartCard
 from app.agent.context import LearnerContext, SubjectRef
+from app.agent.language import LanguageNow
 from app.agent.lesson_start import (
     NOT_MADE,
     TICK_SECONDS,
@@ -66,7 +67,9 @@ class Pauses:
 
 async def start(shop, pauses=None, added=ADDED, **arguments):
     """The tool as the model calls it: what it reads and the card it makes."""
-    tool = lesson_start.start_lesson_tool(PLANNED, added, shop, pauses or Pauses())
+    tool = lesson_start.start_lesson_tool(
+        PLANNED, added, shop, LanguageNow(), pauses or Pauses()
+    )
     return await tool(**arguments), None
 
 
@@ -114,11 +117,28 @@ def test_a_topic_with_no_level_of_its_own_is_taught_at_the_learners_class():
     assert target_for(PLANNED, path, 0).grade_level == "JSS 1"
 
 
-@pytest.mark.parametrize("missing", ["plan_id", "country", "language"], ids=lambda m: m)
-def test_a_lesson_cannot_be_named_without_the_plan_country_and_language(missing):
+@pytest.mark.parametrize("missing", ["plan_id", "country"], ids=lambda m: m)
+def test_a_lesson_cannot_be_named_without_the_plan_and_country(missing):
     context = PLANNED.model_copy(update={missing: None})
 
     assert target_for(context, ADDED.paths[0], 0) is None
+
+
+@pytest.mark.parametrize(
+    ("language", "written_in"),
+    [
+        (None, "English"),
+        ("Yoruba", "Yoruba"),
+        ("Spanish", "Spanish"),
+        ("Arabic", "Arabic"),
+    ],
+)
+def test_a_lesson_is_named_in_the_language_the_learner_asked_for_else_english(
+    language, written_in
+):
+    context = PLANNED.model_copy(update={"language": language})
+
+    assert target_for(context, ADDED.paths[0], 0).language == written_in
 
 
 @pytest.mark.parametrize(
@@ -152,6 +172,70 @@ async def test_the_lesson_is_made_before_the_card_to_open_it_is_shown():
     assert making.progressed == 2
     assert pauses.slept == [TICK_SECONDS, TICK_SECONDS]
     assert "is made" in result.told["done"]
+
+
+async def test_a_lesson_is_not_started_in_a_turn_where_set_language_did_not_save_a_language():
+    tool = lesson_start.start_lesson_tool(
+        PLANNED,
+        ADDED,
+        workshop(making=ScriptedMaking("ready")),
+        LanguageNow(unsettled=True),
+        Pauses(),
+    )
+
+    told = await tool(topic="Limits")
+
+    assert "not settled" in told["error"]
+
+
+async def test_a_lesson_is_started_in_the_language_set_in_the_turn():
+    tool = lesson_start.start_lesson_tool(
+        PLANNED,
+        ADDED,
+        workshop(making=ScriptedMaking("ready")),
+        LanguageNow(asked="Yoruba"),
+        Pauses(),
+    )
+
+    result = await tool(topic="Limits")
+
+    assert only_card(result).tool_result.structured_content.target.language == "Yoruba"
+
+
+async def test_a_lesson_is_started_in_the_saved_language_when_set_language_was_not_called():
+    tool = lesson_start.start_lesson_tool(
+        PLANNED.model_copy(update={"language": "Hausa"}),
+        ADDED,
+        workshop(making=ScriptedMaking("ready")),
+        LanguageNow(),
+        Pauses(),
+    )
+
+    result = await tool(topic="Limits")
+
+    assert only_card(result).tool_result.structured_content.target.language == "Hausa"
+
+
+@pytest.mark.parametrize(
+    ("language", "plan_language"),
+    [
+        ("English", "English"),
+        ("Yoruba", "Yoruba"),
+        ("Spanish", "Spanish"),
+        ("Yoruba", "Spanish"),
+        ("Spanish", None),
+    ],
+)
+def test_the_target_names_the_plans_own_language_as_the_app_does(
+    language, plan_language
+):
+    context = PLANNED.model_copy(
+        update={"language": language, "plan_language": plan_language}
+    )
+
+    target = target_for(context, ADDED.paths[0], 0)
+
+    assert (target.language, target.plan_language) == (language, plan_language)
 
 
 async def test_a_lesson_that_is_ready_at_once_is_not_waited_for():
