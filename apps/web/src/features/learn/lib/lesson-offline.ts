@@ -43,13 +43,6 @@ function withoutReview(card: TutorCard): TutorCard {
   };
 }
 
-/** The language the lesson in the result says it is written in; null for a lesson the server holds
- * from before lessons named theirs. */
-function writtenIn(result: CallToolResult): string | null {
-  const lesson = lessonStateOf(result)?.lesson as { language?: unknown } | null;
-  return typeof lesson?.language === "string" ? lesson.language : null;
-}
-
 /** `onRecord` names the lesson for a server that leaves its id out of the result. */
 export async function keepIfWhole(
   target: LessonTarget,
@@ -62,7 +55,7 @@ export async function keepIfWhole(
     target,
     withoutReview(card),
     lessonId,
-    writtenIn(card.toolResult),
+    target.language,
   ).catch((error: unknown) =>
     console.warn("Keeping a copy of the lesson failed:", error),
   );

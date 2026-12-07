@@ -51,7 +51,10 @@ describe("the lesson the tutor makes for a topic the learner chose", () => {
     );
 
     expect(target).not.toBeNull();
-    expect({ buildsOn: [], ...target }).toEqual(made.target);
+    // The plan's own language is for the server to read a kept lesson by, and the start card names none.
+    expect({ buildsOn: [], ...target, planLanguage: null }).toEqual(
+      made.target,
+    );
     expect(made.openPath).toBe(
       `/app/learn/${outcome.subject.slug}/lesson/${made.target.topicIndex}`,
     );

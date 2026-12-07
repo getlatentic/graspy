@@ -88,11 +88,23 @@ describe("scopeContext", () => {
     });
   });
 
-  it("names the language of a plan that has only a code, and keeps the country code", () => {
+  it("sends the language of a plan that has only a code as it is, and keeps the country code", () => {
     const { countryName: _c, languageName: _l, ...plain } = curriculum;
     const context = scopeContext(plain, topicScope);
-    expect([context.country, context.language]).toEqual(["NG", "Yoruba"]);
+    expect([context.country, context.language]).toEqual(["NG", "yo"]);
   });
+
+  it.each([["Spanish"], ["Arabic"]])(
+    "sends the language of a plan in %s as it is, as before a language could be asked for",
+    (language) => {
+      const own = { ...curriculum, language, languageName: language };
+
+      expect(scopeContext(own, topicScope).language).toBe(language);
+      expect(
+        scopeContext({ ...own, lessonLanguage: "Yoruba" }, topicScope).language,
+      ).toBe("Yoruba");
+    },
+  );
 
   it("sends a subject without a topic, and neither for a general chat", () => {
     const subject = scopeContext(curriculum, {

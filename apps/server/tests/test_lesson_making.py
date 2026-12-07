@@ -186,20 +186,32 @@ def test_a_lesson_is_in_the_language_it_was_kept_in_and_one_not_named_is_any():
     assert yoruba.is_written_in(LESSON)
 
 
-@pytest.mark.parametrize(
-    ("written", "named"),
-    [
-        ("en", "English"),
-        ("English (Nigeria)", "English"),
-        ("yorùbá", "Yoruba"),
-        ("Klingon", "English"),
-        ("x" * 100, "English"),
-    ],
-)
-def test_a_target_names_its_language_the_one_way(written, named):
-    assert (
-        LessonTarget.model_validate(
-            {**TARGET.model_dump(), "language": written}
-        ).language
-        == named
-    )
+# The keys main gave these targets: a lesson being made, a place kept in the view and an offered
+# lesson are found by them, so they never change for a target that existed before.
+MAIN_KEYS = [
+    ("en", "device-1", "bc55c8df3cc021c4981d87ba545042306ead9057"),
+    ("en", None, "df8be2a896f40c68d4dcc0f209fa06201a049b34"),
+    ("English", "device-1", "70bb7bc43e0d3905b0cedb38579c519c6eb8a49c"),
+    ("English", None, "352786bdb73144f21e61113ff2e431d58eff86e5"),
+    ("French", "device-1", "5b60d3efeccff5e0af1c42c61d32b400742533f6"),
+    ("French", None, "35fe457bfe98312629eca84524b87951ac6ecb60"),
+    ("Yoruba", "device-1", "cab90e1fbbfbf728e2e518b37642ef8c74b2458a"),
+    ("Yoruba", None, "d5689db78a87397ecc9a1003279f4061dd25d9da"),
+]
+
+
+@pytest.mark.parametrize(("language", "learner", "key"), MAIN_KEYS)
+def test_a_targets_key_is_what_it_was_before_languages_were_asked_for(
+    language, learner, key
+):
+    target = TARGET.model_copy(update={"language": language})
+
+    assert target.key(learner) == key
+    assert target.model_copy(update={"plan_language": "Spanish"}).key(learner) == key
+
+
+@pytest.mark.parametrize("language", ["Spanish", "Arabic", "French"])
+def test_a_language_lessons_cannot_be_asked_in_passes_through_to_the_target(language):
+    target = LessonTarget.model_validate({**TARGET.model_dump(), "language": language})
+
+    assert target.language == language

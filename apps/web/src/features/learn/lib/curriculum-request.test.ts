@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { lessonLanguageOf } from "@/lib/lesson-language";
 import { describe, expect, it } from "vitest";
 import type { CurriculumData } from "@/lib/curriculum-record";
 import type { UserProfile } from "@/lib/user-storage";
@@ -62,6 +63,25 @@ describe("curriculumRequest", () => {
     expect(curriculumRequest(PROFILE, ["Physics"], "Yoruba").language).toBe(
       "Yoruba",
     );
+  });
+});
+
+describe("a profile in a language lessons cannot be asked in", () => {
+  it.each([
+    ["es", "Spanish"],
+    ["ar", "Arabic"],
+  ])("writes topics and the plan's lessons alike in %s", (code, name) => {
+    const profile = { ...PROFILE, language: code };
+    localStorage.setItem("graspy_user_profile", JSON.stringify(profile));
+    const own = {
+      ...plan([{ name: "Physics", slug: "physics" }]),
+      language: name,
+      languageName: name,
+    };
+
+    expect(curriculumRequest(profile).language).toBe(name);
+    expect(rebuildRequest(own)?.language).toBe(name);
+    expect(lessonLanguageOf(own)).toBe(name);
   });
 });
 

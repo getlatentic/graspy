@@ -6,7 +6,7 @@ import {
   saveCurriculum,
 } from "@/lib/curriculum-db";
 import type { CurriculumData } from "@/lib/curriculum-record";
-import { canonicalLessonLanguage } from "@/lib/lesson-language";
+import { supportedLessonLanguage } from "@/lib/lesson-language";
 import { planDetails } from "@/lib/plan-details";
 import type { LearnerDetails } from "@/lib/user-storage";
 
@@ -38,9 +38,8 @@ async function followStream(
  * a plan made again is written in it too. */
 async function askedLanguage(): Promise<{ lessonLanguage?: string }> {
   const previous = await getCurriculum().catch(() => null);
-  return previous?.lessonLanguage
-    ? { lessonLanguage: canonicalLessonLanguage(previous.lessonLanguage) }
-    : {};
+  const asked = supportedLessonLanguage(previous?.lessonLanguage);
+  return asked ? { lessonLanguage: asked } : {};
 }
 
 /** The plan of a class that learns by voice alone: who it is for, which the learner's

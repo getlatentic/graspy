@@ -112,6 +112,7 @@ async def test_opening_a_topic_starts_its_lesson_and_answers_at_once(server):
     assert opened.structured_content["target"] == {
         **TARGET,
         "gradeLevel": None,
+        "planLanguage": None,
         "buildsOn": [],
     }
     assert opened.meta["viewUUID"] == joined.meta["viewUUID"]
@@ -194,21 +195,82 @@ async def test_a_lesson_kept_in_english_is_not_opened_for_a_request_in_yoruba(se
     assert english.structured_content["lessonId"] == "lesson-1"
 
 
-async def test_a_lesson_kept_before_lessons_named_their_language_opens_for_any_language(
+SPANISH_TARGET = {**TARGET, "language": "Spanish", "planLanguage": "Spanish"}
+
+
+async def test_a_lesson_kept_before_lessons_named_their_language_opens_for_the_plans_language(
     server,
 ):
-    """Its language is unknown, never assumed: the plan it was made for may have been in Yoruba."""
+    """Its language is unknown: it was written in the plan's, English when the plan names none."""
     await keep_on_record(server, LESSON)
 
     async with connected(server) as client:
         english = await client.call_tool("give_lesson", {"target": TARGET})
-        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
-        watched = await client.call_tool("lesson_progress", {"target": YORUBA_TARGET})
+        watched = await client.call_tool("lesson_progress", {"target": TARGET})
 
     assert english.structured_content["lessonId"] == "lesson-1"
-    assert yoruba.structured_content["lessonId"] == "lesson-1"
     assert watched.structured_content["lessonId"] == "lesson-1"
     assert server.state.service.requests == []
+
+
+async def test_a_lesson_kept_for_a_plan_in_spanish_opens_for_spanish_and_not_for_yoruba(
+    server,
+):
+    await keep_on_record(server, LESSON)
+
+    async with connected(server) as client:
+        spanish = await client.call_tool("give_lesson", {"target": SPANISH_TARGET})
+        yoruba = await client.call_tool(
+            "give_lesson", {"target": {**SPANISH_TARGET, "language": "Yoruba"}}
+        )
+
+    assert spanish.structured_content["lessonId"] == "lesson-1"
+    assert yoruba.structured_content["status"] == "making"
+    assert [r.language for r in server.state.service.requests] == ["Yoruba"]
+
+
+async def test_a_legacy_lesson_is_not_served_for_another_language_and_opens_again_on_switching_back(
+    server,
+):
+    await keep_on_record(server, LESSON)
+
+    async with connected(server) as client:
+        await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+    await finish_making(server)
+    async with connected(server) as client:
+        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        back = await client.call_tool("give_lesson", {"target": TARGET})
+        asked_again = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+
+    assert yoruba.structured_content["lesson"]["language"] == "Yoruba"
+    assert yoruba.structured_content["lessonId"] != "lesson-1"
+    assert back.structured_content["lessonId"] == "lesson-1"
+    assert back.structured_content["lesson"] == wire(LESSON)
+    assert (
+        asked_again.structured_content["lessonId"]
+        == yoruba.structured_content["lessonId"]
+    )
+    assert [r.language for r in server.state.service.requests] == ["Yoruba"]
+
+
+async def test_watching_a_lesson_in_another_language_files_nothing(server):
+    await keep_on_record(
+        server,
+        LESSON.model_copy(update={"language": "English"}),
+        "lesson-en",
+        "English",
+    )
+    await keep_on_record(
+        server, LESSON.model_copy(update={"language": "Yoruba"}), "lesson-yo", "Yoruba"
+    )
+    before = await server.state.keeping.learners.load(DEVICE)
+
+    async with connected(server) as client:
+        watched = await client.call_tool("lesson_progress", {"target": TARGET})
+
+    assert watched.structured_content["lessonId"] == "lesson-en"
+    assert await server.state.keeping.learners.load(DEVICE) == before
+    assert before.mark(FRACTIONS).lesson_id == "lesson-yo"
 
 
 async def test_english_then_yoruba_then_english_opens_the_first_lesson_again(server):

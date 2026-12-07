@@ -24,7 +24,7 @@ from .cards import (
     TextContent,
 )
 from .context import LearnerContext
-from .language import LanguageNow
+from .language import FIRST_SAY_SO, LanguageNow
 from .refusal import refusal
 from .reply import AddedPath, AddPaths, Outcome
 from .subject_match import candidates
@@ -201,6 +201,7 @@ def start_lesson_tool(
     added: AddPaths | None,
     workshop: Workshop | None,
     now: LanguageNow,
+    message: str = "",
     pause: Pause = asyncio.sleep,
 ) -> Callable[..., Awaitable[dict | Outcome]]:
     async def start_lesson(topic: str, subject: str = "") -> dict | Outcome:
@@ -213,6 +214,8 @@ def start_lesson_tool(
             topic: The topic's title, as it was on the path card.
             subject: Which course it is in, only when more than one has a topic by that name.
         """
+        if unsaved := now.waiting_for(context, message):
+            return refusal(FIRST_SAY_SO.format(name=unsaved))
         picked = chosen_topic(added, topic, subject)
         if isinstance(picked, dict):
             return picked

@@ -68,7 +68,7 @@ class Pauses:
 async def start(shop, pauses=None, added=ADDED, **arguments):
     """The tool as the model calls it: what it reads and the card it makes."""
     tool = lesson_start.start_lesson_tool(
-        PLANNED, added, shop, LanguageNow(), pauses or Pauses()
+        PLANNED, added, shop, LanguageNow(), "", pauses or Pauses()
     )
     return await tool(**arguments), None
 
@@ -125,7 +125,13 @@ def test_a_lesson_cannot_be_named_without_the_plan_and_country(missing):
 
 
 @pytest.mark.parametrize(
-    ("language", "written_in"), [(None, "English"), ("Yoruba", "Yoruba")]
+    ("language", "written_in"),
+    [
+        (None, "English"),
+        ("Yoruba", "Yoruba"),
+        ("Spanish", "Spanish"),
+        ("Arabic", "Arabic"),
+    ],
 )
 def test_a_lesson_is_named_in_the_language_the_learner_asked_for_else_english(
     language, written_in
@@ -166,6 +172,37 @@ async def test_the_lesson_is_made_before_the_card_to_open_it_is_shown():
     assert making.progressed == 2
     assert pauses.slept == [TICK_SECONDS, TICK_SECONDS]
     assert "is made" in result.told["done"]
+
+
+async def test_a_lesson_is_not_started_before_the_language_asked_for_in_the_message_is_saved():
+    tool = lesson_start.start_lesson_tool(
+        PLANNED,
+        ADDED,
+        workshop(making=ScriptedMaking("ready")),
+        LanguageNow(),
+        "Teach me in Yoruba",
+        Pauses(),
+    )
+
+    told = await tool(topic="Limits")
+
+    assert "set_language first" in told["error"]
+
+
+async def test_a_lesson_is_started_once_the_language_is_saved_in_that_language():
+    now = LanguageNow(asked="Yoruba")
+    tool = lesson_start.start_lesson_tool(
+        PLANNED,
+        ADDED,
+        workshop(making=ScriptedMaking("ready")),
+        now,
+        "Teach me in Yoruba",
+        Pauses(),
+    )
+
+    result = await tool(topic="Limits")
+
+    assert only_card(result).tool_result.structured_content.target.language == "Yoruba"
 
 
 async def test_a_lesson_that_is_ready_at_once_is_not_waited_for():

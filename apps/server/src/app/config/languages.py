@@ -15,6 +15,7 @@ GENERATION_LANGUAGE = "English"
 DEFAULT_LANGUAGE = GENERATION_LANGUAGE
 
 # A language as a plan or a request may carry it: "English (Nigeria)", "en-NG", "pt_BR".
+MAX_NAME = 80
 REGION = re.compile(r"\s*\(.*\)\s*$|[-_][a-z]{2,4}$")
 
 
@@ -60,7 +61,7 @@ def lesson_language_named(text: str | None) -> LessonLanguage | None:
     """The language a name, a code or a learner's words stand for, whatever the case, accents or
     region ("English", "en", "English (Nigeria)", "yorùbá"); None for a language lessons cannot be
     written in, and for anything that is not a short name."""
-    if not isinstance(text, str) or len(text) > 80:
+    if not isinstance(text, str) or len(text) > MAX_NAME:
         return None
     wanted = unaccented(text)
     for candidate in (wanted, REGION.sub("", wanted).strip()):
@@ -76,11 +77,25 @@ def canonical_language(text: str | None) -> str | None:
     return found.name if found else None
 
 
+def cleaned_language(text: object) -> str | None:
+    """A language a learner's plan or profile names, as it is passed on: any short single-line
+    name, supported or not, since lessons and courses were always written in the plan's own
+    language. None for anything else."""
+    if not isinstance(text, str):
+        return None
+    name = text.strip()
+    if not name or len(name) > MAX_NAME or not name.isprintable():
+        return None
+    return name
+
+
 def language_key(text: str | None) -> str:
-    """What one language is called wherever lessons are filed by it: its code. A language lessons
-    cannot be written in is English, as everywhere else."""
+    """What one language is called wherever lessons are filed by it: its code when lessons can be
+    written in it, else its name folded to plain lower case. Without one it is English."""
     found = lesson_language_named(text)
-    return found.code if found else "en"
+    if found:
+        return found.code
+    return unaccented(cleaned_language(text) or "") or "en"
 
 
 def same_language(a: str | None, b: str | None) -> bool:
@@ -88,8 +103,10 @@ def same_language(a: str | None, b: str | None) -> bool:
     return language_key(a) == language_key(b)
 
 
-def lesson_language_or_default(text: str | None) -> str:
-    return canonical_language(text) or DEFAULT_LANGUAGE
+def lesson_language_or_default(text: object) -> str:
+    """The language lessons are written in for a plan: the name as the plan holds it, English
+    when it holds none. Only a language asked for in the chat is held to LESSON_LANGUAGES."""
+    return cleaned_language(text) or DEFAULT_LANGUAGE
 
 
 def needs_translation(language: str) -> bool:

@@ -9,6 +9,7 @@ from app.config.languages import (
     generation_language_for,
     lesson_language_named,
     needs_translation,
+    same_language,
 )
 
 
@@ -67,8 +68,25 @@ def test_a_translated_language_is_translated_however_it_is_written(said):
     assert generation_language_for(said) == GENERATION_LANGUAGE
 
 
-def test_a_language_taken_in_from_outside_is_english_unless_lessons_come_in_it():
-    assert LearnerContext(language="yorùbá").lesson_language() == "Yoruba"
-    assert LearnerContext(language="Klingon").lesson_language() == "English"
-    assert LearnerContext(language="x" * 500).lesson_language() == "English"
-    assert LearnerContext().lesson_language() == "English"
+@pytest.mark.parametrize(
+    "plan", ["Spanish", "Arabic", "French", "English (Nigeria)", "en"]
+)
+def test_a_plans_language_passes_through_to_the_lessons_whatever_it_is(plan):
+    assert LearnerContext(language=plan).lesson_language() == plan
+
+
+@pytest.mark.parametrize("bad", [None, "", "   ", "x" * 500, "a\nb", 7])
+def test_a_language_that_is_not_a_short_name_is_english(bad):
+    assert LearnerContext(language=bad).lesson_language() == "English"
+
+
+@pytest.mark.parametrize(
+    ("a", "b"), [("en", "English (Nigeria)"), ("Yorùbá", "yo"), ("Español", "espanol")]
+)
+def test_two_writings_of_a_language_are_one(a, b):
+    assert same_language(a, b)
+
+
+def test_two_languages_lessons_cannot_be_asked_in_are_two_and_neither_is_english():
+    assert not same_language("Spanish", "English")
+    assert not same_language("Spanish", "Arabic")

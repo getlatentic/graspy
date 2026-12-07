@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import contract from "@/lib/a2a/reply-contract.json";
 import type { CurriculumData } from "./curriculum-record";
 import {
-  canonicalLessonLanguage,
   keepingLessonLanguage,
   LESSON_LANGUAGES,
   lessonLanguageKey,
   lessonLanguageOf,
+  planLanguageOf,
+  supportedLessonLanguage,
 } from "./lesson-language";
 
 const plan = (update: Partial<CurriculumData> = {}): CurriculumData => ({
@@ -72,26 +73,83 @@ describe("the languages a lesson can be written in", () => {
     ["yo", "Yoruba"],
     ["pidgin", "Nigerian Pidgin"],
   ])("name %s as %s", (written, name) => {
-    expect(canonicalLessonLanguage(written)).toBe(name);
+    expect(supportedLessonLanguage(written)).toBe(name);
   });
 
-  it.each([["French"], ["x".repeat(100)], [""], [undefined], [42]])(
-    "fall back to English for %s",
-    (written) => {
-      expect(canonicalLessonLanguage(written)).toBe("English");
-    },
-  );
+  it.each([
+    ["French"],
+    ["Spanish"],
+    ["x".repeat(100)],
+    [""],
+    [undefined],
+    [42],
+  ])("are not what %s is", (written) => {
+    expect(supportedLessonLanguage(written)).toBeNull();
+  });
 
-  it("file two writings of a language together", () => {
+  it("file two writings of a language together, and two other languages apart", () => {
     expect(lessonLanguageKey("en")).toBe(
       lessonLanguageKey("English (Nigeria)"),
     );
     expect(lessonLanguageKey("Yorùbá")).not.toBe(lessonLanguageKey("English"));
+    expect(lessonLanguageKey("Spanish")).toBe(lessonLanguageKey(" spanish "));
+    expect(lessonLanguageKey("Spanish")).not.toBe(lessonLanguageKey("English"));
+    expect(lessonLanguageKey("Spanish")).not.toBe(lessonLanguageKey("Arabic"));
+  });
+});
+
+describe("the language of a plan whose language lessons cannot be asked in", () => {
+  it.each([["Spanish"], ["Arabic"], ["French"]])(
+    "is %s, as before a language could be asked for",
+    (language) => {
+      const own = plan({ language, languageName: language });
+
+      expect(lessonLanguageOf(own)).toBe(language);
+      expect(planLanguageOf(own)).toBe(language);
+    },
+  );
+
+  it("is still the plan's own when the learner asked for English", () => {
+    expect(
+      lessonLanguageOf(
+        plan({
+          language: "Spanish",
+          languageName: "Spanish",
+          lessonLanguage: "English",
+        }),
+      ),
+    ).toBe("English");
+    expect(
+      planLanguageOf(
+        plan({
+          language: "Spanish",
+          languageName: "Spanish",
+          lessonLanguage: "English",
+        }),
+      ),
+    ).toBe("Spanish");
   });
 
-  it("make a plan with a language it cannot be written in an English one", () => {
-    expect(lessonLanguageOf(plan({ lessonLanguage: "Klingon" }))).toBe(
-      "English",
-    );
+  it("is the plan's own when what was kept as the learner's ask is not a language lessons come in", () => {
+    expect(
+      lessonLanguageOf(
+        plan({
+          language: "Arabic",
+          languageName: "Arabic",
+          lessonLanguage: "Klingon",
+        }),
+      ),
+    ).toBe("Arabic");
+  });
+
+  it("is English when the plan names none or something that is not a name", () => {
+    expect(
+      lessonLanguageOf(plan({ language: "", languageName: undefined })),
+    ).toBe("English");
+    expect(
+      lessonLanguageOf(
+        plan({ language: "x".repeat(200), languageName: undefined }),
+      ),
+    ).toBe("English");
   });
 });

@@ -9,7 +9,7 @@ from test_tutor import finish
 from workshops import FakePlanner, keeping, workshop
 
 from app.agent.cards import DetailsCard, PathCard
-from app.agent.context import LearnerContext
+from app.agent.context import LearnerContext, SubjectRef
 from app.agent.language import LanguageNow
 from app.agent.language_said import names
 from app.agent.memory import InMemoryConversationStore
@@ -131,6 +131,15 @@ def test_the_learner_who_then_says_it_is_for_themselves_is_heard():
         "switch to Yoruba",
         "change to yoruba",
         "My mother tongue is Yoruba, teach me in Yoruba",
+        "Teach Coding in Yoruba",
+        "Teach me in Yoruba, the class is SS3",
+        "Teach me about the people of Nigeria in Yoruba",
+        "My mother's language is Yoruba, teach me in Yoruba",
+        "Not English but Yoruba",
+        "I dont understand explain in Yoruba",
+        "Please explain word problems in Yoruba",
+        "Yoruba",
+        "Teach me in Yoruba please",
     ],
 )
 def test_a_message_that_asks_for_the_language_for_the_learner_saves_it(message):
@@ -152,6 +161,9 @@ def test_a_message_that_asks_for_the_language_for_the_learner_saves_it(message):
         "Help me with my Yoruba lesson",
         "Yoruba subject notes",
         "How do you say hello in Yoruba",
+        "What is AI in Yoruba?",
+        "I live in Yoruba land, teach me fractions",
+        "Translate good morning in Yoruba",
     ],
 )
 def test_a_message_that_only_mentions_the_language_saves_nothing(message):
@@ -159,6 +171,16 @@ def test_a_message_that_only_mentions_the_language_saves_nothing(message):
 
     assert "not asked for that language" in told["error"]
     assert outputs.actions == []
+
+
+def test_a_subject_of_the_plan_is_taught_not_taken_for_a_person():
+    known = KNOWN.model_copy(
+        update={"subjects": [SubjectRef(name="Photography", slug="photography")]}
+    )
+
+    _, outputs = run("Teach Photography in Yoruba", known, language="Yoruba")
+
+    assert outputs.actions == [YORUBA]
 
 
 def test_naija_alone_is_not_pidgin():
@@ -185,6 +207,13 @@ def test_english_inside_an_english_subject_message_does_not_switch_back():
         "I want my class to learn in Yoruba",
         "Teach my students in Yoruba",
         "Lessons for the children in Yoruba",
+        "teach ada in Yoruba",
+        "Teach Ada maths in Yoruba",
+        "I want Ada to learn in Yoruba",
+        "Ada wants lessons in Yoruba",
+        "Explain to Ada in Yoruba",
+        "It is for her, in Yoruba",
+        "Help my mother learn in Yoruba",
     ],
 )
 def test_a_language_asked_for_a_named_group_or_person_is_never_saved(message):

@@ -54,22 +54,37 @@ function languageNamed(text: unknown): LessonLanguage | null {
   return null;
 }
 
-/** The English name lessons are made with for a language as anyone writes it, or English when
- * lessons cannot be written in it. */
-export const canonicalLessonLanguage = (text: unknown): string =>
-  languageNamed(text)?.name ?? DEFAULT_LESSON_LANGUAGE;
+/** The language a plan or profile names, as it is passed on: any short single-line name, supported
+ * or not, since lessons and courses are written in the plan's own language. */
+function cleaned(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  const name = text.trim();
+  return name && name.length <= LONGEST_NAME && !/\p{Cc}/u.test(name)
+    ? name
+    : null;
+}
 
-/** What a language is filed under: two writings of one language share it. */
+/** The English name of a language lessons can be asked in, as anyone writes it; null for another. */
+export const supportedLessonLanguage = (text: unknown): string | null =>
+  languageNamed(text)?.name ?? null;
+
+/** What a language is filed under: its code when lessons can be asked in it, else its name in plain
+ * lower case, so two writings of one language share it and Spanish is never English. */
 export const lessonLanguageKey = (text: unknown): string =>
-  languageNamed(text)?.code ?? "en";
+  languageNamed(text)?.code ?? (plain(cleaned(text) ?? "") || "en");
 
-/** The language the plan's lessons and courses are written in, by its English name: the one the
- * learner asked the tutor for, else the plan's own. The app's language follows the profile and is
- * not this. */
+/** The language the plan itself is written for: what its lessons were written in before a learner
+ * could ask for another. */
+export const planLanguageOf = (plan: Written): string =>
+  cleaned(plan.languageName) ??
+  cleaned(plan.language) ??
+  DEFAULT_LESSON_LANGUAGE;
+
+/** The language the plan's lessons, courses and tutor are written in, by name: the one the learner
+ * asked the tutor for, which must be one lessons can be asked in, else the plan's own whatever it
+ * is. The app's language follows the profile and is not this. */
 export const lessonLanguageOf = (plan: Written): string =>
-  canonicalLessonLanguage(
-    plan.lessonLanguage || plan.languageName || plan.language,
-  );
+  supportedLessonLanguage(plan.lessonLanguage) ?? planLanguageOf(plan);
 
 /** The plan with the language its lessons are written in taken from the plan it was made again
  * from: a plan made again is written for the learner's details, which hold no such language. */
