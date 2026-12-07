@@ -5,6 +5,8 @@ import {
   AFTER_SCHOOL,
   schoolDescriptor,
 } from "@/lib/learner-level";
+import { isSupportedLanguage } from "@/lib/locale";
+import { detectLocale } from "@/lib/locale-detector";
 import { countryCodeNamed, isKnownCountry } from "@/lib/plan-details";
 import type { LearnerDetails } from "@/lib/user-storage";
 
@@ -38,6 +40,13 @@ function isNamed(level: SchoolLevel, said: string): boolean {
   return names.some((name) => plain(name) === said);
 }
 
+/** The device's locale when the app has it, else English: what a learner with no saved language
+ * reads the interface in. */
+const deviceLocale = (): string => {
+  const { language } = detectLocale();
+  return isSupportedLanguage(language) ? language : "en";
+};
+
 /** The server's code for the country when the app has it, else what the name says. */
 function countryOf(said: SetDetails): string | undefined {
   const code = said.countryCode?.trim().toUpperCase();
@@ -57,7 +66,7 @@ export async function detailsSaid(
   const country =
     said.country || said.countryCode ? countryOf(said) : kept?.country;
   if (!country) return null;
-  const language = savedLanguage || kept?.language || "en";
+  const language = savedLanguage || kept?.language || deviceLocale();
   const place = { country, language };
 
   const wanted = plain(said.className);
@@ -74,7 +83,9 @@ export async function detailsSaid(
   if (!wanted) {
     // A class belongs to its country's system, so another country starts it again.
     const details =
-      kept && kept.country === country ? kept : { ...place, ...NO_CLASS };
+      kept && kept.country === country
+        ? { ...kept, language }
+        : { ...place, ...NO_CLASS };
     return { details, voiceOnly: false };
   }
 

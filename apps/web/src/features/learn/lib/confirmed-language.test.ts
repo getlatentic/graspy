@@ -10,27 +10,48 @@ const said = {
 
 describe("the language an answer of the form confirms", () => {
   it("is none from an answer that names none", () => {
-    expect(confirmedLanguage(said, "English")).toBeNull();
+    expect(confirmedLanguage(said)).toBeNull();
     expect(
-      confirmedLanguage({ ...said, language: "", languageCode: "" }, "English"),
+      confirmedLanguage({ ...said, language: "", languageCode: "" }),
     ).toBeNull();
   });
 
-  it("is saved when the learner changed it from the one the form started on", () => {
+  it("is saved when the form says the learner changed it", () => {
     expect(
-      confirmedLanguage(
-        { ...said, language: "Hausa", languageCode: "ha" },
-        "English",
-      ),
-    ).toEqual({ name: "Hausa", code: "ha", replaces: true });
+      confirmedLanguage({
+        ...said,
+        language: "Hausa",
+        languageCode: "ha",
+        languageChanged: true,
+      }),
+    ).toEqual({ name: "Hausa", saves: "ha" });
   });
 
-  it("is the course's alone when the learner left it as it started", () => {
+  it("is the course's alone when the form says they left it", () => {
     expect(
-      confirmedLanguage(
-        { ...said, language: "Yoruba", languageCode: "yo" },
-        "Yoruba",
-      ),
-    ).toEqual({ name: "Yoruba", code: "yo", replaces: false });
+      confirmedLanguage({
+        ...said,
+        language: "Yoruba",
+        languageCode: "yo",
+        languageChanged: false,
+      }),
+    ).toEqual({ name: "Yoruba", saves: null });
+  });
+
+  it("is the course's alone from a server that does not say", () => {
+    expect(
+      confirmedLanguage({ ...said, language: "Yoruba", languageCode: "yo" }),
+    ).toEqual({ name: "Yoruba", saves: null });
+  });
+
+  it("is never a locale the app does not have, though the learner changed it", () => {
+    expect(
+      confirmedLanguage({
+        ...said,
+        language: "Polish",
+        languageCode: "polish",
+        languageChanged: true,
+      }),
+    ).toEqual({ name: "Polish", saves: null });
   });
 });

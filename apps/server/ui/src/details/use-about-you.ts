@@ -29,10 +29,15 @@ const isKept = (value: unknown): value is Kept => {
   );
 };
 
-/** The language's line of the message: none from a form that offers none. */
+/** The language's line of the message: none from a form that offers none. A language changed from
+ * the one the form started on names that one, so the reader never works out again what the learner
+ * saw: it is the card's own. */
 function languageLine(form: AboutYou, code: string): string {
   const option = form.languages?.find((language) => language.code === code);
-  return option ? ` Language: ${option.name} (${option.code}).` : "";
+  if (!option) return "";
+  const started = startingLanguage(form);
+  const was = started && started !== code ? `, was ${started}` : "";
+  return ` Language: ${option.name} (${option.code}${was}).`;
 }
 
 /** The message the form sends, in the words the server reads back (agent/app_written.py), whatever
@@ -83,9 +88,11 @@ export function useAboutYou(
       sent: false,
     }),
   );
-  const own: Kept = { ...kept, language: kept.language ?? "" };
+  // A form kept, or answered, before it offered a language shows the one it started on.
+  const started = startingLanguage(form);
+  const own: Kept = { ...kept, language: kept.language || started };
   const answers: Kept = answered
-    ? { ...answered, language: answered.language ?? "", sent: true }
+    ? { ...answered, language: answered.language || started, sent: true }
     : own;
   const [showAll, setShowAll] = useState(false);
   // Not the state: a second press in the same frame reads the state before it changes.

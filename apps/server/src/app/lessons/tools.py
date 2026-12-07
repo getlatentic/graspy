@@ -3,10 +3,13 @@ calls the rest."""
 
 from __future__ import annotations
 
+import json
+
 from pydantic import Field
 
 from ..app_tool import AppTool
 from ..caller import Caller
+from ..config.languages import cleaned_language
 from ..domains.lesson.lesson import Lesson
 from ..learner.answers import PracticeAnswer, answered
 from ..learner.notes import notes_for
@@ -55,17 +58,38 @@ def _review(record: LearnerRecord, target: LessonTarget) -> list[int]:
     ]
 
 
-def _kept(target: LessonTarget, record: LearnerRecord) -> tuple[TopicMark, str] | None:
+async def _plan_language(target: LessonTarget, caller: Caller) -> str | None:
+    """The plan's own language: the target's, else the stored plan's when it is the target's plan,
+    so a client that does not send it is not served a lesson in another language than the plan's."""
+    if target.plan_language or not caller.learner:
+        return target.plan_language
+    stored = await caller.keeping.learners.plan(caller.learner)
+    try:
+        plan = json.loads(stored) if stored else None
+    except ValueError:
+        return None
+    if not isinstance(plan, dict) or plan.get("planId") != target.plan_id:
+        return None
+    return cleaned_language(plan.get("languageName")) or cleaned_language(
+        plan.get("language")
+    )
+
+
+async def _kept(
+    target: LessonTarget, caller: Caller, record: LearnerRecord
+) -> tuple[TopicMark, str] | None:
     """The topic's mark and the id of the lesson it keeps in the target's language, if there is one."""
     mark = record.mark(target.ref())
-    lesson_id = mark.lesson_in(target.language, target.plan_language) if mark else None
-    return (mark, lesson_id) if mark and lesson_id else None
+    if mark is None:
+        return None
+    lesson_id = mark.lesson_in(target.language, await _plan_language(target, caller))
+    return (mark, lesson_id) if lesson_id else None
 
 
 async def _kept_lesson(
     target: LessonTarget, caller: Caller, record: LearnerRecord
 ) -> tuple[Making, TopicMark] | None:
-    found = _kept(target, record)
+    found = await _kept(target, caller, record)
     if found is None:
         return None
     mark, lesson_id = found

@@ -58,6 +58,9 @@ class SetDetails(Wire):
     # when the learner changed it.
     language: str = ""
     language_code: str = ""
+    # Whether the learner changed the language from the one the form showed: only then does it
+    # replace the language they saved.
+    language_changed: bool = False
 
 
 class SetLanguage(Wire):

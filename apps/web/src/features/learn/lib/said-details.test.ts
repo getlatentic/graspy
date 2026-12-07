@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SchoolSystem } from "@/lib/education-api";
 import type { LearnerDetails } from "@/lib/user-storage";
 import { detailsSaid } from "./said-details";
@@ -132,9 +132,9 @@ describe("what a learner says of their school", () => {
   it("keeps the class when only the same country is said, and drops it for another", async () => {
     const withClass = { ...KEPT, system: "NG", level: "jss-1" };
 
-    expect((await detailsSaid(said("", "Nigeria"), withClass))?.details).toBe(
-      withClass,
-    );
+    expect(
+      (await detailsSaid(said("", "Nigeria"), withClass))?.details,
+    ).toEqual(withClass);
     expect((await detailsSaid(said("", "Ghana"), withClass))?.voiceOnly).toBe(
       false,
     );
@@ -193,5 +193,65 @@ describe("the country the server names", () => {
     expect(
       await detailsSaid({ ...nameless, countryCode: "ZZ" }, KEPT, systemsFor),
     ).toBeNull();
+  });
+});
+
+describe("the saved language of the details a learner's words make", () => {
+  const device = (language: string) =>
+    vi.stubGlobal("navigator", { language, languages: [language] });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is the kept one, which an unchanged language never rewrites", async () => {
+    device("yo-NG");
+
+    const result = await detailsSaid(said("JSS 1", "Nigeria"), KEPT, systemsOf);
+
+    expect(result?.details.language).toBe("en");
+  });
+
+  it("is the one the learner changed it to", async () => {
+    const result = await detailsSaid(
+      said("JSS 1", "Nigeria"),
+      KEPT,
+      systemsOf,
+      "ha",
+    );
+
+    expect(result?.details.language).toBe("ha");
+  });
+
+  it("is the device's locale for a learner who has saved none", async () => {
+    device("yo-NG");
+
+    const result = await detailsSaid(
+      said("JSS 1", "Nigeria"),
+      { ...KEPT, language: "" },
+      systemsOf,
+    );
+
+    expect(result?.details.language).toBe("yo");
+  });
+
+  it("is English where the device's locale is one the app does not have", async () => {
+    device("pl-PL");
+
+    const result = await detailsSaid(
+      said("JSS 1", "Nigeria"),
+      { ...KEPT, language: "" },
+      systemsOf,
+    );
+
+    expect(result?.details.language).toBe("en");
+  });
+
+  it("is kept for a country with no class named yet, in the same country", async () => {
+    const result = await detailsSaid(
+      said("", "Nigeria"),
+      { ...KEPT, language: "" },
+      systemsOf,
+      "ha",
+    );
+
+    expect(result?.details.language).toBe("ha");
   });
 });

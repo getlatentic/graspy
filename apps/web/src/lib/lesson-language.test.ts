@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import contract from "@/lib/a2a/reply-contract.json";
+import keys from "../../../../tests/fixtures/language-keys.json";
 import type { CurriculumData } from "./curriculum-record";
 import {
   keepingLessonLanguage,
@@ -108,6 +109,12 @@ describe("the languages a lesson can be written in", () => {
     expect(lessonLanguageKey("Spanish")).toBe(lessonLanguageKey(" spanish "));
     expect(lessonLanguageKey("Spanish")).not.toBe(lessonLanguageKey("English"));
     expect(lessonLanguageKey("Spanish")).not.toBe(lessonLanguageKey("Arabic"));
+  });
+});
+
+describe("the key a language is filed under", () => {
+  it.each(keys.keys)("is $key for $input, as on the server", (found) => {
+    expect(lessonLanguageKey(found.input)).toBe(found.key);
   });
 });
 

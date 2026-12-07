@@ -10,11 +10,12 @@ from .path_answer import HEAD
 
 # The message the form sends, in the words the server reads back, whatever the learner's language:
 # "Country: Slovakia (SK). Language: Yoruba (yo). Class: Grade 7." and, after school,
-# "... Class: Undergraduate. Course: Law." The language is left out by a form that offers none.
-# Only the codes are read: the country's name is the catalogue's, the language's the app's.
+# "... Class: Undergraduate. Course: Law." The language is left out by a form that offers none,
+# and names the language the form started on, "Language: Hausa (ha, was yo).", when the learner
+# changed it. Only the codes are read: the country's name is the catalogue's, the language's the app's.
 ANSWER = re.compile(
     r"Country: .+? \((?P<code>[A-Z]{2})\)\. "
-    r"(?:Language: .+? \((?P<language>[^()]{2,80})\)\. )?"
+    r"(?:Language: .+? \((?P<language>[^(),]{2,80})(?:, was (?P<was>[^()]{2,80}))?\)\. )?"
     r"Class: (?P<class>.+?)(?:\. Course: (?P<course>.+))?\."
 )
 

@@ -16,6 +16,7 @@ from ..config.languages import (
     lesson_language_named,
     same_language,
 )
+from .app_written import is_form_answer, is_path_answer
 from .context import LearnerContext
 from .details import one_line
 from .language_said import names, quoted_from
@@ -103,15 +104,16 @@ def set_language_tool(
             said: The words of the learner's message in this turn that ask for the language,
                 copied exactly as they wrote them, e.g. "teach me in Yoruba".
         """
+        if is_form_answer(message) or is_path_answer(message):
+            return refusal(NOT_SAID)
         named = _allowed(context, one_line(language))
         if named is None:
-            now.unsettled = True
             return refusal(NOT_WRITTEN.format(current=context.lesson_language()))
         if not (
             quoted_from(one_line(said), message)
             and names(named.spellings(), one_line(said))
         ):
-            now.unsettled = True
+            now.unsettled = now.asked is None
             return refusal(NOT_SAID)
         if same_language(context.lesson_language(), named.name) and now.asked is None:
             now.unsettled = False

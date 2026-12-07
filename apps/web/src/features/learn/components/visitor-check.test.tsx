@@ -90,7 +90,9 @@ describe("the chat area while the check runs", () => {
     expect(screen.getByRole("status").textContent).toBe(t("try.checkLabel"));
     expect(spinner().getAttribute("aria-hidden")).toBe("true");
     expect(spinner().classList.contains("invisible")).toBe(false);
-    expect(screen.getByRole("group").classList.contains("invisible")).toBe(true);
+    expect(screen.getByRole("group").classList.contains("invisible")).toBe(
+      true,
+    );
   });
 
   it("puts the widget under the line, and the spinner steps aside, when it has something to ask", async () => {

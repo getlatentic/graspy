@@ -201,19 +201,56 @@ def test_a_language_that_is_not_the_plans_own_or_one_lessons_come_in_is_refused(
     assert "error" in told and outputs.actions == []
 
 
-async def test_a_lesson_waits_in_a_turn_where_the_language_was_refused_and_not_otherwise():
-    tools = {
-        t.__name__: dspy.Tool(t) for t in tools_for(Turn(KNOWN, ASK), TurnOutputs())
-    }
+def _tools(message: str = ASK):
+    outputs = TurnOutputs()
+    return {
+        t.__name__: dspy.Tool(t) for t in tools_for(Turn(KNOWN, message), outputs)
+    }, outputs
 
-    async def lesson() -> str:
-        return str(await tools["start_lesson"].acall(topic="Limits"))
 
-    assert "not settled" not in await lesson()
-    tools["set_language"](language="Klingon", said="in Klingon")
-    assert "not settled" in await lesson()
+async def _lesson(tools) -> str:
+    return str(await tools["start_lesson"].acall(topic="Limits"))
+
+
+async def test_a_lesson_waits_in_a_turn_where_the_words_were_refused_and_not_otherwise():
+    tools, _ = _tools()
+
+    assert "not settled" not in await _lesson(tools)
+    tools["set_language"](language="Yoruba", said="teach my cousin")
+    assert "not settled" in await _lesson(tools)
     tools["set_language"](language="Yoruba", said="learn in Yoruba")
-    assert "not settled" not in await lesson()
+    assert "not settled" not in await _lesson(tools)
+
+
+async def test_a_language_lessons_cannot_be_written_in_does_not_hold_a_lesson_back():
+    tools, _ = _tools()
+
+    tools["set_language"](language="Klingon", said="in Klingon")
+
+    assert "not settled" not in await _lesson(tools)
+
+
+async def test_a_refused_call_after_a_saved_language_does_not_block_the_lesson():
+    tools, outputs = _tools()
+    tools["set_language"](language="Yoruba", said="learn in Yoruba")
+
+    tools["set_language"](language="Yoruba", said="teach my cousin")
+
+    assert outputs.actions == [YORUBA]
+    assert "not settled" not in await _lesson(tools)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Country: Nigeria (NG). Language: Yoruba (yo). Class: SS 3.",
+        "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3",
+    ],
+)
+def test_a_message_the_app_wrote_never_asks_for_a_language(message):
+    told, outputs = run(message, language="Yoruba", said="Language: Yoruba")
+
+    assert "error" in told and outputs.actions == []
 
 
 def test_the_words_are_checked_whole_and_in_any_accent():
@@ -224,6 +261,21 @@ def test_the_words_are_checked_whole_and_in_any_accent():
     assert quoted_from("TEACH  me", "Please teach me in Yoruba")
     assert not quoted_from("teach us", "Please teach me in Yoruba")
     assert not quoted_from("", "Please teach me in Yoruba")
+
+
+@pytest.mark.parametrize(
+    ("said", "message"),
+    [
+        ("I\u2019d like Yoruba", "I'd like Yoruba please"),
+        ("I'd like Yoruba", "I\u2019d like Yoruba please"),
+        ("teach me \u201cin Yoruba\u201d", 'teach me "in Yoruba" now'),
+        ("Yoruba \u2013 please", "Yoruba - please"),
+        ("teach me in Yoruba...", "teach me in Yoruba please"),
+        ("teach me in Yoruba\u2026", "Hello, teach me in Yoruba"),
+    ],
+)
+def test_a_faithful_quote_is_not_refused_for_its_punctuation(said, message):
+    assert quoted_from(said, message)
 
 
 def test_every_language_is_english_or_one_the_lesson_pipeline_translates():

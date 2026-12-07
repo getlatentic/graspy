@@ -2,6 +2,7 @@
 MCP's own client and the learner's app reach them."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 
 import httpx2
@@ -274,6 +275,41 @@ async def test_a_legacy_lesson_opens_for_any_language_when_the_plans_language_is
     assert yoruba.structured_content["lessonId"] == "lesson-1"
     assert english.structured_content["lessonId"] == "lesson-1"
     assert server.state.service.requests == []
+
+
+def _stored_plan(language: str, plan_id: str = "plan-1") -> str:
+    return json.dumps({"planId": plan_id, "language": language})
+
+
+async def test_a_client_that_sends_no_plan_language_is_read_by_the_stored_plan(
+    server,
+):
+    """Android or an older web: the plan's language is the stored plan's, so a legacy lesson is not
+    served for another language than the plan's own."""
+    await keep_on_record(server, LESSON)
+    await server.state.keeping.learners.keep_plan(DEVICE, _stored_plan("English"))
+
+    async with connected(server) as client:
+        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        english = await client.call_tool("give_lesson", {"target": TARGET})
+
+    assert yoruba.structured_content["lessonId"] != "lesson-1"
+    assert english.structured_content["lessonId"] == "lesson-1"
+    assert [r.language for r in server.state.service.requests] == ["Yoruba"]
+
+
+async def test_the_stored_plan_of_another_plan_does_not_say_what_the_language_is(
+    server,
+):
+    await keep_on_record(server, LESSON)
+    await server.state.keeping.learners.keep_plan(
+        DEVICE, _stored_plan("English", plan_id="other")
+    )
+
+    async with connected(server) as client:
+        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+
+    assert yoruba.structured_content["lessonId"] == "lesson-1"
 
 
 async def test_a_legacy_lesson_of_a_yoruba_plan_opens_for_the_start_card_and_the_app_alike(

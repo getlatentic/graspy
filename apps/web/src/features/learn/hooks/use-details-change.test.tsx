@@ -6,18 +6,10 @@ import type { LearnerDetails } from "@/lib/user-storage";
 const saveDetails = vi.fn();
 const detailsSaid = vi.fn();
 let profile: Partial<LearnerDetails> | null = null;
-let signedIn = false;
-let device = "en";
 
 vi.mock("@/features/onboarding/lib/details-save", () => ({ saveDetails }));
 vi.mock("../lib/said-details", () => ({ detailsSaid }));
 vi.mock("@/lib/user-storage", () => ({ getUserProfile: () => profile }));
-vi.mock("@/lib/account/account-store", () => ({
-  currentAccount: () => (signedIn ? { uid: "u" } : null),
-}));
-vi.mock("@/lib/locale-detector", () => ({
-  detectLocale: () => ({ language: device, country: null }),
-}));
 vi.mock("@/lib/i18n-context", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
@@ -48,8 +40,6 @@ function change(plan: { subjects: unknown[] } = withNone, spoken = said) {
 }
 
 beforeEach(() => {
-  signedIn = false;
-  device = "en";
   saveDetails.mockReset();
   detailsSaid.mockReset();
   detailsSaid.mockResolvedValue({ details, voiceOnly: false });
@@ -112,95 +102,5 @@ describe("what the tutor is told to save of a learner's school", () => {
     await run();
 
     expect(onFailure).toHaveBeenCalledWith("chat.detailsNotKept");
-  });
-});
-
-describe("the language the About you form confirmed", () => {
-  const plan = (own: string, asked?: string) => ({
-    subjects: [],
-    language: own,
-    languageName: own,
-    ...(asked ? { lessonLanguage: asked } : {}),
-  });
-  const confirmed = (language: string, languageCode: string) => ({
-    ...said,
-    language,
-    languageCode,
-  });
-
-  async function kept(
-    current: ReturnType<typeof plan>,
-    spoken: ReturnType<typeof confirmed>,
-  ) {
-    profile = { country: "NG", gradeLevel: "", language: "en" };
-    const { run, applyCurriculum } = change(current, spoken);
-    await run();
-    const saved = detailsSaid.mock.calls[0][3] as string | undefined;
-    const onPlan = await saveDetails.mock.calls[0][2]({ planId: "p" });
-    return { saved, applyCurriculum, onPlan };
-  }
-
-  it("is the plan's language for its course, and leaves the saved one alone when it is the language they asked for in the chat", async () => {
-    const { saved, applyCurriculum } = await kept(
-      plan("English", "Yoruba"),
-      confirmed("Yoruba", "yo"),
-    );
-
-    expect(saved).toBeUndefined();
-    expect(applyCurriculum).toHaveBeenCalledWith({
-      planId: "p",
-      lessonLanguage: "Yoruba",
-    });
-  });
-
-  it("becomes the saved language, and the course's, when the learner changed it from the chat's", async () => {
-    const { saved, applyCurriculum } = await kept(
-      plan("English", "Yoruba"),
-      confirmed("Hausa", "ha"),
-    );
-
-    expect(saved).toBe("ha");
-    expect(applyCurriculum).toHaveBeenCalledWith({
-      planId: "p",
-      lessonLanguage: "Hausa",
-    });
-  });
-
-  it("is left as the saved one of a signed-in learner without being saved again", async () => {
-    signedIn = true;
-    const { saved } = await kept(plan("Hausa"), confirmed("Hausa", "ha"));
-
-    expect(saved).toBeUndefined();
-  });
-
-  it("becomes the saved one of a signed-in learner who changed it", async () => {
-    signedIn = true;
-    const { saved } = await kept(plan("Hausa"), confirmed("Igbo", "ig"));
-
-    expect(saved).toBe("ig");
-  });
-
-  it("is left as the device's for a learner who is not signed in, as the course's alone", async () => {
-    device = "yo";
-    const { saved } = await kept(plan("English"), confirmed("Yoruba", "yo"));
-
-    expect(saved).toBeUndefined();
-  });
-
-  it("becomes the saved one of a learner not signed in who changed it from the device's", async () => {
-    device = "yo";
-    const { saved } = await kept(plan("English"), confirmed("Hausa", "ha"));
-
-    expect(saved).toBe("ha");
-  });
-
-  it("changes nothing of the language when the answer names none", async () => {
-    const { saved, applyCurriculum } = await kept(
-      plan("English"),
-      said as never,
-    );
-
-    expect(saved).toBeUndefined();
-    expect(applyCurriculum).toHaveBeenCalledWith({ planId: "p" });
   });
 });

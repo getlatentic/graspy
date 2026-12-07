@@ -45,6 +45,16 @@
       "languageCode": "es",
       "className": "Undergraduate",
       "course": "Law"
+    },
+    {
+      "text": "Country: Nigeria (NG). Language: Hausa (ha, was yo). Class: SS 3.",
+      "country": "Nigeria",
+      "code": "NG",
+      "language": "Hausa",
+      "languageCode": "ha",
+      "languageWas": "yo",
+      "className": "SS 3",
+      "course": ""
     }
   ],
   "notAnswers": [

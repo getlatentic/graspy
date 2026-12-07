@@ -96,7 +96,10 @@ export const supportedLessonLanguage = (text: unknown): string | null =>
  * case, so two writings of one language share it and Spanish is never English. */
 export const lessonLanguageKey = (text: unknown): string =>
   languageNamed(text, KNOWN_LANGUAGES)?.code ??
-  (plain(cleaned(text) ?? "") || "en");
+  (plain(cleaned(text) ?? "")
+    .replace(REGION, "")
+    .trim() ||
+    "en");
 
 /** The language the plan itself is written for: what its lessons were written in before a learner
  * could ask for another. */

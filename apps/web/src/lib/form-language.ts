@@ -1,10 +1,8 @@
 import type { CurriculumData } from "./curriculum-record";
 import {
   askedLanguageOf,
-  lessonLanguageKey,
   planLanguageOf,
   savedLanguageOf,
-  supportedLessonLanguage,
 } from "./lesson-language";
 import { getLanguageName } from "./locale";
 
@@ -37,19 +35,5 @@ export function formLanguageOf({
     (plan && askedLanguageOf(plan)) ||
     (signedIn && plan && savedLanguageOf(plan)) ||
     deviceLanguageName(deviceLanguage)
-  );
-}
-
-/** Whether the language the learner confirmed becomes their saved one: when they changed it from
- * the one the form started on, and when it is a language lessons cannot be asked in, which a plan
- * can hold only as its own. A language left as the chat or the device gave it is for this course
- * alone. */
-export function replacesSavedLanguage(
-  confirmed: string,
-  startedOn: string,
-): boolean {
-  return (
-    lessonLanguageKey(confirmed) !== lessonLanguageKey(startedOn) ||
-    supportedLessonLanguage(confirmed) === null
   );
 }

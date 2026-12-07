@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CurriculumData } from "./curriculum-record";
-import { formLanguageOf, replacesSavedLanguage } from "./form-language";
+import { formLanguageOf } from "./form-language";
 
 const plan = (update: Partial<CurriculumData> = {}): CurriculumData => ({
   id: "current",
@@ -79,20 +79,5 @@ describe("the language the About you form starts on", () => {
         deviceLanguage: "en",
       }),
     ).toBe("Spanish");
-  });
-});
-
-describe("a language the learner confirmed on the form", () => {
-  it("becomes their saved one when they changed it", () => {
-    expect(replacesSavedLanguage("Hausa", "English")).toBe(true);
-  });
-
-  it("stays the course's alone when it is left as the chat or the device gave it", () => {
-    expect(replacesSavedLanguage("Yoruba", "Yoruba")).toBe(false);
-    expect(replacesSavedLanguage("yo", "Yorùbá")).toBe(false);
-  });
-
-  it("becomes their saved one when lessons cannot be asked in it, which a plan holds only as its own", () => {
-    expect(replacesSavedLanguage("Spanish", "Spanish")).toBe(true);
   });
 });

@@ -91,8 +91,76 @@ def test_the_language_the_form_started_on_is_taken_though_lessons_cannot_be_aske
     assert (saved.language, saved.language_code) == ("Spanish", "es")
 
 
-def test_a_language_of_the_plan_is_not_taken_when_the_form_started_elsewhere():
-    assert answer_in(ANSWER.format("Spanish", "es"), NEW).language == ""
+def test_a_language_the_app_knows_is_taken_when_left_alone_though_the_context_has_moved_on():
+    saved = answer_in(ANSWER.format("Spanish", "es"), NEW)
+
+    assert (saved.language_code, saved.language_changed) == ("es", False)
+
+
+def test_a_language_nobody_showed_is_not_taken_and_the_class_still_is():
+    saved = answer_in(ANSWER.format("Klingon", "tlh"), NEW)
+
+    assert (saved.language, saved.class_name) == ("", "SS 3")
+
+
+def test_a_language_the_plan_holds_is_taken_when_left_alone():
+    context = NEW.model_copy(update={"plan_language": "Tamil"})
+
+    saved = answer_in(ANSWER.format("Tamil", "tamil"), context)
+
+    assert (saved.language, saved.language_changed) == ("Tamil", False)
+
+
+@pytest.mark.parametrize(
+    ("line", "changed"),
+    [
+        ("Hausa (ha)", False),
+        ("Hausa (ha, was ha)", False),
+        ("Hausa (ha, was yo)", True),
+        ("Hausa (ha, was Yoruba)", True),
+    ],
+)
+def test_the_answer_says_what_the_form_started_on_and_that_decides_if_it_changed(
+    line, changed
+):
+    saved = answer_in(f"Country: Nigeria (NG). Language: {line}. Class: SS 3.", NEW)
+
+    assert saved.language_changed is changed
+
+
+def test_the_learners_saved_language_can_be_picked_back_after_a_mention():
+    context = NEW.model_copy(
+        update={"plan_language": "Spanish", "form_language": "Yoruba"}
+    )
+
+    form = form_for(context)
+    saved = answer_in(
+        "Country: Nigeria (NG). Language: Spanish (es, was yo). Class: SS 3.",
+        context,
+    )
+
+    assert "es" in [o.code for o in form.languages]
+    assert form.language == "yo"
+    assert (saved.language_code, saved.language_changed) == ("es", True)
+
+
+def test_a_language_lessons_cannot_be_asked_in_is_not_a_change_to_take_unless_it_is_saved():
+    saved = answer_in(
+        "Country: Nigeria (NG). Language: Spanish (es, was yo). Class: SS 3.", NEW
+    )
+
+    assert saved.language == ""
+
+
+def test_whether_the_learner_changed_the_language_is_read_from_the_card_not_from_the_context():
+    for context in (
+        NEW,
+        NEW.model_copy(update={"form_language": "English"}),
+        NEW.model_copy(update={"language": "Hausa", "form_language": "Hausa"}),
+    ):
+        saved = answer_in(ANSWER.format("Yoruba", "yo"), context)
+
+        assert (saved.language_code, saved.language_changed) == ("yo", False)
 
 
 def test_the_learner_reads_in_the_language_their_answer_confirmed_for_the_rest_of_the_turn():

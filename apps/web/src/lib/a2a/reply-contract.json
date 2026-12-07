@@ -117,7 +117,8 @@
         "course": "",
         "countryCode": "NG",
         "language": "",
-        "languageCode": ""
+        "languageCode": "",
+        "languageChanged": false
       },
       {
         "type": "set_language",

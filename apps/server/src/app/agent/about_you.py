@@ -101,7 +101,7 @@ def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
         country=start,
         class_name=ticked,
         language=language.code,
-        languages=offered(language),
+        languages=offered(language, context),
         stage=_stage_to_show(start, named, ticked),
         countries=sorted(list_of),
         names={code: country_name(code) for code in list_of},
@@ -186,15 +186,18 @@ def answer_in(message: str, context: LearnerContext) -> SetDetails | None:
     if class_name in AFTER_SCHOOL and not course:
         class_name = ""
     chosen = (
-        confirmed_language(found["language"], context) if found["language"] else None
+        confirmed_language(found["language"], found["was"], context)
+        if found["language"]
+        else None
     )
     return SetDetails(
         class_name=class_name,
         country=country_name(code),
         course=course if class_name in AFTER_SCHOOL else "",
         country_code=code,
-        language=chosen.name if chosen else "",
-        language_code=chosen.code if chosen else "",
+        language=chosen.language.name if chosen else "",
+        language_code=chosen.language.code if chosen else "",
+        language_changed=chosen.changed if chosen else False,
     )
 
 

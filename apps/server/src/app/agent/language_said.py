@@ -10,11 +10,32 @@ from collections.abc import Iterable
 
 from ..config.languages import unaccented
 
+_SAME = str.maketrans(
+    {
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u02bc": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u2010": "-",
+        "\u2011": "-",
+        "\u2012": "-",
+        "\u2013": "-",
+        "\u2014": "-",
+    }
+)
+_TRAILING = re.compile(r"[\s.\u2026]+$")
+
+
+def _folded(text: str) -> str:
+    return unaccented(_TRAILING.sub("", text.translate(_SAME)))
+
 
 def quoted_from(said: str, message: str) -> bool:
-    """Whether the words are in the message, whatever the case, accents or spacing."""
-    words = unaccented(said)
-    return bool(words) and words in unaccented(message)
+    """Whether the words are in the message, whatever the case, accents, spacing, curly or straight
+    quotes, dashes, or an ellipsis the model put after them."""
+    words = _folded(said)
+    return bool(words) and words in _folded(message)
 
 
 def names(spellings: Iterable[str], text: str) -> bool:

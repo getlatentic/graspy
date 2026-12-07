@@ -18,7 +18,7 @@ export type FormAnswer = {
  * school, "... Class: Undergraduate. Course: Law." The language is left out by a form that offers
  * none. */
 const ANSWER =
-  /^Country: (?<country>.+?) \((?<code>[A-Z]{2})\)\. (?:Language: .+? \((?<language>[^()]{2,80})\)\. )?Class: (?<className>.+?)(?:\. Course: (?<course>.+))?\.$/;
+  /^Country: (?<country>.+?) \((?<code>[A-Z]{2})\)\. (?:Language: .+? \((?<language>[^(),]{2,80})(?:, was [^()]{2,80})?\)\. )?Class: (?<className>.+?)(?:\. Course: (?<course>.+))?\.$/;
 
 /** What an answer of the form says, or null for any other message. */
 export function formAnswerOf(content: string): FormAnswer | null {

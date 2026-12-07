@@ -118,13 +118,7 @@ function Checking({ interactive }: { interactive: boolean }) {
   );
 }
 
-function Refusal({
-  phase,
-  onRetry,
-}: {
-  phase: Refused;
-  onRetry: () => void;
-}) {
+function Refusal({ phase, onRetry }: { phase: Refused; onRetry: () => void }) {
   const { t } = useI18n();
   const text = {
     failed: t("try.checkFailed"),

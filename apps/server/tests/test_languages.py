@@ -1,5 +1,8 @@
 """Which language a lesson is written in before it is translated."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from app.agent.context import LearnerContext
@@ -12,6 +15,15 @@ from app.config.languages import (
     needs_translation,
     same_language,
 )
+
+KEY_FIXTURE = json.loads(
+    (Path(__file__).parents[3] / "tests/fixtures/language-keys.json").read_text()
+)
+
+
+@pytest.mark.parametrize("case", KEY_FIXTURE["keys"], ids=lambda c: repr(c["input"]))
+def test_a_language_is_filed_under_the_key_the_web_files_it_under(case):
+    assert language_key(case["input"]) == case["key"]
 
 
 @pytest.mark.parametrize("language", sorted(TRANSLATED_LANGUAGES))

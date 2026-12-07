@@ -70,6 +70,8 @@ interface SetDetailsAction {
    * names none. */
   language?: string;
   languageCode?: string;
+  /** Whether the learner changed it from the language the form showed. */
+  languageChanged?: boolean;
 }
 
 interface SetLanguageAction {
@@ -217,6 +219,8 @@ function isSetDetails(value: unknown): value is SetDetailsAction {
     (action.language === undefined || typeof action.language === "string") &&
     (action.languageCode === undefined ||
       typeof action.languageCode === "string") &&
+    (action.languageChanged === undefined ||
+      typeof action.languageChanged === "boolean") &&
     (action.className.trim() !== "" || action.country.trim() !== "")
   );
 }

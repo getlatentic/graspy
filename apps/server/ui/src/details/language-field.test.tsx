@@ -95,7 +95,7 @@ describe("the language field of the About you form", () => {
 
     await vi.waitFor(() => expect(app.sendMessage).toHaveBeenCalled());
     expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Nigeria (NG). Language: English (en). Class: JSS 1.",
+      "Country: Nigeria (NG). Language: English (en, was yo). Class: JSS 1.",
     );
   });
 
@@ -132,11 +132,38 @@ describe("the language field of the About you form", () => {
     expect(language().disabled).toBe(true);
   });
 
-  it("is disabled for an answer given before the form offered a language", () => {
+  it("shows the language the form started on for an answer given before it offered one", () => {
     open(FORM, {
       answered: { country: "NG", className: "JSS 1", course: "" },
     });
 
     expect(language().disabled).toBe(true);
+    expect(language().value).toBe("yo");
+  });
+
+  it("shows the language the form started on for a view kept before it offered one", () => {
+    localStorage.setItem(
+      `graspy.details.${"c".repeat(32)}`,
+      JSON.stringify({
+        country: "NG",
+        className: "JSS 2",
+        course: "",
+        sent: false,
+      }),
+    );
+    open();
+
+    expect(language().value).toBe("yo");
+  });
+
+  it("names the language it started on when the learner leaves another, and none when they leave it", async () => {
+    open();
+    fireEvent.change(language(), { target: { value: "yo" } });
+    send();
+
+    await vi.waitFor(() => expect(app.sendMessage).toHaveBeenCalled());
+    expect(app.sendMessage.mock.calls[0][0].content[0].text).toContain(
+      "Language: Yoruba (yo).",
+    );
   });
 });
