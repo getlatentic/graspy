@@ -16,6 +16,7 @@ from .cards import Card, placed
 from .decision import withdraw_offers
 from .lesson_start import NOT_MADE, lacks_start, owed_start
 from .memory import Exchange
+from .model_context import describe_context
 from .path_answer import describe_added
 from .reply import AddPaths
 from .toolkit import Turn, TurnOutputs
@@ -78,9 +79,14 @@ def workshop_for(
     return Workshop(paths, subjects, caller, budget or GenerationBudget(None, None))
 
 
-def app_told(calls: list[AppCall] | None, added: AddPaths | None) -> str:
-    """What the learner did in the app with their message: the cards' taps, and a path card's answer."""
+def app_told(
+    calls: list[AppCall] | None, added: AddPaths | None, model_context: str = ""
+) -> str:
+    """What the learner did in the app with their message: the cards' taps and answers, what the
+    app is adding of a path card's answer, and what a card keeps in the tutor's context."""
     told = [describe_calls(calls)] if calls else []
     if added:
         told.append(describe_added(added))
+    if model_context:
+        told.append(describe_context(model_context))
     return "\n\n".join(told) or NO_APP_CALLS

@@ -14,10 +14,12 @@ type Created = {
   onhostcontextchanged?: (changed: object) => void;
   getHostContext: () => object;
   sendMessage: ReturnType<typeof vi.fn>;
+  callServerTool: ReturnType<typeof vi.fn>;
 };
 const app: Created = {
   getHostContext: () => ({ theme: "light", locale: "en" }),
   sendMessage: vi.fn(),
+  callServerTool: vi.fn(),
 };
 vi.mock("@modelcontextprotocol/ext-apps/react", () => ({
   useApp: ({ onAppCreated }: { onAppCreated: (created: Created) => void }) => {
@@ -75,10 +77,15 @@ const press = (element: HTMLElement) =>
     fireEvent.click(element);
   });
 const sent = () => app.sendMessage.mock.calls[0][0].content[0].text as string;
+/** The courses the card sent the server as its answer. */
+const answered = () => app.callServerTool.mock.calls[0][0];
 
 beforeEach(() => {
   localStorage.clear();
   app.sendMessage = vi.fn().mockResolvedValue({});
+  app.callServerTool = vi.fn().mockResolvedValue({
+    content: [{ type: "text", text: "They chose on the path card." }],
+  });
 });
 afterEach(cleanup);
 
@@ -110,17 +117,39 @@ describe("the path card", () => {
     expect(add().textContent).toBe("Add to my plan (3)");
     await press(add());
 
+    expect(answered()).toEqual({
+      name: "answer_path",
+      arguments: {
+        courses: [
+          {
+            subject: "Real analysis",
+            steps: [
+              { title: "Limits", level: "SS 3" },
+              { title: "Series", level: "Undergraduate" },
+            ],
+          },
+          {
+            subject: "Quantum computing",
+            steps: [{ title: "Qubits", level: "Undergraduate" }],
+          },
+        ],
+      },
+    });
     expect(app.sendMessage).toHaveBeenCalledOnce();
-    expect(sent()).toBe(
-      [
-        "Add to my plan:",
-        "Course: Real analysis",
-        "- Limits | SS 3",
-        "- Series | Undergraduate",
-        "Course: Quantum computing",
-        "- Qubits | Undergraduate",
-      ].join("\n"),
-    );
+    expect(sent()).toBe("Add to my plan (3)");
+  });
+
+  it("sends no message when the server refuses the answer, and can be pressed again", async () => {
+    app.callServerTool = vi
+      .fn()
+      .mockResolvedValue({ isError: true, content: [] });
+    open(card(TWO_COURSES));
+
+    await press(add());
+
+    expect(app.sendMessage).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(add().disabled).toBe(false);
   });
 
   it("leaves a course out of the answer when none of its topics is kept", async () => {
@@ -130,7 +159,9 @@ describe("the path card", () => {
     await press(add());
 
     expect(app.sendMessage).toHaveBeenCalledOnce();
-    expect(sent()).not.toContain("Quantum computing");
+    expect(
+      answered().arguments.courses.map((c: { subject: string }) => c.subject),
+    ).toEqual(["Real analysis"]);
   });
 
   it("cannot add with no topic chosen", () => {
@@ -153,6 +184,7 @@ describe("the path card", () => {
     });
 
     expect(add().disabled).toBe(true);
+    expect(app.callServerTool).toHaveBeenCalledOnce();
     expect(app.sendMessage).toHaveBeenCalledOnce();
     expect(row("Series").disabled).toBe(true);
     expect(row("Series").checked).toBe(false);
@@ -207,9 +239,10 @@ describe("the path card", () => {
     await press(add());
 
     expect(app.sendMessage).toHaveBeenCalledTimes(2);
-    expect(app.sendMessage.mock.calls[1][0].content[0].text).toMatch(
-      /^Add to my plan:/,
+    expect(app.sendMessage.mock.calls[1][0].content[0].text).toBe(
+      "Add to my plan (4)",
     );
+    expect(app.callServerTool).toHaveBeenCalledOnce();
   });
 
   it("limits what can be said to a sentence or two", () => {

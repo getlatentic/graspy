@@ -53,6 +53,7 @@ export async function askTurn(
       parts: plainParts(turn.text, {
         calls: turn.appCalls,
         unanswered: turn.unanswered,
+        modelContext: turn.modelContext,
       }),
       metadata: turn.learner ? { learner: turn.learner } : {},
     }));

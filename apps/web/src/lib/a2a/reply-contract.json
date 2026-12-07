@@ -503,6 +503,7 @@
     "unanswered": [
       "Make me a study plan for my exams"
     ],
+    "modelContext": "The learner is on question 3 of 5 and has 2 right.",
     "appCalls": [
       {
         "jsonrpc": "2.0",

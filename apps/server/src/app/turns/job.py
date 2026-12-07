@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from ..agent.app_tools import app_calls
 from ..agent.context import LearnerContext, with_kept_lesson
+from ..agent.model_context import model_context
 from ..agent.reply import ReplyData
 from ..agent.tutor import Tutor, TutorReply
 from ..agent.unanswered import unanswered
@@ -89,6 +90,7 @@ async def _stream(tutor: Tutor, keeping: Keeping, job: TurnJob) -> AsyncIterator
         app_calls(job.parts),
         unanswered(job.parts),
         notes_for(record, learner.plan_id, learner.subject_slug),
+        model_context=model_context(job.parts),
         turn=job.turn,
         caller=caller,
         budget=GenerationBudget(keeping.generate, job.learner or job.source),

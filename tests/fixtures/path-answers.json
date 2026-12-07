@@ -1,0 +1,78 @@
+{
+  "tool": "answer_path",
+  "answers": [
+    {
+      "name": "some topics left out",
+      "paths": [
+        {
+          "subject": "Real analysis",
+          "goal": "Real analysis",
+          "steps": [
+            { "title": "Limits", "level": "SS 3" },
+            { "title": "Sequences", "level": "Undergraduate" },
+            { "title": "Series", "level": "Undergraduate" }
+          ]
+        },
+        {
+          "subject": "Chess",
+          "goal": "Chess",
+          "steps": [
+            { "title": "Openings", "level": "" },
+            { "title": "Endgames", "level": "Beginner" }
+          ]
+        }
+      ],
+      "off": ["0:1", "1:0", "1:1"],
+      "arguments": {
+        "courses": [
+          {
+            "subject": "Real analysis",
+            "steps": [
+              { "title": "Limits", "level": "SS 3" },
+              { "title": "Series", "level": "Undergraduate" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "one title at two levels",
+      "paths": [
+        {
+          "subject": "Chess",
+          "goal": "Chess",
+          "steps": [
+            { "title": "Openings", "level": "Beginner" },
+            { "title": "Openings", "level": "Advanced" }
+          ]
+        }
+      ],
+      "off": ["0:0"],
+      "arguments": {
+        "courses": [{ "subject": "Chess", "steps": [{ "title": "Openings", "level": "Advanced" }] }]
+      }
+    },
+    {
+      "name": "everything kept",
+      "paths": [
+        {
+          "subject": "Quantum computing",
+          "goal": "Quantum computing",
+          "steps": [{ "title": "Qubits", "level": "" }]
+        },
+        {
+          "subject": "Chess",
+          "goal": "Chess",
+          "steps": [{ "title": "Openings", "level": "" }]
+        }
+      ],
+      "off": [],
+      "arguments": {
+        "courses": [
+          { "subject": "Quantum computing", "steps": [{ "title": "Qubits", "level": "" }] },
+          { "subject": "Chess", "steps": [{ "title": "Openings", "level": "" }] }
+        ]
+      }
+    }
+  ]
+}

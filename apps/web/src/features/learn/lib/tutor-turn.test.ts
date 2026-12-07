@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TutorAction } from "@/lib/a2a/reply-data";
+import { appCall, type AppCallRequest } from "@/lib/a2a/request-data";
 import {
   TurnStopped,
   type TutorReply,
@@ -64,8 +65,12 @@ function turnWith(
     ask: (turn, listener = {}) => ask(turn, listener),
     save,
   };
-  const run = (text: string, retryOf?: ChatMessage) =>
-    runTurn({ text, scope: SCOPE, t, retryOf }, deps, {
+  const run = (
+    text: string,
+    retryOf?: ChatMessage,
+    beside: { calls?: AppCallRequest[]; modelContext?: string } = {},
+  ) =>
+    runTurn({ text, scope: SCOPE, t, retryOf, ...beside }, deps, {
       signal: new AbortController().signal,
       onThread: () => {},
       onActivity: () => {},
@@ -446,7 +451,7 @@ describe("a turn whose answer changes the plan", () => {
   it("does not ask again for a path the app already added when the tutor's turn failed", async () => {
     let turn: ReturnType<typeof turnWith>;
     const { carried, carryOut } = noting(() => turn);
-    const sent: (string[] | undefined)[] = [];
+    const sent: TutorTurn[] = [];
     let attempt = 0;
     turn = turnWith(async (asked, listener) => {
       attempt += 1;
@@ -454,16 +459,60 @@ describe("a turn whose answer changes the plan", () => {
         listener.onActions?.([ADD]);
         throw new ApiError("Failed", 0);
       }
-      sent.push(asked.unanswered);
+      sent.push(asked);
       return { ...REPLY, cards: [] };
     }, carryOut);
 
-    await turn.run(PATH_ANSWER);
+    await turn.run(PATH_ANSWER, undefined, { calls: [PATH_CALL] });
     await turn.run("Hello?");
 
-    expect(sent).toEqual([[]]);
+    expect(sent.map((asked) => [asked.unanswered, asked.appCalls])).toEqual([
+      [[], []],
+    ]);
     expect(carried).toEqual([[ADD]]);
     expect(turn.shown().filter((m) => m.type === "complete")).toHaveLength(1);
+  });
+
+  it.each([
+    ["path", PATH_ANSWER, () => PATH_CALL],
+    ["form", "Continue", () => DETAILS_CALL],
+  ])(
+    "sends a %s answer whose turn failed again with the next message, before its own calls",
+    async (_, text, call) => {
+      const sent: TutorTurn[] = [];
+      let attempt = 0;
+      const turn = turnWith(async (asked) => {
+        attempt += 1;
+        if (attempt === 1) throw new ApiError("Failed", 0);
+        sent.push(asked);
+        return { ...REPLY, cards: [] };
+      });
+      const tap = appCall("answer_practice", { chosenIndex: 1 });
+
+      await turn.run(text, undefined, { calls: [call()] });
+      await turn.run("Hello?", undefined, { calls: [tap] });
+
+      expect(sent[0].unanswered).toEqual([text]);
+      expect(sent[0].appCalls).toEqual([call(), tap]);
+      const hello = turn.shown().find((m) => m.content === "Hello?");
+      expect(hello?.metadata?.appCalls).toEqual([tap]);
+    },
+  );
+
+  it("tells the tutor what the cards keep in its context, with this message only", async () => {
+    const sent: TutorTurn[] = [];
+    const turn = turnWith(async (asked) => {
+      sent.push(asked);
+      return { ...REPLY, cards: [] };
+    });
+
+    await turn.run("Next", undefined, { modelContext: "On question 3 of 5." });
+    await turn.run("And now?");
+
+    expect(sent.map((asked) => asked.modelContext)).toEqual([
+      "On question 3 of 5.",
+      undefined,
+    ]);
   });
 
   it("still tells the tutor of a question that no note followed", async () => {
@@ -507,5 +556,16 @@ describe("a turn whose answer changes the plan", () => {
   });
 });
 
-const PATH_ANSWER =
-  "Add to my plan:\nCourse: Artificial Intelligence\n- Introduction | SS 3";
+const PATH_ANSWER = "Add to my plan (1)";
+const PATH_CALL = appCall("answer_path", {
+  courses: [
+    {
+      subject: "Artificial Intelligence",
+      steps: [{ title: "Introduction", level: "SS 3" }],
+    },
+  ],
+});
+const DETAILS_CALL = appCall("answer_details", {
+  country: "NG",
+  className: "SS 3",
+});

@@ -1,8 +1,8 @@
-"""The app-only tools a card's view calls when the learner taps. The MCP
-server answers the call; the app sends the request again with the learner's
-next message, and it is read here for what the tutor is told. A request that
-is not a known tool with valid arguments is dropped, never failing the
-turn."""
+"""The app-only tools a card's view calls when the learner taps or answers.
+The MCP server answers the call; the app sends the request again with the
+learner's next message, and it is read here for what the tutor is told and,
+for a card's answer, what the turn saves. A request that is not a known tool
+with valid arguments is dropped, never failing the turn."""
 
 from __future__ import annotations
 
@@ -15,12 +15,14 @@ from pydantic import BaseModel, ValidationError
 
 from ..app_tool import AppTool
 from ..learner.answers import PracticeAnswer, answered
+from .details_answer import DETAILS_TOOL
+from .path_answer import PATH_TOOL
 
 logger = logging.getLogger(__name__)
 
 PART_KEY = "appCalls"
 TOOLS_CALL = "tools/call"
-# A tap sends one or two.
+# A tap sends one or two; an answer whose turn failed rides with the next message.
 MAX_CALLS = 5
 
 
@@ -35,6 +37,8 @@ APP_TOOLS: dict[str, AppTool] = {
             lambda answer, caller: answered(answer, caller, "practice"),
             told=lambda answer: answer.describe(),
         ),
+        DETAILS_TOOL,
+        PATH_TOOL,
     )
 }
 

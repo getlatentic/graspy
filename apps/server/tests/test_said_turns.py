@@ -1,5 +1,5 @@
-"""Whole tutor turns after the About you form was shown: what the learner's words and form answer
-let `set_details` save, across messages, with the learner's text given apart from the tool's arguments."""
+"""Whole tutor turns after the About you form was shown: what the learner's words let
+`set_details` save, across messages, with the learner's text given apart from the tool's arguments."""
 
 from stand_in import stand_in
 from test_one_decision import DONE, say, step
@@ -15,7 +15,6 @@ from app.caller import Caller
 NEW = LearnerContext(emptyPlan=True)
 COUNTRY_ONLY = LearnerContext(emptyPlan=True, countryCode="NG", country="Nigeria")
 EDGE_NG = LearnerContext(emptyPlan=True, edgeCountry="NG")
-FORM_ANSWER = "Country: Nigeria (NG). Class: Undergraduate."
 FORM = form_card(NEW).describe()
 
 
@@ -48,14 +47,18 @@ def saved(reply: TutorReply) -> list[SetDetails]:
     return [a for a in reply.actions if isinstance(a, SetDetails)]
 
 
-async def test_the_course_typed_after_an_undergraduate_form_answer_is_saved():
-    earlier = [shown(), Exchange(message=FORM_ANSWER, answer="What do you study?")]
+async def test_the_course_typed_after_the_class_in_words_is_saved():
+    said = Exchange(message="I am an undergraduate", answer="What do you study?")
 
     reply = await conversation(
         COUNTRY_ONLY,
-        earlier,
+        [shown(), said],
         "Accounting",
-        [step("set_details", course="Accounting"), DONE, say("Accounting, noted.")],
+        [
+            step("set_details", class_name="Undergraduate", course="Accounting"),
+            DONE,
+            say("Accounting, noted."),
+        ],
     )
 
     assert saved(reply) == [

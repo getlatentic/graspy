@@ -24,6 +24,8 @@ class Exchange(TypedDict):
     # A card's question is not in the answer's words; kept here, the tutor
     # knows later what it asked and how the learner did.
     app: NotRequired[str]
+    # What a card asked the app to keep in the tutor's context with this message, in its own words.
+    context: NotRequired[str]
     card: NotRequired[str]
     # The skills in effect after this turn, each with the turns since it was
     # loaded, and the topic they are for: the next turn carries them on.

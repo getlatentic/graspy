@@ -3,6 +3,7 @@ the tool saves a language only for words that are theirs, from this message, and
 
 import dspy
 import pytest
+from card_calls import form_answer
 from stand_in import stand_in
 from test_about_you import DONE, NEW, say, step
 from test_tutor import finish
@@ -240,15 +241,9 @@ async def test_a_refused_call_after_a_saved_language_does_not_block_the_lesson()
     assert "not settled" not in await _lesson(tools)
 
 
-@pytest.mark.parametrize(
-    "message",
-    [
-        "Country: Nigeria (NG). Language: Yoruba (yo). Class: SS 3.",
-        "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3",
-    ],
-)
-def test_a_message_the_app_wrote_never_asks_for_a_language(message):
-    told, outputs = run(message, language="Yoruba", said="Language: Yoruba")
+@pytest.mark.parametrize("message", ["Continue", "Add to my plan (2)"])
+def test_a_cards_button_never_asks_for_a_language(message):
+    told, outputs = run(message, language="Yoruba", said=message)
 
     assert "error" in told and outputs.actions == []
 
@@ -344,7 +339,7 @@ async def test_a_language_asked_for_after_a_course_was_offered_is_not_taken_up()
 
 
 async def turn_of(
-    context, message, script, planner=None, memory=None, with_model=False
+    context, message, script, planner=None, memory=None, with_model=False, calls=None
 ):
     lm, model = stand_in(script)
     with model:
@@ -352,7 +347,7 @@ async def turn_of(
             item
             async for item in Tutor(
                 memory or InMemoryConversationStore(), planner or FakePlanner()
-            ).stream("c", message, context, caller=Caller(None, keeping()))
+            ).stream("c", message, context, calls, caller=Caller(None, keeping()))
         ]
     assert isinstance(items[-1], TutorReply)
     return (items[-1], lm) if with_model else items[-1]
@@ -421,9 +416,10 @@ async def test_after_the_form_the_course_is_planned_in_the_language_the_app_kept
 
     reply = await turn_of(
         kept,
-        "Country: Nigeria (NG). Class: SS 3.",
+        "Continue",
         [step("propose_path", goals=["AI"]), DONE, say("Eyi ni ọ̀nà rẹ.")],
         planner,
+        calls=form_answer("NG", "SS 3"),
     )
 
     assert planner.languages == ["Yoruba"]

@@ -17,7 +17,7 @@ from ..domains.subjects.service import SubjectService
 from ..education.stage import stage_of
 from ..learner.notes import NOTHING_YET
 from .about_you import (
-    answer_in,
+    details_in,
     form_due,
     forms_shown,
     learner_with,
@@ -38,7 +38,7 @@ from .courses import earlier_path_in
 from .labels import DATA_ONLY
 from .memory import ConversationStore, Exchange
 from .native_react import NativeReAct
-from .path_answer import confirmed, path_answer
+from .path_answer import PathAnswer, confirmed, merged, path_answer
 from .persona import WITHOUT_STAGE, persona
 from .reply import Action, AddPaths
 from .runaway import RETRY_TEMPERATURE, Runaway, RunawayWatch
@@ -134,6 +134,7 @@ class Tutor:
         calls: list[AppCall] | None = None,
         unanswered: list[str] | None = None,
         record: str = NOTHING_YET,
+        model_context: str = "",
         turn: str | None = None,
         caller: Caller | None = None,
         budget: GenerationBudget | None = None,
@@ -148,19 +149,19 @@ class Tutor:
     ]:
         """Tools as they start, the answer as it is written, and last the
         finished reply. ``unanswered`` are the learner's messages whose turns
-        failed, kept as exchanges with no answer. ``turn`` names the turn: a store that keeps an exchange
+        failed, kept as exchanges with no answer. ``model_context`` is what a card asked the app
+        to keep in the tutor's context. ``turn`` names the turn: a store that keeps an exchange
         once per turn is not made to keep it twice by a turn run again. ``caller`` is who lessons are
         made for, and ``budget`` what the turn may spend making them and planning paths."""
         context = context or LearnerContext()
-        form_answer = answer_in(message, context)
+        form_answer = details_in(calls or [], context)
         if form_answer:
             context = learner_with(context, form_answer)
         # Without this turn's own exchange from a run before it was run again: the model and the
         # form's count read the conversation as it was when the turn began.
         earlier = await recalled(self._memory, conversation_id, turn)
         shown = [e.get("card", "") for e in earlier.exchanges]
-        added = confirmed(path_answer(message, context), shown)
-        missed_add = _missed_add(unanswered or [], context, shown, added)
+        added = _added(calls or [], context, shown)
         context = context.model_copy(
             update={
                 "forms_due": form_due(list(earlier.exchanges)),
@@ -179,14 +180,13 @@ class Tutor:
             "studying": context.describe_studying(),
             "record": record,
             "conversation": render([*earlier.exchanges, *missed], earlier.summary),
-            "app": app_told(calls, added),
+            "app": app_told(calls, added, model_context),
             "skills_in_effect": rendered(ages),
             "message": message,
         }
         verdicts = verdicts_of(calls, earlier.exchanges)
         said = said_by_learner(context, inputs, earlier.exchanges, missed)
-        # What the learner chose in a message whose turn failed is added now: it never reached them.
-        saved = [a for a in (form_answer, missed_add, added) if a]
+        saved = [a for a in (form_answer, added) if a]
         this_turn = Turn(
             context,
             message,
@@ -197,8 +197,8 @@ class Tutor:
             earlier_messages=tuple(e["message"] for e in history),
             form_shown=forms_shown(list(earlier.exchanges)) > 0,
         )
-        if chosen := tuple(a for a in (missed_add, added) if a):
-            yield ActionsReady(chosen)
+        if added:
+            yield ActionsReady((added,))
         async for item in _answered(this_turn, inputs, verdicts, said, saved):
             if isinstance(item, Answered):
                 answered = item
@@ -214,7 +214,7 @@ class Tutor:
         exchanges = [
             *missed,
             stamped(
-                remembered(message, answer, calls, cards, forms),
+                remembered(message, answer, calls, cards, forms, model_context),
                 history,
                 context.topic,
                 answered.outputs.skills,
@@ -355,22 +355,15 @@ def _log_stopped(gate: AnswerGate, screen: SafetyScreen) -> None:
         logger.warning("The answer was ended by the safety check: %s", screen.reason)
 
 
-def _missed_add(
-    unanswered: list[str],
-    context: LearnerContext,
-    shown: list[str],
-    added: AddPaths | None,
+def _added(
+    calls: list[AppCall], context: LearnerContext, shown: list[str]
 ) -> AddPaths | None:
-    """The courses chosen in the latest message whose turn failed, less any this message chooses
-    again: the choice is the learner's and is kept."""
-    for text in reversed(unanswered):
-        missed = confirmed(path_answer(text, context), shown)
-        if missed is None:
-            continue
-        again = {p.subject.casefold() for p in added.paths} if added else set()
-        paths = [p for p in missed.paths if p.subject.casefold() not in again]
-        return AddPaths(paths=paths) if paths else None
-    return None
+    """What the learner chose on path cards the conversation showed: in this message's answer, and
+    in the answer of a message whose turn failed, which the app sends again with it, since an
+    add_paths action reaches the app only with a reply."""
+    answers = [c.arguments for c in calls if isinstance(c.arguments, PathAnswer)]
+    chosen = merged(answers)
+    return confirmed(path_answer(chosen, context), shown) if chosen else None
 
 
 def said_by_learner(
@@ -448,12 +441,15 @@ def remembered(
     calls: list[AppCall] | None,
     cards: list[Card],
     forms: int = 0,
+    model_context: str = "",
 ) -> Exchange:
     exchange = Exchange(message=message, answer=answer)
     if forms:
         exchange["forms"] = forms
     if calls:
         exchange["app"] = describe_calls(calls)
+    if model_context:
+        exchange["context"] = model_context
     if cards:
         exchange["card"] = cards[-1].describe()
     return exchange

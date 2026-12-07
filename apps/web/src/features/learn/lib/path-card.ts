@@ -1,69 +1,88 @@
 import type { ChatMessage } from "@/lib/chat-db";
+import { ANSWER_PATH, lastAnswerOf } from "./answering-calls";
 import type { AnsweredMeta } from "./answers-to";
 
 /** The card that proposes a path, whose topics the learner chooses among. */
 export const PATH_UI = "ui://graspy/path";
 
-/** How the card's answer begins, and so how the learner's reply to it reads (the server's
- * agent/path_answer.py, and the card's own words). */
-const ANSWER_HEAD = "Add to my plan:";
-
-/** Whether a message is worded as the answer of a path card, whichever card it follows. */
-export const isPathAnswerText = (content: string): boolean =>
-  content.startsWith(ANSWER_HEAD) &&
-  content.split("\n").some((line) => line.startsWith("Course: "));
-
-interface ShownPath {
-  subject: string;
-  steps: { title: string; level: string }[];
+interface Step {
+  title: string;
+  level: string;
 }
+
+interface Course {
+  subject: string;
+  steps: Step[];
+}
+
+const isStep = (value: unknown): value is Step => {
+  const step = value as Partial<Step> | null;
+  return typeof step?.title === "string" && typeof step.level === "string";
+};
+
+const isCourse = (value: unknown): value is Course => {
+  const course = value as Partial<Course> | null;
+  return (
+    typeof course?.subject === "string" &&
+    Array.isArray(course.steps) &&
+    course.steps.every(isStep)
+  );
+};
+
+const coursesIn = (value: unknown): Course[] =>
+  Array.isArray(value) && value.every(isCourse) ? value : [];
 
 /** The courses of a path card, as far as they are well formed. */
-function pathsOf(card: ChatMessage): ShownPath[] {
-  const shown: { paths?: unknown } =
-    card.metadata?.card?.toolResult.structuredContent ?? {};
-  return Array.isArray(shown.paths) ? (shown.paths as ShownPath[]) : [];
-}
+const pathsOf = (card: ChatMessage): Course[] =>
+  coursesIn(
+    (card.metadata?.card?.toolResult.structuredContent as { paths?: unknown })
+      ?.paths,
+  );
 
 /** A topic by its course and its place in it: the key the card's view keeps topics by
- * (apps/server/ui/src/path/answer-text.ts `stepKey`). */
+ * (apps/server/ui/src/path/answer.ts `stepKey`). */
 const stepKey = (path: number, step: number) => `${path}:${step}`;
 
-/** The learner's answer to a path card, as the card is told it: the topics it left out, by
- * `stepKey`. A topic is kept when a line of its course names its title and level, once. The host
- * trims what is sent, so a topic with no level ends in "|". Null when the message names no topic
- * of this card, which is then the learner's own words. */
-export function pathAnswerOf(
-  content: string,
-  card: ChatMessage,
-): AnsweredMeta | null {
-  if (!isPathAnswerText(content)) return null;
-  const paths = pathsOf(card);
+/** The topics of the card a chosen course keeps, each matched once by its title and level, in the
+ * card's course of that name after the one matched before it. */
+function keptOf(paths: Course[], chosen: Course[]): Set<string> {
   const kept = new Set<string>();
-  let course = -1;
-  for (const line of content.split("\n")) {
-    if (line.startsWith("Course: ")) {
-      const subject = line.slice("Course: ".length);
-      const from = course;
-      course = paths.findIndex(
-        (path, at) => at > from && path.subject === subject,
+  let from = -1;
+  for (const course of chosen) {
+    const at = paths.findIndex(
+      (path, index) => index > from && path.subject === course.subject,
+    );
+    if (at < 0) continue;
+    from = at;
+    for (const step of course.steps) {
+      const found = paths[at].steps.findIndex(
+        (shown, index) =>
+          !kept.has(stepKey(at, index)) &&
+          shown.title === step.title &&
+          shown.level === step.level,
       );
-    } else if (course >= 0 && line.startsWith("- ")) {
-      const topic = line.slice("- ".length).trimEnd();
-      const found = paths[course].steps.findIndex(
-        (step, at) =>
-          !kept.has(stepKey(course, at)) &&
-          `${step.title} | ${step.level}`.trimEnd() === topic,
-      );
-      if (found >= 0) kept.add(stepKey(course, found));
+      if (found >= 0) kept.add(stepKey(at, found));
     }
   }
+  return kept;
+}
+
+/** The learner's answer to a path card as its view is told it: the topics left out, by `stepKey`.
+ * Read from the call the learner's message carries; null when it carries none, or names no topic
+ * of this card. */
+export function pathAnswerOf(
+  message: ChatMessage,
+  card: ChatMessage,
+): AnsweredMeta | null {
+  const answer = lastAnswerOf(message, ANSWER_PATH);
+  if (!answer) return null;
+  const paths = pathsOf(card);
+  const kept = keptOf(paths, coursesIn(answer.courses));
   if (kept.size === 0) return null;
-  const off: string[] = [];
-  paths.forEach((path, at) =>
-    path.steps.forEach((_, step) => {
-      if (!kept.has(stepKey(at, step))) off.push(stepKey(at, step));
-    }),
+  const off = paths.flatMap((path, at) =>
+    path.steps
+      .map((_, step) => stepKey(at, step))
+      .filter((key) => !kept.has(key)),
   );
   return { off };
 }
@@ -85,7 +104,7 @@ export function replacedPathCards(
     const message = messages[at];
     if (message.sender === "user") reply = message;
     if (!holdsPath(message)) continue;
-    if (laterCard && !reply?.content.startsWith(ANSWER_HEAD)) {
+    if (laterCard && !(reply && lastAnswerOf(reply, ANSWER_PATH))) {
       replaced.add(message.id);
     }
     laterCard = true;

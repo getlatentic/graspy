@@ -1,32 +1,46 @@
-"""What the learner chose on a path card, read back from the message the card sends, and what the
-tutor is told of it. The card writes the courses and the topics the learner kept, one to a line:
-
-    Add to my plan:
-    Course: Real analysis
-    - Limits | Grade 12
-    - Sequences | Undergraduate
-
-Nothing is saved before this message: the app adds what it names to the learner's own plan."""
+"""What the learner chose on a path card: the tool its view calls with the courses and the topics
+they kept, and what the tutor is told of it. Nothing is saved by the call: the turn the view's
+message starts reads the call again, keeps only what a path card of the conversation offered, and
+the app adds that to the learner's own plan."""
 
 from __future__ import annotations
 
 import re
 
+from pydantic import Field
+
+from ..app_tool import AppTool, tool_error
+from ..caller import Caller
 from ..utils.slug import slugify
-from .cards import PATH_DESCRIPTION, PathStep, PlannedPath
+from ..wire import Wire
+from .cards import PATH_DESCRIPTION, PathStep
 from .context import LearnerContext
 from .reply import MAX_PATH_GOALS, AddedPath, AddPaths
 from .subject_match import candidates
-from .title import MAX_GOAL, MAX_LEVEL, MAX_TITLE, SEPARATOR, clean_title
+from .title import MAX_GOAL, MAX_LEVEL, MAX_TITLE, clean_title
 from .tools import subject_room
 
-HEAD = "Add to my plan:"
-COURSE = "Course: "
-STEP = "- "
+ANSWER_PATH = "answer_path"
 MAX_STEPS = 12
-# The most characters the answer for a card may have. A message holds 2000 (turns/job.py
-# MAX_MESSAGE_CHARS), and a card is made so that the answer for all of it fits.
-ANSWER_CHARS = 1900
+NOTHING_CHOSEN = "Choose at least one topic."
+
+
+class ChosenStep(Wire):
+    title: str = Field(max_length=MAX_TITLE)
+    level: str = Field(default="", max_length=MAX_LEVEL)
+
+
+class ChosenCourse(Wire):
+    subject: str = Field(max_length=MAX_GOAL)
+    steps: list[ChosenStep] = Field(min_length=1, max_length=MAX_STEPS)
+
+
+class PathAnswer(Wire):
+    """The courses of a path card the learner kept topics of, each with those topics, in the
+    card's order."""
+
+    courses: list[ChosenCourse] = Field(max_length=MAX_PATH_GOALS)
+
 
 ADDED_TOLD = (
     "The learner chose these topics on the path card, and the app is adding them to their plan "
@@ -41,28 +55,6 @@ START_FIRST = (
     "reply: {line} (write it in their language)"
 )
 START_LINE = "We'll begin with {topic}, the first of your {count}."
-
-
-def _step(line: str) -> PathStep | None:
-    title, _, level = line.removeprefix(STEP).partition(SEPARATOR)
-    title = clean_title(title, MAX_TITLE)
-    return PathStep(title=title, level=clean_title(level, MAX_LEVEL)) if title else None
-
-
-def _read(lines: list[str]) -> list[tuple[str, list[PathStep]]] | None:
-    """The courses and their topics, or None when a line is not part of a card's answer."""
-    courses: list[tuple[str, list[PathStep]]] = []
-    for line in lines:
-        if line.startswith(COURSE):
-            courses.append((clean_title(line.removeprefix(COURSE), MAX_GOAL), []))
-        elif line.startswith(STEP) and courses:
-            step = _step(line)
-            steps = courses[-1][1]
-            if step and len(steps) < MAX_STEPS:
-                steps.append(step)
-        else:
-            return None
-    return courses
 
 
 def _distinct(steps: list[PathStep]) -> list[PathStep]:
@@ -85,25 +77,45 @@ def _slug(name: str, taken: set[str]) -> str:
     return slug
 
 
-def path_answer(message: str, context: LearnerContext) -> AddPaths | None:
-    """The courses a message from the path card adds, each with the topics the learner kept. A
-    course the learner has, one with no topic, and what the plan has no room for are left out; None
-    when the message is not a card's answer or nothing is left to add."""
-    lines = [line.strip() for line in message.strip().splitlines()]
-    if not lines or lines[0] != HEAD:
-        return None
-    courses = _read(lines[1:])
-    if not courses:
-        return None
+def _cleaned(course: ChosenCourse) -> tuple[str, list[PathStep]]:
+    steps = (
+        PathStep(
+            title=clean_title(step.title, MAX_TITLE),
+            level=clean_title(step.level, MAX_LEVEL),
+        )
+        for step in course.steps
+    )
+    return clean_title(course.subject, MAX_GOAL), [step for step in steps if step.title]
+
+
+def merged(answers: list[PathAnswer]) -> PathAnswer | None:
+    """One answer of several, as from a message whose turn failed and the one after it: a course
+    chosen again is the later choice, in the place it was first chosen."""
+    latest: dict[str, ChosenCourse] = {}
+    for answer in answers:
+        for course in answer.courses:
+            latest[course.subject.casefold()] = course
+    courses = list(latest.values())[:MAX_PATH_GOALS]
+    return PathAnswer(courses=courses) if courses else None
+
+
+def chosen_courses(answer: PathAnswer) -> list[tuple[str, list[PathStep]]]:
+    """The courses with a topic left once every name is cleaned, each topic once."""
+    courses = (_cleaned(course) for course in answer.courses)
+    return [(name, _distinct(steps)) for name, steps in courses if name and steps]
+
+
+def path_answer(answer: PathAnswer, context: LearnerContext) -> AddPaths | None:
+    """The courses an answer adds, each with the topics the learner kept. A course the learner has
+    and what the plan has no room for are left out; None when nothing is left to add."""
     names = [subject.name for subject in context.held_subjects()]
     taken = {subject.slug for subject in context.held_subjects()}
     room = min(MAX_PATH_GOALS, max(0, subject_room(context)))
     added: list[AddedPath] = []
-    for name, steps in courses:
-        steps = _distinct(steps)
+    for name, steps in chosen_courses(answer):
         if len(added) == room:
             break
-        if not (name and steps) or candidates(name, names):
+        if candidates(name, names):
             continue
         names.append(name)
         added.append(
@@ -112,21 +124,33 @@ def path_answer(message: str, context: LearnerContext) -> AddPaths | None:
     return AddPaths(paths=added) if added else None
 
 
-def answer_size(paths: list[PlannedPath]) -> int:
-    """The characters of the answer for every topic of these courses, as the card writes it."""
-    steps = (len(step.title) + len(step.level) for path in paths for step in path.steps)
-    topics = sum(size + len(f"\n{STEP} {SEPARATOR} ") for size in steps)
-    courses = sum(len(f"\n{COURSE}{path.subject}") for path in paths)
-    return len(HEAD) + courses + topics
+def described(courses: list[tuple[str, list[PathStep]]]) -> str:
+    chosen = "; ".join(
+        f"{name} ({', '.join(step.title for step in steps)})" for name, steps in courses
+    )
+    return f"They chose on the path card: {chosen}."
 
 
-def fit_to_answer(paths: list[PlannedPath]) -> list[PlannedPath]:
-    """The courses, from the first, whose answer fits a message, and at least the first: a single
-    course always fits."""
-    for count in range(len(paths), 1, -1):
-        if answer_size(paths[:count]) <= ANSWER_CHARS:
-            return paths[:count]
-    return paths[:1]
+async def answer_path(answer: PathAnswer, _caller: Caller) -> dict:
+    """Nothing is added here: the app adds the topics from the turn the answer starts."""
+    courses = chosen_courses(answer)
+    if not courses:
+        return tool_error(NOTHING_CHOSEN)
+    return {"content": [{"type": "text", "text": described(courses)}]}
+
+
+def _told(answer: PathAnswer) -> str:
+    courses = chosen_courses(answer)
+    return described(courses) if courses else NOTHING_CHOSEN
+
+
+PATH_TOOL = AppTool(
+    ANSWER_PATH,
+    "The topics the learner kept on a path card, by course, to add to their plan.",
+    PathAnswer,
+    answer_path,
+    told=_told,
+)
 
 
 SHOWN_STEP = re.compile(r"^\d+\. (?P<title>.+) \([^()]*\)$")
@@ -151,8 +175,8 @@ def _shown_topics(cards: list[str]) -> dict[str, set[str]]:
 
 
 def confirmed(added: AddPaths | None, cards: list[str]) -> AddPaths | None:
-    """What of a learner's answer a path card this conversation showed offered: a message that
-    only looks like the answer, typed by hand, names nothing shown and adds nothing."""
+    """What of a learner's answer a path card this conversation showed offered: a course or topic
+    no card of the conversation offered is never added."""
     if added is None:
         return None
     shown = _shown_topics(cards)

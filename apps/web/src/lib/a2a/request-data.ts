@@ -1,5 +1,6 @@
 const APP_CALLS_KEY = "appCalls";
 const UNANSWERED_KEY = "unanswered";
+const MODEL_CONTEXT_KEY = "modelContext";
 
 export interface AppCallRequest {
   jsonrpc: "2.0";
@@ -44,16 +45,18 @@ type Part =
 interface Beside {
   calls?: AppCallRequest[];
   unanswered?: string[];
+  modelContext?: string;
 }
 
 /** The message as plain JSON parts, `{text}` and `{data}`, which the REST routes read. */
 export function plainParts(
   text: string,
-  { calls = [], unanswered = [] }: Beside = {},
+  { calls = [], unanswered = [], modelContext = "" }: Beside = {},
 ): ({ text: string } | { data: Record<string, unknown> })[] {
   const data = {
     ...(calls.length ? { [APP_CALLS_KEY]: calls } : {}),
     ...(unanswered.length ? { [UNANSWERED_KEY]: unanswered } : {}),
+    ...(modelContext ? { [MODEL_CONTEXT_KEY]: modelContext } : {}),
   };
   return [{ text }, ...(Object.keys(data).length ? [{ data }] : [])];
 }

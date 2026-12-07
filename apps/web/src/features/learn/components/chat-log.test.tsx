@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { appCall } from "@/lib/a2a/request-data";
 import type { ChatMessage } from "@/lib/chat-db";
 import { I18nContext } from "@/lib/i18n-context";
 import { answersIn } from "../lib/card-answers";
@@ -37,6 +38,26 @@ vi.mock("./tutor-activity", () => ({
 }));
 
 const { ChatLog } = await import("./chat-log");
+
+/** The learner's message from a card's button, carrying the answer its view had checked. */
+const answering = (
+  text: string,
+  tool: string,
+  args: Record<string, unknown>,
+): ChatMessage => ({
+  ...message("user", text),
+  metadata: { appCalls: [appCall(tool, args)] },
+});
+const formAnswer = (className: string, course = "") =>
+  answering("Continue", "answer_details", {
+    country: "NG",
+    className,
+    course,
+  });
+const pathAnswer = () =>
+  answering("Add to my plan (1)", "answer_path", {
+    courses: [{ subject: "X", steps: [{ title: "Y", level: "Z" }] }],
+  });
 
 let n = 0;
 const message = (
@@ -149,7 +170,7 @@ describe("the path cards in the chat", () => {
   it("keeps every card of other kinds, and a path the learner answered", () => {
     shown([
       message("ai", "A path.", PATH_UI),
-      message("user", "Add to my plan:\nCourse: X\n- Y | Z"),
+      pathAnswer(),
       message("ai", "A lesson.", "ui://graspy/start"),
       message("ai", "Another path.", PATH_UI),
     ]);
@@ -165,10 +186,7 @@ describe("the About you form in the chat", () => {
   it("is shown what the learner chose once their next message answers it", () => {
     shown([
       message("ai", "Tell me about you.", FORM),
-      message(
-        "user",
-        "Country: Nigeria (NG). Class: Undergraduate. Course: Law.",
-      ),
+      formAnswer("Undergraduate", "Law"),
     ]);
 
     expect(
@@ -223,7 +241,7 @@ describe("the subjects card in the chat", () => {
   it("keeps a form and a subjects card each with its own answer", () => {
     shown([
       message("ai", "Tell me about you.", "ui://graspy/details"),
-      message("user", "Country: Nigeria (NG). Class: SS 1."),
+      formAnswer("SS 1"),
       message("ai", "Saved.", SUBJECTS),
       message("user", "I want to learn: Biology."),
     ]);
@@ -245,16 +263,34 @@ describe("the answer to a card", () => {
   const CHOICE = "ui://graspy/choice";
 
   it.each([
-    ["the About you form", FORM, "Country: Nigeria (NG). Class: SS 3."],
-    ["the subjects card", SUBJECTS, "I want to learn: Biology."],
-    ["the path card", PATH_UI, "Add to my plan:\nCourse: X\n- Y | Z"],
+    ["the About you form", FORM, () => formAnswer("SS 3")],
+    [
+      "the subjects card",
+      SUBJECTS,
+      () => message("user", "I want to learn: Biology."),
+    ],
+    ["the path card", PATH_UI, pathAnswer],
   ])(
     "is not a message in the chat for %s, the card shows it",
+    (_, uri, answer) => {
+      const sent = answer();
+      shown([message("ai", "Here.", uri), sent]);
+
+      expect(screen.queryByText(sent.content)).toBeNull();
+      expect(screen.getByTestId("card").dataset.answered).not.toBe("null");
+    },
+  );
+
+  it.each([
+    ["the About you form", FORM, "Country: Nigeria (NG). Class: SS 3."],
+    ["the path card", PATH_UI, "Add to my plan:\nCourse: X\n- Y | Z"],
+  ])(
+    "is a message when the learner types the old words of %s",
     (_, uri, text) => {
       shown([message("ai", "Here.", uri), message("user", text)]);
 
-      expect(screen.queryByText(text)).toBeNull();
-      expect(screen.getByTestId("card").dataset.answered).not.toBe("null");
+      expect(screen.getByText(text, { normalizer: (t) => t })).toBeTruthy();
+      expect(screen.getByTestId("card").dataset.answered).toBe("null");
     },
   );
 

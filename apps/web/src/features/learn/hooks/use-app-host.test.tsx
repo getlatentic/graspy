@@ -2,7 +2,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { haptics } from "@/features/haptics/lib/haptics";
-import { appCall } from "@/lib/a2a/request-data";
+import { appCall, type AppCallRequest } from "@/lib/a2a/request-data";
 import type { ChatMessage } from "@/lib/chat-db";
 import { useAppHost } from "./use-app-host";
 
@@ -124,13 +124,11 @@ describe("a choice card's tap", () => {
       metadata: { card: { resourceUri: "ui://graspy/details" } },
     } as Partial<ChatMessage>;
 
-    expect(hostWith(false, vi.fn(), form, "m3").message("Country: x")).toBe(
+    expect(hostWith(false, vi.fn(), form, "m3").message("Continue")).toBe(
       false,
     );
     expect(
-      hostWith(false, vi.fn(), { ...form, id: "m3" }, "m3").message(
-        "Country: x",
-      ),
+      hostWith(false, vi.fn(), { ...form, id: "m3" }, "m3").message("Continue"),
     ).toBe(true);
   });
 
@@ -143,5 +141,111 @@ describe("a choice card's tap", () => {
     expect(hostWith(false, vi.fn(), practice, "m3").message("Another")).toBe(
       true,
     );
+  });
+});
+
+describe("a card's answer", () => {
+  const FORM = {
+    id: "m3",
+    metadata: { card: { resourceUri: "ui://graspy/details" } },
+  } as ChatMessage;
+  const ARGS = { country: "NG", className: "SS 3", course: "" };
+  const CHECKED = {
+    content: [{ type: "text" as const, text: "They answered." }],
+    structuredContent: ARGS,
+  };
+  const names = (calls: AppCallRequest[]) =>
+    calls.map((call) => call.params.name);
+
+  function answering(busy = false, lastMessageId = "m3") {
+    const ask = vi.fn();
+    const keepViewCalls = vi.fn();
+    const callAnswer = vi.fn(async () => CHECKED);
+    const { result } = renderHook(() =>
+      useAppHost({ busy, lastMessageId, ask, keepViewCalls, callAnswer }),
+    );
+    return { ask, keepViewCalls, callAnswer, view: () => result.current(FORM) };
+  }
+
+  it("goes to the server at once, never to the outbox, while its card is the last", async () => {
+    const { callAnswer, view } = answering();
+
+    expect(await view().callTool?.("answer_details", ARGS)).toBe(CHECKED);
+    expect(callAnswer).toHaveBeenCalledWith("answer_details", ARGS);
+  });
+
+  it.each([
+    ["a turn runs", true, "m3"],
+    ["the conversation went on past its card", false, "m5"],
+  ])(
+    "is refused while %s, and the server never sees it",
+    async (_, busy, last) => {
+      const { callAnswer, view } = answering(busy, last);
+
+      const result = await view().callTool?.("answer_details", ARGS);
+
+      expect(result?.isError).toBe(true);
+      expect(callAnswer).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rides first with the view's next message, and is not kept on the card", () => {
+    const { ask, keepViewCalls, view } = answering();
+    const host = view();
+    host.toolCalled("answer_practice", { chosenIndex: 1 }, CHECKED);
+    host.toolCalled("answer_details", ARGS, CHECKED);
+
+    expect(host.message("Continue")).toBe(true);
+
+    const [text, calls] = ask.mock.calls[0];
+    expect(text).toBe("Continue");
+    expect(names(calls)).toEqual(["answer_details", "answer_practice"]);
+    expect(calls[0].params.arguments).toEqual(ARGS);
+    expect(names(keepViewCalls.mock.calls[0][1])).toEqual(["answer_practice"]);
+  });
+
+  it("rides once: the card's next message carries none", () => {
+    const { ask, view } = answering();
+    const host = view();
+    host.toolCalled("answer_details", ARGS, CHECKED);
+    host.message("Continue");
+
+    host.message("Continue");
+
+    expect(ask.mock.calls[1][1]).toEqual([]);
+  });
+
+  it("is dropped with a message the host refuses, so the view asks the server again", () => {
+    const ask = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ busy }) =>
+        useAppHost({ busy, lastMessageId: "m3", ask, keepViewCalls: vi.fn() }),
+      { initialProps: { busy: true } },
+    );
+    result.current(FORM).toolCalled("answer_details", ARGS, CHECKED);
+    expect(result.current(FORM).message("Continue")).toBe(false);
+
+    rerender({ busy: false });
+    result.current(FORM).message("Continue");
+
+    expect(ask).toHaveBeenCalledWith("Continue", []);
+  });
+});
+
+describe("what a card keeps in the tutor's context", () => {
+  it("is kept by the message that holds the card", () => {
+    const keepContext = vi.fn();
+    const { result } = renderHook(() =>
+      useAppHost({
+        busy: false,
+        ask: vi.fn(),
+        keepViewCalls: vi.fn(),
+        keepContext,
+      }),
+    );
+
+    result.current({ id: "m7" } as ChatMessage).keepContext?.("On question 3.");
+
+    expect(keepContext).toHaveBeenCalledWith("m7", "On question 3.");
   });
 });

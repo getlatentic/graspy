@@ -20,6 +20,7 @@ import {
 import { ChatLog } from "@/features/learn/components/chat-log";
 import { ChatFooter } from "@/features/learn/components/chat-footer";
 import { VisitorCheck } from "@/features/learn/components/visitor-check";
+import { ModelContexts } from "@/features/learn/ui-apps/model-contexts";
 import type { DraftSeed } from "@/features/learn/components/chat-composer";
 import { cn } from "@/lib/cn";
 import { useChat, usePlan } from "../learner-context";
@@ -51,19 +52,29 @@ export function ChatView({
   const lastMessage = conversation[conversation.length - 1];
   const state = threadState(chat, threadId, isGenerating);
   const [sending, setSending] = useState(false);
+  const [contexts] = useState(() => new ModelContexts());
 
+  // Every message the learner sends takes what the cards keep in the tutor's context.
   const ask = (text: string, calls?: AppCallRequest[]) => {
     if (state.blocked) return;
     scroll.pinNextTurn();
     setSending(true);
-    void chat.send(text, scope, t, calls).finally(() => setSending(false));
+    void chat
+      .send(text, scope, t, { calls, modelContext: contexts.take() })
+      .finally(() => setSending(false));
   };
   const retry = (message: ChatMessage) => {
     if (state.blocked) return;
     scroll.pinNextTurn();
     setSending(true);
     void chat
-      .send(message.content, scope, t, message.metadata?.appCalls, message)
+      .send(
+        message.content,
+        scope,
+        t,
+        { calls: message.metadata?.appCalls },
+        message,
+      )
       .finally(() => setSending(false));
   };
   const open = useOpenLesson();
@@ -72,6 +83,7 @@ export function ChatView({
     lastMessageId: lastMessage?.id,
     ask,
     keepViewCalls: chat.keepViewCalls,
+    keepContext: contexts.keep,
     open,
   });
 

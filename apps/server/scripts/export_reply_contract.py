@@ -39,6 +39,7 @@ from app.agent.choice import give_choice
 from app.agent.context import LearnerContext
 from app.agent.lesson_start import start_card, target_for
 from app.agent.memory import InMemoryConversationStore
+from app.agent.model_context import PART_KEY as MODEL_CONTEXT_KEY
 from app.agent.passage import PassageQuestion, give_passage
 from app.agent.path_card import path_card
 from app.agent.practice import PracticeQuestion, give_practice
@@ -279,10 +280,11 @@ EARLY_WIRE = {
 
 
 # What the app sends beside the learner's words: the JSON-RPC requests a
-# card's buttons made, as an MCP Apps UI makes them, and the learner's
-# messages whose turns failed.
+# card's buttons made, as an MCP Apps UI makes them, the learner's messages
+# whose turns failed, and what a card last asked to keep in the tutor's context.
 REQUEST = {
     UNANSWERED_KEY: ["Make me a study plan for my exams"],
+    MODEL_CONTEXT_KEY: "The learner is on question 3 of 5 and has 2 right.",
     PART_KEY: [
         {
             "jsonrpc": "2.0",

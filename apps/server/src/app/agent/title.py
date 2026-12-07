@@ -1,6 +1,5 @@
 """A name or title that came from a model or a learner's message, made safe to keep in a plan and
-to show: one line, cut to a length, with no control characters and none of the marks a card's
-answer is written with."""
+to show: one line, cut to a length, with no control characters."""
 
 from __future__ import annotations
 
@@ -10,15 +9,11 @@ import unicodedata
 MAX_GOAL = 80
 MAX_TITLE = 80
 MAX_LEVEL = 40
-# The mark the path card's answer splits a topic from its level on (agent/path_answer.py).
-SEPARATOR = "|"
 LEADING = " -•*·"
 
 
 def _kept(char: str) -> bool:
-    if char.isspace():
-        return True
-    return char != SEPARATOR and not unicodedata.category(char).startswith("C")
+    return char.isspace() or not unicodedata.category(char).startswith("C")
 
 
 def clean_title(text: object, limit: int) -> str:

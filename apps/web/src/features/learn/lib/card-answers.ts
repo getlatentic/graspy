@@ -7,7 +7,7 @@ import {
   type CardReader,
 } from "./answers-to";
 import { CHOICE_UI, choiceAnswerOf } from "./choice-card";
-import { DETAILS_UI, formAnswerMeta, formAnswerOf } from "./form-answer";
+import { DETAILS_UI, formAnswerOf } from "./form-answer";
 import { PATH_UI, pathAnswerOf } from "./path-card";
 import {
   SUBJECTS_UI,
@@ -16,16 +16,13 @@ import {
 } from "./subject-answer";
 
 const READERS: Readonly<Record<string, CardReader>> = {
-  [DETAILS_UI]: (content) => {
-    const answer = formAnswerOf(content);
-    return answer ? formAnswerMeta(answer) : null;
-  },
-  [SUBJECTS_UI]: (content) => {
+  [DETAILS_UI]: formAnswerOf,
+  [SUBJECTS_UI]: ({ content }) => {
     const goal = subjectAnswerOf(content);
     return goal ? subjectAnswerMeta(goal) : null;
   },
   [PATH_UI]: pathAnswerOf,
-  [CHOICE_UI]: choiceAnswerOf,
+  [CHOICE_UI]: ({ content }, card) => choiceAnswerOf(content, card),
 };
 
 /** The cards of a conversation the learner has answered, as their views read the choice, and the

@@ -15,7 +15,6 @@ EDGE_NG = LearnerContext(emptyPlan=True, edgeCountry="NG")
 EDGE_SK = LearnerContext(emptyPlan=True, edgeCountry="SK")
 COUNTRY_ONLY = LearnerContext(emptyPlan=True, countryCode="NG", country="Nigeria")
 SS_1 = SetDetails(class_name="SS 1", country="Nigeria", course="", country_code="NG")
-FORM_ANSWER = "Country: Nigeria (NG). Class: Undergraduate."
 SAID = "I am in SS 1 in Nigeria and want to learn AI"
 
 
@@ -145,14 +144,13 @@ def test_details_already_kept_win():
 
 
 def course_call(**arguments):
-    messages = ("Machine learning", FORM_ANSWER, "Accounting")
+    messages = ("Machine learning", "I am an undergraduate in Nigeria", "Accounting")
     return run("set_details", COUNTRY_ONLY, messages, **arguments)
 
 
 @pytest.mark.parametrize(
     "arguments",
     [
-        {"course": "Accounting"},
         {"class_name": "Undergraduate", "course": "Accounting"},
         {"class_name": "Undergraduate", "country": "Nigeria", "course": "Accounting"},
     ],
@@ -171,13 +169,13 @@ def test_the_course_is_saved_when_it_is_in_the_learners_words(arguments):
 
 
 def test_a_course_the_learner_did_not_write_is_not_saved():
-    told, outputs = course_call(course="Law")
+    told, outputs = course_call(class_name="Undergraduate", course="Law")
 
     assert "not said that course" in told["error"]
     assert outputs.actions == []
 
 
-def test_a_course_with_no_form_answer_to_name_the_class_is_refused():
+def test_a_course_with_no_class_said_is_refused():
     told, _ = run("set_details", COUNTRY_ONLY, ("Accounting",), course="Accounting")
 
     assert "class is not known" in told["error"]
@@ -248,17 +246,6 @@ def test_a_country_the_catalogue_lacks_opens_the_form_on_the_guess():
 
     form = form_of(outputs)
     assert (form.country, form.class_name) == ("SK", None)
-
-
-def test_the_form_answer_is_not_typed_words_for_the_form_to_tick():
-    _, outputs = run(
-        "ask_about_you",
-        messages=(FORM_ANSWER, "hi"),
-        country="Nigeria",
-        class_name="Undergraduate",
-    )
-
-    assert form_of(outputs).class_name is None
 
 
 @pytest.mark.parametrize("sent", [None, "", "   "])

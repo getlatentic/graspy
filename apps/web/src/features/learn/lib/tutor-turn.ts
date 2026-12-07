@@ -17,7 +17,7 @@ import {
   type ThreadScope,
 } from "@/lib/chat-db";
 import type { MessageStore } from "./message-store";
-import { isPathAnswerText } from "./path-card";
+import { ANSWER_PATH, answeringCallsOf } from "./answering-calls";
 import { PlanChanges, PlanChangeUnconfirmed } from "./plan-changes";
 import type { Translate } from "@/lib/i18n-context";
 
@@ -35,6 +35,8 @@ interface TurnRequest {
   scope: ThreadScope;
   t: Translate;
   calls?: AppCallRequest[];
+  /** What the cards last asked to keep in the tutor's context (ui/update-model-context). */
+  modelContext?: string;
   /** A question already in the conversation that the tutor never read, asked again as it is. */
   retryOf?: ChatMessage;
 }
@@ -81,7 +83,11 @@ export async function runTurn(
     );
     asked ??= await deps.store.addMessage(questionOf(thread.id, request));
     const reply = await askTutor(
-      { ...request, unanswered },
+      {
+        ...request,
+        unanswered: unanswered.texts,
+        calls: [...unanswered.calls, ...(request.calls ?? [])],
+      },
       thread,
       deps,
       events,
@@ -106,13 +112,20 @@ export async function runTurn(
   }
 }
 
+interface Unanswered {
+  texts: string[];
+  /** The cards' answers those messages carried: the server saves an answer only with a reply, so
+   * the next message carries them again, before its own, which are the later answers. */
+  calls: AppCallRequest[];
+}
+
 /** Questions whose turns failed, so the tutor never read them. A note the app wrote is not an
  * answer: it can come before the tutor's reply. A path the learner chose that the app has already
  * added, as its note says, is not asked again. */
-function unansweredIn(
+export function unansweredIn(
   messages: readonly ChatMessage[],
   asking?: ChatMessage,
-): string[] {
+): Unanswered {
   const answered = messages.findLastIndex(
     (message) =>
       message.sender === "ai" &&
@@ -120,18 +133,20 @@ function unansweredIn(
       message.type !== "complete",
   );
   const since = messages.slice(answered + 1);
-  return since
-    .filter(
-      (message, index) =>
-        message.sender === "user" &&
-        message.id !== asking?.id &&
-        !(
-          isPathAnswerText(message.content) &&
-          since[index + 1]?.type === "complete"
-        ),
-    )
-    .map((message) => message.content);
+  const missed = since.filter(
+    (message, index) =>
+      message.sender === "user" &&
+      message.id !== asking?.id &&
+      !(addsPath(message) && since[index + 1]?.type === "complete"),
+  );
+  return {
+    texts: missed.map((message) => message.content),
+    calls: missed.flatMap(answeringCallsOf),
+  };
 }
+
+const addsPath = (message: ChatMessage) =>
+  answeringCallsOf(message).some((call) => call.params.name === ANSWER_PATH);
 
 function questionOf(threadId: string, request: TurnRequest): NewChatMessage {
   return {
@@ -159,6 +174,7 @@ async function askTutor(
       learner: await deps.learnerFor(request.scope),
       appCalls: request.calls,
       unanswered: request.unanswered,
+      modelContext: request.modelContext,
     },
     {
       signal: events.signal,

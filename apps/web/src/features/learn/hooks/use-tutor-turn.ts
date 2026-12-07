@@ -4,6 +4,14 @@ import type { ChatMessage, ThreadScope } from "@/lib/chat-db";
 import type { Translate } from "@/lib/i18n-context";
 import { runTurn, type TurnDeps } from "../lib/tutor-turn";
 
+/** What a message carries beside its words. */
+export interface Beside {
+  /** The views' calls, a card's answer first. */
+  calls?: AppCallRequest[];
+  /** What the cards keep in the tutor's context. */
+  modelContext?: string;
+}
+
 export function useTutorTurn(deps: TurnDeps) {
   const [busyThreadId, setBusyThreadId] = useState<string | null>(null);
   const [tutorActivity, setActivity] = useState<string | null>(null);
@@ -17,7 +25,7 @@ export function useTutorTurn(deps: TurnDeps) {
       content: string,
       scope: ThreadScope,
       t: Translate,
-      calls?: AppCallRequest[],
+      { calls, modelContext }: Beside = {},
       retryOf?: ChatMessage,
     ) => {
       const text = content.trim();
@@ -27,7 +35,7 @@ export function useTutorTurn(deps: TurnDeps) {
       const stop = new AbortController();
       stopRef.current = stop;
       try {
-        await runTurn({ text, scope, t, calls, retryOf }, deps, {
+        await runTurn({ text, scope, t, calls, modelContext, retryOf }, deps, {
           signal: stop.signal,
           onThread: setBusyThreadId,
           onActivity: setActivity,

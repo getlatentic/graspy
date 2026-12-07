@@ -11,6 +11,8 @@ def _rendered(exchange: Exchange) -> str:
     lines = [f"Learner: {exchange['message']}"]
     if "app" in exchange:
         lines.append(f"(In the app, with this message.\n{exchange['app']})")
+    if "context" in exchange:
+        lines.append(f"(A card kept this in your context.\n{exchange['context']})")
     lines.append(f"Tutor: {exchange['answer']}")
     if "card" in exchange:
         lines.append(f"(The app showed this as a card.\n{exchange['card']})")

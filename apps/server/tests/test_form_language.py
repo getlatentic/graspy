@@ -1,18 +1,27 @@
 """The language field of the About you form: it starts on what the app worked out (the language they
 asked for, else the saved one, else the device's), offers the languages lessons can be asked in, and
-an answer of the form names the language the course is written in."""
+an answer of the form names the language the course is written in, and the one the card started on."""
 
 import dspy
 import pytest
+from card_calls import form_answer
 from test_about_you import NEW
 
-from app.agent.about_you import answer_in, form_for, learner_with
+from app.agent.about_you import details_in, form_for, learner_with
 from app.agent.cards import DetailsCard
-from app.agent.reply import SetLanguage
+from app.agent.reply import SetDetails, SetLanguage
 from app.agent.toolkit import Turn, TurnOutputs, tools_for
 from app.config.languages import LESSON_LANGUAGES
 
-ANSWER = "Country: Nigeria (NG). Language: {} ({}). Class: SS 3."
+
+def answer(
+    code: str, name: str, started_on: str | None = None, context=NEW
+) -> SetDetails | None:
+    """The form's answer in Nigeria, SS 3, with the language option chosen."""
+    return details_in(
+        form_answer("NG", "SS 3", language=(code, name), started_on=started_on),
+        context,
+    )
 
 
 def started_on(**fields) -> str | None:
@@ -60,72 +69,53 @@ def test_a_supported_language_is_never_listed_twice():
     ("code", "name"), [("yo", "Yoruba"), ("en", "English"), ("pcm", "Nigerian Pidgin")]
 )
 def test_an_answer_names_the_language_the_learner_confirmed(code, name):
-    saved = answer_in(ANSWER.format(name, code), NEW)
+    saved = answer(code, name)
 
     assert (saved.language, saved.language_code) == (name, code)
 
 
 def test_an_answer_with_no_language_names_none():
-    saved = answer_in("Country: Nigeria (NG). Class: SS 3.", NEW)
+    saved = details_in(form_answer("NG", "SS 3"), NEW)
 
     assert (saved.language, saved.language_code, saved.class_name) == ("", "", "SS 3")
 
 
-def test_the_code_decides_not_the_name_in_the_text():
-    saved = answer_in(ANSWER.format("Klingon", "yo"), NEW)
-
-    assert saved.language == "Yoruba"
+def test_the_code_decides_not_the_name_that_came_with_it():
+    assert answer("yo", "Klingon").language == "Yoruba"
 
 
-def test_a_language_the_form_did_not_offer_is_not_taken_and_the_class_still_is():
-    saved = answer_in(ANSWER.format("Klingon", "tlh"), NEW)
-
-    assert (saved.language, saved.class_name) == ("", "SS 3")
+def test_a_code_and_name_that_disagree_save_nothing():
+    assert answer("tlh", "Klingon") is None
 
 
-def test_the_language_the_form_started_on_is_taken_though_lessons_cannot_be_asked_in_it():
-    context = NEW.model_copy(update={"form_language": "Spanish"})
+def test_a_language_the_app_knows_is_taken_though_lessons_cannot_be_asked_in_it():
+    saved = answer("es", "Spanish", started_on="es")
 
-    saved = answer_in(ANSWER.format("Spanish", "es"), context)
-
-    assert (saved.language, saved.language_code) == ("Spanish", "es")
-
-
-def test_a_language_the_app_knows_is_taken_when_left_alone_though_the_context_has_moved_on():
-    saved = answer_in(ANSWER.format("Spanish", "es"), NEW)
-
-    assert (saved.language_code, saved.language_changed) == ("es", False)
+    assert (saved.language, saved.language_code, saved.language_changed) == (
+        "Spanish",
+        "es",
+        False,
+    )
 
 
-def test_a_language_nobody_showed_is_not_taken_and_the_class_still_is():
-    saved = answer_in(ANSWER.format("Klingon", "tlh"), NEW)
+def test_a_language_of_the_learners_own_plan_is_taken_under_its_own_name():
+    saved = answer("tamil", "Tamil", started_on="tamil")
 
-    assert (saved.language, saved.class_name) == ("", "SS 3")
-
-
-def test_a_language_the_plan_holds_is_taken_when_left_alone():
-    context = NEW.model_copy(update={"plan_language": "Tamil"})
-
-    saved = answer_in(ANSWER.format("Tamil", "tamil"), context)
-
-    assert (saved.language, saved.language_changed) == ("Tamil", False)
+    assert (saved.language, saved.language_code, saved.language_changed) == (
+        "Tamil",
+        "tamil",
+        False,
+    )
 
 
 @pytest.mark.parametrize(
-    ("line", "changed"),
-    [
-        ("Hausa (ha)", False),
-        ("Hausa (ha, was ha)", False),
-        ("Hausa (ha, was yo)", True),
-        ("Hausa (ha, was Yoruba)", True),
-    ],
+    ("started_on", "changed"),
+    [(None, False), ("ha", False), ("yo", True), ("Yoruba", True)],
 )
 def test_the_answer_says_what_the_form_started_on_and_that_decides_if_it_changed(
-    line, changed
+    started_on, changed
 ):
-    saved = answer_in(f"Country: Nigeria (NG). Language: {line}. Class: SS 3.", NEW)
-
-    assert saved.language_changed is changed
+    assert answer("ha", "Hausa", started_on).language_changed is changed
 
 
 def test_the_learners_saved_language_can_be_picked_back_after_a_mention():
@@ -134,22 +124,11 @@ def test_the_learners_saved_language_can_be_picked_back_after_a_mention():
     )
 
     form = form_for(context)
-    saved = answer_in(
-        "Country: Nigeria (NG). Language: Spanish (es, was yo). Class: SS 3.",
-        context,
-    )
+    saved = answer("es", "Spanish", form.language, context)
 
     assert "es" in [o.code for o in form.languages]
     assert form.language == "yo"
     assert (saved.language_code, saved.language_changed) == ("es", True)
-
-
-def test_a_language_lessons_cannot_be_asked_in_is_not_a_change_to_take_unless_it_is_saved():
-    saved = answer_in(
-        "Country: Nigeria (NG). Language: Spanish (es, was yo). Class: SS 3.", NEW
-    )
-
-    assert saved.language == ""
 
 
 def test_whether_the_learner_changed_the_language_is_read_from_the_card_not_from_the_context():
@@ -158,20 +137,15 @@ def test_whether_the_learner_changed_the_language_is_read_from_the_card_not_from
         NEW.model_copy(update={"form_language": "English"}),
         NEW.model_copy(update={"language": "Hausa", "form_language": "Hausa"}),
     ):
-        saved = answer_in(ANSWER.format("Yoruba", "yo"), context)
+        saved = answer("yo", "Yoruba", "yo", context)
 
         assert (saved.language_code, saved.language_changed) == ("yo", False)
 
 
 def test_the_learner_reads_in_the_language_their_answer_confirmed_for_the_rest_of_the_turn():
-    saved = answer_in(ANSWER.format("Yoruba", "yo"), NEW)
-
-    assert learner_with(NEW, saved).language == "Yoruba"
+    assert learner_with(NEW, answer("yo", "Yoruba")).language == "Yoruba"
     assert (
-        learner_with(
-            NEW, answer_in("Country: Nigeria (NG). Class: SS 3.", NEW)
-        ).language
-        is None
+        learner_with(NEW, details_in(form_answer("NG", "SS 3"), NEW)).language is None
     )
 
 
