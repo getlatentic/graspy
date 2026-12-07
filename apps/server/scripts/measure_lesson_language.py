@@ -48,6 +48,7 @@ from app.agent.tutor import Tutor, TutorReply
 from app.agent.workshop import GenerationBudget
 from app.config.languages import LESSON_LANGUAGES
 from app.domains.lesson.service import LessonService
+from app.llm.client import resolve_model
 
 CONCURRENT_DRAWS = 6
 # A lesson in a language it is translated into keeps no more English than this share of its common
@@ -207,6 +208,25 @@ def lesson_summary(rows: list[dict]) -> str:
     return "\n".join([*lines, f"errors: {len(errors)}"])
 
 
+def over_the_limit(rows: list[dict]) -> list[str]:
+    """The scored languages in which a lesson kept more English than the limit allows."""
+    return sorted(
+        {
+            row["language"]
+            for row in rows
+            if row.get("language") in SCORED_LESSON_LANGUAGES
+            and row.get("english_share", 0) >= ENGLISH_LEFT_LIMIT
+        }
+    )
+
+
+def refuse_claude(settings) -> None:
+    """Nothing graspy runs, a measurement included, uses a Claude model."""
+    model_id = resolve_model(settings)
+    if "claude" in model_id.lower():
+        raise SystemExit(f"refusing to measure with a Claude model: {model_id}")
+
+
 def lesson_languages() -> list[str]:
     return [language.name for language in LESSON_LANGUAGES if language.code != "en"]
 
@@ -221,7 +241,9 @@ def main() -> None:
     add_profile_option(parser)
     options = parser.parse_args()
     logging.basicConfig(level=logging.WARNING)
-    lm = model(settings_from(options), RecordingTransport())
+    settings = settings_from(options)
+    refuse_claude(settings)
+    lm = model(settings, RecordingTransport())
     if options.what == "tutor":
         jobs = [
             (*case, lm)
@@ -242,6 +264,11 @@ def main() -> None:
         summary = lesson_summary
     options.out.write_text(json.dumps(rows, indent=2, default=str, ensure_ascii=False))
     print(summary(rows))
+    failing = over_the_limit(rows) if options.what == "lessons" else []
+    if failing:
+        raise SystemExit(
+            f"English left over {ENGLISH_LEFT_LIMIT} in lessons in: {', '.join(failing)}"
+        )
 
 
 if __name__ == "__main__":

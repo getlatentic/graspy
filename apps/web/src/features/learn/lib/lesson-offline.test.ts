@@ -508,3 +508,67 @@ describe("the copies", () => {
     expect(await copiedLessons()).toEqual([]);
   });
 });
+
+describe("the copies and the language the lessons are written in", () => {
+  const IN_YORUBA: CurriculumData = { ...PLAN, lessonLanguage: "Yoruba" };
+  const written = (language: string | null) => ({
+    ...result("ready"),
+    structuredContent: {
+      ...result("ready").structuredContent,
+      lesson: { title: "t", slides: [], ...(language ? { language } : {}) },
+    },
+  });
+
+  it("do not serve an English lesson to a plan the learner moved to Yoruba", async () => {
+    const { lessonTarget, openLessonOrCopy } = await fresh();
+    graspy.answers.give_lesson = written("English");
+    await openLessonOrCopy(lessonTarget(PLAN, MATHS, 1)!);
+
+    goOffline();
+
+    await expect(
+      openLessonOrCopy(lessonTarget(IN_YORUBA, MATHS, 1)!),
+    ).rejects.toThrow();
+    await expect(
+      openLessonOrCopy(lessonTarget(PLAN, MATHS, 1)!),
+    ).resolves.toBeTruthy();
+  });
+
+  it("serve a lesson the server holds from before lessons named their language to either", async () => {
+    const { lessonTarget, openLessonOrCopy } = await fresh();
+    graspy.answers.give_lesson = written(null);
+    await openLessonOrCopy(lessonTarget(IN_YORUBA, MATHS, 1)!);
+
+    goOffline();
+
+    for (const plan of [PLAN, IN_YORUBA]) {
+      await expect(
+        openLessonOrCopy(lessonTarget(plan, MATHS, 1)!),
+      ).resolves.toBeTruthy();
+    }
+  });
+
+  it("copy a lesson with no language, whichever language the plan is in", async () => {
+    const { copiedLessons, copyReadyLessons } = await fresh();
+    graspy.answers.lesson_progress = written(null);
+
+    await copyReadyLessons(IN_YORUBA, [ready(FRACTIONS)]);
+
+    expect(await copiedLessons()).toEqual([ready(FRACTIONS)]);
+    expect(graspy.called).toEqual(["lesson_progress"]);
+  });
+
+  it("answer the watching view from a copy only in the language it asks for", async () => {
+    const { keepIfWhole, lessonTarget, lessonToolOrCopy } = await fresh();
+    await keepIfWhole(lessonTarget(PLAN, MATHS, 1)!, {
+      ...card("ready"),
+      toolResult: written("English"),
+    });
+    goOffline();
+    const yoruba = lessonTarget(IN_YORUBA, MATHS, 1)!;
+
+    await expect(
+      lessonToolOrCopy(yoruba, "lesson_progress", { target: yoruba }),
+    ).rejects.toThrow();
+  });
+});

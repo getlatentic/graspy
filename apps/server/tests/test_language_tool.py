@@ -10,7 +10,8 @@ from workshops import FakePlanner, keeping, workshop
 
 from app.agent.cards import DetailsCard, PathCard
 from app.agent.context import LearnerContext
-from app.agent.language import LanguageNow, names
+from app.agent.language import LanguageNow
+from app.agent.language_said import names
 from app.agent.memory import InMemoryConversationStore
 from app.agent.reply import ChangeSubjects, SetDetails, SetLanguage
 from app.agent.toolkit import Turn, TurnOutputs, tools_for
@@ -117,6 +118,80 @@ def test_the_learner_who_then_says_it_is_for_themselves_is_heard():
     dspy.Tool(tool)(language="Yoruba")
 
     assert outputs.actions == [YORUBA]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "in Yoruba",
+        "I want to learn in Yoruba",
+        "Please teach me in Yoruba",
+        "can you write the lessons in Yoruba",
+        "Yoruba please",
+        "switch to Yoruba",
+        "change to yoruba",
+        "My mother tongue is Yoruba, teach me in Yoruba",
+    ],
+)
+def test_a_message_that_asks_for_the_language_for_the_learner_saves_it(message):
+    _, outputs = run(message, language="Yoruba")
+
+    assert outputs.actions == [YORUBA]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "My mother tongue is Yoruba",
+        "I am Yoruba",
+        "I do not want Yoruba",
+        "not in Yoruba please",
+        "teach me in English, not Yoruba",
+        "I want to learn Yoruba",
+        "I have a Yoruba class today",
+        "Help me with my Yoruba lesson",
+        "Yoruba subject notes",
+        "How do you say hello in Yoruba",
+    ],
+)
+def test_a_message_that_only_mentions_the_language_saves_nothing(message):
+    told, outputs = run(message, language="Yoruba")
+
+    assert "not asked for that language" in told["error"]
+    assert outputs.actions == []
+
+
+def test_naija_alone_is_not_pidgin():
+    told, outputs = run("Teach me in Naija", language="Nigerian Pidgin")
+
+    assert "error" in told and outputs.actions == []
+
+
+def test_english_inside_an_english_subject_message_does_not_switch_back():
+    told, outputs = run(
+        "Help me with my English essay",
+        KNOWN.model_copy(update={"language": "Yoruba"}),
+        language="English",
+    )
+
+    assert "error" in told and outputs.actions == []
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Teach Ada in Yoruba",
+        "teach the kids in Yoruba",
+        "I want my class to learn in Yoruba",
+        "Teach my students in Yoruba",
+        "Lessons for the children in Yoruba",
+    ],
+)
+def test_a_language_asked_for_a_named_group_or_person_is_never_saved(message):
+    told, outputs = run(message, language="Yoruba")
+
+    assert "someone else" in told["error"]
+    assert outputs.actions == []
 
 
 def test_the_form_answer_is_never_the_learners_word_for_a_language():
@@ -287,9 +362,9 @@ async def test_after_the_form_the_course_is_planned_in_the_language_the_app_kept
     assert [type(a) for a in reply.actions] == [SetDetails]
 
 
-async def test_the_form_answer_in_a_conversation_that_named_the_language_can_still_set_it():
-    """The app did not keep the language the first message asked for: the next turn may save it,
-    since the learner's first message is still theirs."""
+async def test_an_earlier_message_naming_the_language_does_not_save_it_in_a_later_turn():
+    """Only the learner's message of the turn asks: the form answer that follows the first message
+    saves nothing, and the learner is asked to say it."""
     memory = InMemoryConversationStore()
     await turn_of(NEW, FIRST_MESSAGE, finish("Form."), memory=memory)
 
@@ -300,4 +375,4 @@ async def test_the_form_answer_in_a_conversation_that_named_the_language_can_sti
         memory=memory,
     )
 
-    assert YORUBA in reply.actions
+    assert YORUBA not in reply.actions

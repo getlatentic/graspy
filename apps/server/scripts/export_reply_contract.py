@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import get_args
 
@@ -62,6 +63,7 @@ from app.agent.unanswered import PART_KEY as UNANSWERED_KEY
 from app.caller import Caller, Keeping
 from app.chatlog import kinds as event_kinds
 from app.chatlog.log import Event
+from app.config.languages import LESSON_LANGUAGES
 from app.domains.lesson.lesson import (
     CitedObjective,
     CitedPassage,
@@ -411,6 +413,7 @@ def contract() -> str:
         "early": EARLY_WIRE,
         "lesson": {"name": "give_lesson", "arguments": LESSON_ASK},
         "learner": RECORD,
+        "lessonLanguages": [asdict(language) for language in LESSON_LANGUAGES],
     }
     return json.dumps(wire, indent=2, ensure_ascii=False) + "\n"
 

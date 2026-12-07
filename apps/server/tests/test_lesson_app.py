@@ -164,12 +164,19 @@ async def test_a_lesson_on_the_record_opens_without_being_made(server):
 YORUBA_TARGET = {**TARGET, "language": "Yoruba"}
 
 
-async def keep_on_record(server, lesson):
+async def keep_on_record(server, lesson, lesson_id="lesson-1", language=None):
     keeping = server.state.keeping
-    await keeping.lessons.keep("lesson-1", lesson)
+    await keeping.lessons.keep(lesson_id, lesson)
     await keeping.learners.change(
-        DEVICE, LessonKept(topic=FRACTIONS, lesson_id="lesson-1")
+        DEVICE,
+        LessonKept(topic=FRACTIONS, lesson_id=lesson_id, language=language),
     )
+
+
+async def finish_making(server):
+    server.state.service.go.set()
+    for _ in range(50):
+        await asyncio.sleep(0)
 
 
 async def test_a_lesson_kept_in_english_is_not_opened_for_a_request_in_yoruba(server):
@@ -187,15 +194,69 @@ async def test_a_lesson_kept_in_english_is_not_opened_for_a_request_in_yoruba(se
     assert english.structured_content["lessonId"] == "lesson-1"
 
 
-async def test_a_lesson_kept_before_lessons_named_their_language_is_english(server):
+async def test_a_lesson_kept_before_lessons_named_their_language_opens_for_any_language(
+    server,
+):
+    """Its language is unknown, never assumed: the plan it was made for may have been in Yoruba."""
     await keep_on_record(server, LESSON)
 
     async with connected(server) as client:
         english = await client.call_tool("give_lesson", {"target": TARGET})
         yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        watched = await client.call_tool("lesson_progress", {"target": YORUBA_TARGET})
 
     assert english.structured_content["lessonId"] == "lesson-1"
-    assert yoruba.structured_content["status"] == "making"
+    assert yoruba.structured_content["lessonId"] == "lesson-1"
+    assert watched.structured_content["lessonId"] == "lesson-1"
+    assert server.state.service.requests == []
+
+
+async def test_english_then_yoruba_then_english_opens_the_first_lesson_again(server):
+    english = LESSON.model_copy(update={"language": "English"})
+    await keep_on_record(server, english, "lesson-en", "English")
+
+    async with connected(server) as client:
+        await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+    await finish_making(server)
+    async with connected(server) as client:
+        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        back = await client.call_tool("give_lesson", {"target": TARGET})
+        watched = await client.call_tool("lesson_progress", {"target": TARGET})
+        again = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+
+    assert yoruba.structured_content["lesson"]["language"] == "Yoruba"
+    assert back.structured_content["lessonId"] == "lesson-en"
+    assert back.structured_content["lesson"] == wire(english)
+    assert watched.structured_content["lessonId"] == "lesson-en"
+    assert again.structured_content["lessonId"] == yoruba.structured_content["lessonId"]
+    assert [r.language for r in server.state.service.requests] == ["Yoruba"]
+
+
+async def test_yoruba_then_english_then_yoruba_opens_the_first_lesson_again(server):
+    in_yoruba = LESSON.model_copy(update={"language": "Yoruba"})
+    await keep_on_record(server, in_yoruba, "lesson-yo", "Yoruba")
+
+    async with connected(server) as client:
+        await client.call_tool("give_lesson", {"target": TARGET})
+    await finish_making(server)
+    async with connected(server) as client:
+        english = await client.call_tool("give_lesson", {"target": TARGET})
+        back = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+
+    assert english.structured_content["lesson"]["language"] == "English"
+    assert back.structured_content["lessonId"] == "lesson-yo"
+    assert back.structured_content["lesson"] == wire(in_yoruba)
+    assert [r.language for r in server.state.service.requests] == ["English"]
+
+
+async def test_a_legacy_lesson_is_kept_beside_the_one_made_for_a_language(server):
+    await keep_on_record(server, LESSON)
+
+    async with connected(server) as client:
+        await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+    mark = (await server.state.keeping.learners.load(DEVICE)).mark(FRACTIONS)
+
+    assert mark is not None and "lesson-1" in mark.lesson_ids()
 
 
 async def test_a_lesson_made_in_yoruba_is_filed_with_its_language_and_opens_for_yoruba(

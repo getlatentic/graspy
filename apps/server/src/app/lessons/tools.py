@@ -59,15 +59,21 @@ async def _kept(
     target: LessonTarget, caller: Caller, record: LearnerRecord
 ) -> Making | None:
     mark = record.mark(target.ref())
-    if not mark or not mark.lesson_id:
+    lesson_id = mark.lesson_in(target.language) if mark else None
+    lesson = await caller.keeping.lessons.find(lesson_id) if lesson_id else None
+    if lesson_id is None or lesson is None or not target.is_written_in(lesson):
         return None
-    lesson = await caller.keeping.lessons.find(mark.lesson_id)
-    if lesson is None or not target.is_written_in(lesson):
-        return None
+    if mark.lesson_id != lesson_id:
+        # The lesson the learner opens again is the one their answers are filed under.
+        await caller.change(
+            LessonKept(
+                topic=target.ref(), lesson_id=lesson_id, language=lesson.language
+            )
+        )
     return Making(
         status="ready",
         lesson=lesson,
-        lesson_id=mark.lesson_id,
+        lesson_id=lesson_id,
         whole=True,
         updated_at=now_ms(),
     )
@@ -80,7 +86,11 @@ async def _offered(ask: LessonAsk, caller: Caller) -> Making | None:
     # Only the lesson made for this very topic: an id alone opens nothing else.
     if lesson_id is None or lesson is None or lesson.target_key != ask.target.key(None):
         return None
-    await caller.change(LessonKept(topic=ask.target.ref(), lesson_id=lesson_id))
+    await caller.change(
+        LessonKept(
+            topic=ask.target.ref(), lesson_id=lesson_id, language=lesson.language
+        )
+    )
     return Making(
         status="ready",
         lesson=lesson,

@@ -7,6 +7,7 @@ import {
   promisify,
 } from "@/lib/idb";
 import type { TopicRef } from "@/lib/learner-record";
+import { lessonLanguageKey } from "@/lib/lesson-language";
 
 // The lesson view's card as the server last gave it, to open offline.
 
@@ -20,6 +21,9 @@ interface LessonCopy extends TopicRef {
   savedAt: number;
   // Missing on copies kept before copies named their lesson.
   lessonId?: string | null;
+  // The language the lesson is written in. Missing on copies kept before copies named it, and on
+  // a lesson the server holds from before lessons named theirs: it stands for any language.
+  language?: string | null;
 }
 
 const keyOf = (ref: TopicRef): IDBValidKey => [
@@ -33,6 +37,7 @@ export async function keepLessonCopy(
   ref: TopicRef,
   card: TutorCard,
   lessonId: string | null,
+  language: string | null = null,
 ): Promise<void> {
   const db = await openDB();
   const store = db
@@ -46,17 +51,27 @@ export async function keepLessonCopy(
     card,
     savedAt: Date.now(),
     lessonId,
+    language,
   };
   await promisify(store.put(copy));
 }
 
-export async function lessonCopy(ref: TopicRef): Promise<TutorCard | null> {
+/** The copy of the topic's lesson in the language asked for. A copy written in another language is
+ * not served in its place: the learner would be shown a lesson they did not ask for. */
+export async function lessonCopy(
+  ref: TopicRef,
+  language: string,
+): Promise<TutorCard | null> {
   const db = await openDB();
   const store = db
     .transaction(LESSON_COPY_STORE, "readonly")
     .objectStore(LESSON_COPY_STORE);
   const copy = await promisify<LessonCopy | undefined>(store.get(keyOf(ref)));
-  return copy?.card ?? null;
+  if (!copy) return null;
+  const same =
+    !copy.language ||
+    lessonLanguageKey(copy.language) === lessonLanguageKey(language);
+  return same ? copy.card : null;
 }
 
 /** Each copy's lessonId by its key, read from the index: the cards stay unread. */

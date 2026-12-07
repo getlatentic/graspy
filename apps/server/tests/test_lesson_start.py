@@ -21,6 +21,7 @@ from app.agent import lesson_start
 from app.agent.about_you import surviving
 from app.agent.cards import StartCard
 from app.agent.context import LearnerContext, SubjectRef
+from app.agent.language import LanguageNow
 from app.agent.lesson_start import (
     NOT_MADE,
     TICK_SECONDS,
@@ -66,7 +67,9 @@ class Pauses:
 
 async def start(shop, pauses=None, added=ADDED, **arguments):
     """The tool as the model calls it: what it reads and the card it makes."""
-    tool = lesson_start.start_lesson_tool(PLANNED, added, shop, pauses or Pauses())
+    tool = lesson_start.start_lesson_tool(
+        PLANNED, added, shop, LanguageNow(), pauses or Pauses()
+    )
     return await tool(**arguments), None
 
 

@@ -88,10 +88,10 @@ describe("scopeContext", () => {
     });
   });
 
-  it("falls back to codes when the plan has no display names", () => {
+  it("names the language of a plan that has only a code, and keeps the country code", () => {
     const { countryName: _c, languageName: _l, ...plain } = curriculum;
     const context = scopeContext(plain, topicScope);
-    expect([context.country, context.language]).toEqual(["NG", "yo"]);
+    expect([context.country, context.language]).toEqual(["NG", "Yoruba"]);
   });
 
   it("sends a subject without a topic, and neither for a general chat", () => {

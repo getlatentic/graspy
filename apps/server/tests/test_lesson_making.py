@@ -176,11 +176,30 @@ def test_a_lesson_made_in_one_language_is_never_the_one_asked_for_in_another():
     assert TARGET.key(None) != yoruba.key(None)
 
 
-def test_a_lesson_is_in_the_language_it_was_kept_in_and_one_not_named_is_english():
+def test_a_lesson_is_in_the_language_it_was_kept_in_and_one_not_named_is_any():
     yoruba = TARGET.model_copy(update={"language": "Yoruba"})
     in_yoruba = LESSON.model_copy(update={"language": "Yorùbá"})
 
     assert yoruba.is_written_in(in_yoruba)
     assert not TARGET.is_written_in(in_yoruba)
     assert TARGET.is_written_in(LESSON)
-    assert not yoruba.is_written_in(LESSON)
+    assert yoruba.is_written_in(LESSON)
+
+
+@pytest.mark.parametrize(
+    ("written", "named"),
+    [
+        ("en", "English"),
+        ("English (Nigeria)", "English"),
+        ("yorùbá", "Yoruba"),
+        ("Klingon", "English"),
+        ("x" * 100, "English"),
+    ],
+)
+def test_a_target_names_its_language_the_one_way(written, named):
+    assert (
+        LessonTarget.model_validate(
+            {**TARGET.model_dump(), "language": written}
+        ).language
+        == named
+    )

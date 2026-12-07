@@ -604,6 +604,9 @@
         "topicIndex": 2,
         "topic": "Fractions",
         "lessonId": "lesson-1",
+        "lessons": {
+          "": "lesson-1"
+        },
         "learntAt": 1790000000000
       }
     ],
@@ -624,5 +627,40 @@
       }
     ],
     "imported": false
-  }
+  },
+  "lessonLanguages": [
+    {
+      "code": "en",
+      "name": "English",
+      "aliases": []
+    },
+    {
+      "code": "yo",
+      "name": "Yoruba",
+      "aliases": [
+        "Yorùbá",
+        "Èdè Yorùbá"
+      ]
+    },
+    {
+      "code": "ha",
+      "name": "Hausa",
+      "aliases": []
+    },
+    {
+      "code": "ig",
+      "name": "Igbo",
+      "aliases": [
+        "Ibo"
+      ]
+    },
+    {
+      "code": "pcm",
+      "name": "Nigerian Pidgin",
+      "aliases": [
+        "Pidgin",
+        "Naija Pidgin"
+      ]
+    }
+  ]
 }

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from pydantic import ConfigDict, Field, model_validator
 
+from ..config.languages import canonical_language
 from ..wire import Wire
 from .record import Id, PlanMerged
 
@@ -32,6 +33,21 @@ class Plan(Wire):
     country: str | None = None
     language: str | None = None
     grade_level: str | None = None
+
+    @model_validator(mode="after")
+    def _a_language_lessons_can_be_written_in(self) -> Plan:
+        """The language the learner asked their lessons in, kept only as a name this app can write:
+        what a device or a stored plan holds in its place is dropped, so it reaches no prompt."""
+        if self.model_extra and "lessonLanguage" in self.model_extra:
+            kept = canonical_language(self.model_extra["lessonLanguage"])
+            if kept:
+                self.model_extra["lessonLanguage"] = kept
+            else:
+                del self.model_extra["lessonLanguage"]
+        return self
+
+    def lesson_language(self) -> str | None:
+        return (self.model_extra or {}).get("lessonLanguage")
 
     @model_validator(mode="after")
     def _sources_of_its_subjects(self) -> Plan:
@@ -94,13 +110,33 @@ def joined(account: Plan | None, device: Plan, now: int) -> Joined:
     sources = _added(account.sources(), device.sources(), added)
     if sources:
         merged.model_extra["sources"] = sources
-    return Joined(merged, _carried(device, merged))
+    newest_first = sorted((account, device), key=lambda p: p.updated_at, reverse=True)
+    return Joined(_with_language(merged, *newest_first), _carried(device, merged))
 
 
 def newer(stored: Plan | None, sent: Plan) -> Plan:
-    if stored is None or sent.updated_at >= stored.updated_at:
+    """The plan saved last, with the language lessons are written in that the learner last asked for:
+    the other plan's when this one has none, so a plan made again or on another device never
+    silently drops it."""
+    if stored is None:
         return sent
-    return stored
+    winner, other = (
+        (sent, stored) if sent.updated_at >= stored.updated_at else (stored, sent)
+    )
+    return _with_language(winner, winner, other)
+
+
+def _with_language(plan: Plan, *newest_first: Plan) -> Plan:
+    """The plan with the lesson language of the first of these that has one, as a copy when that
+    changes it."""
+    asked = next(
+        (p.lesson_language() for p in newest_first if p.lesson_language()), None
+    )
+    if asked is None or asked == plan.lesson_language():
+        return plan
+    kept = plan.model_copy(deep=True)
+    kept.model_extra["lessonLanguage"] = asked
+    return kept
 
 
 def _added(base: dict, extra: dict, subjects: list[Subject]) -> dict:

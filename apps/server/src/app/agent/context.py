@@ -18,7 +18,7 @@ from pydantic import (
     ValidationError,
 )
 
-from ..config.languages import DEFAULT_LANGUAGE
+from ..config.languages import canonical_language, lesson_language_or_default
 from ..domains.lesson.lesson import Lesson
 from ..education.catalogue import countries
 from ..education.route import ClassAsk, voice_only
@@ -154,7 +154,7 @@ class LearnerContext(BaseModel):
         default=None, alias="deviceCountry"
     )
     # The language their lessons are written in, as the app keeps it for the plan.
-    language: Short | None = None
+    language: Annotated[str | None, BeforeValidator(canonical_language)] = None
     grade_level: Short | None = Field(default=None, alias="gradeLevel")
     # Sent by an app whose learner's plan has no subjects yet.
     empty_plan: bool = Field(default=False, alias="emptyPlan")
@@ -192,7 +192,7 @@ class LearnerContext(BaseModel):
 
     def lesson_language(self) -> str:
         """The language the learner's lessons are written in: the one they asked for, else English."""
-        return self.language or DEFAULT_LANGUAGE
+        return lesson_language_or_default(self.language)
 
     def needs_class(self) -> bool:
         """A new learner whose class is not given: what is written for them

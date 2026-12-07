@@ -105,8 +105,8 @@ async def _forgot_kept(keeping: Keeping, key: str) -> None:
     for conversation_id in record.conversations:
         await keeping.conversations.forget(conversation_id)
     for mark in record.topics:
-        if mark.lesson_id:
-            await keeping.lessons.forget(mark.lesson_id)
+        for lesson_id in mark.lesson_ids():
+            await keeping.lessons.forget(lesson_id)
     await keeping.voice.forget(key)
     await keeping.threads.forget(key)
     await keeping.learners.forget(key)

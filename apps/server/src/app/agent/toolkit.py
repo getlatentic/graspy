@@ -186,14 +186,14 @@ TOOLS: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         "set_language",
-        lambda turn: set_language_tool(
-            turn.context, turn.language, turn.typed_messages()
-        ),
+        lambda turn: set_language_tool(turn.context, turn.language, turn.message),
         sets_language=True,
     ),
     ToolSpec(
         "start_lesson",
-        lambda turn: start_lesson_tool(turn.context, turn.added, turn.workshop),
+        lambda turn: start_lesson_tool(
+            turn.context, turn.added, turn.workshop, turn.language
+        ),
         ui=START_UI,
         listed=False,
         makes=True,

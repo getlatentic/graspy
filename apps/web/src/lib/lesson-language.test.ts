@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
+import contract from "@/lib/a2a/reply-contract.json";
 import type { CurriculumData } from "./curriculum-record";
-import { keepingLessonLanguage, lessonLanguageOf } from "./lesson-language";
+import {
+  canonicalLessonLanguage,
+  keepingLessonLanguage,
+  LESSON_LANGUAGES,
+  lessonLanguageKey,
+  lessonLanguageOf,
+} from "./lesson-language";
 
 const plan = (update: Partial<CurriculumData> = {}): CurriculumData => ({
   id: "current",
@@ -49,5 +56,42 @@ describe("a plan made again", () => {
     const rebuilt = plan({ planId: "plan-2" });
 
     expect(keepingLessonLanguage(rebuilt, plan())).toBe(rebuilt);
+    expect(keepingLessonLanguage(rebuilt, null)).toBe(rebuilt);
+  });
+});
+
+describe("the languages a lesson can be written in", () => {
+  it("are the server's", () => {
+    expect(LESSON_LANGUAGES).toEqual(contract.lessonLanguages);
+  });
+
+  it.each([
+    ["en", "English"],
+    ["English (Nigeria)", "English"],
+    ["Yorùbá", "Yoruba"],
+    ["yo", "Yoruba"],
+    ["pidgin", "Nigerian Pidgin"],
+  ])("name %s as %s", (written, name) => {
+    expect(canonicalLessonLanguage(written)).toBe(name);
+  });
+
+  it.each([["French"], ["x".repeat(100)], [""], [undefined], [42]])(
+    "fall back to English for %s",
+    (written) => {
+      expect(canonicalLessonLanguage(written)).toBe("English");
+    },
+  );
+
+  it("file two writings of a language together", () => {
+    expect(lessonLanguageKey("en")).toBe(
+      lessonLanguageKey("English (Nigeria)"),
+    );
+    expect(lessonLanguageKey("Yorùbá")).not.toBe(lessonLanguageKey("English"));
+  });
+
+  it("make a plan with a language it cannot be written in an English one", () => {
+    expect(lessonLanguageOf(plan({ lessonLanguage: "Klingon" }))).toBe(
+      "English",
+    );
   });
 });

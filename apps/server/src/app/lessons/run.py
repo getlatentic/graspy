@@ -106,6 +106,11 @@ class LessonRunner:
         await self.lessons.keep(lesson_id, lesson)
         if job.learner:
             await self.learners.change(
-                job.learner, LessonKept(topic=job.target.ref(), lesson_id=lesson_id)
+                job.learner,
+                LessonKept(
+                    topic=job.target.ref(),
+                    lesson_id=lesson_id,
+                    language=job.target.language,
+                ),
             )
         return at("ready", lesson, lesson_id=lesson_id, whole=True)

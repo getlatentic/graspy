@@ -223,3 +223,43 @@ def test_a_mistake_brought_from_a_device_is_named_without_what_was_chosen():
     notes = notes_for(after(Answered(answer=brought)), "plan-1")
 
     assert notes.splitlines()[-1] == "- Question 1 (Fractions)"
+
+
+def test_a_lesson_in_each_language_is_kept_and_the_latest_is_the_one_open():
+    record = after(
+        LessonKept(topic=FRACTIONS, lesson_id="en-1", language="English"),
+        LessonKept(topic=FRACTIONS, lesson_id="yo-1", language="Yoruba"),
+    )
+
+    [mark] = record.topics
+    assert mark.lesson_id == "yo-1"
+    assert mark.lesson_in("English") == "en-1"
+    assert mark.lesson_in("yorùbá") == "yo-1"
+    assert mark.lesson_in("Hausa") is None
+    assert mark.lesson_ids() == {"en-1", "yo-1"}
+
+
+def test_a_lesson_kept_again_in_a_language_replaces_only_that_languages():
+    record = after(
+        LessonKept(topic=FRACTIONS, lesson_id="en-1", language="English"),
+        LessonKept(topic=FRACTIONS, lesson_id="yo-1", language="Yoruba"),
+        LessonKept(topic=FRACTIONS, lesson_id="en-2", language="en"),
+    )
+
+    [mark] = record.topics
+    assert mark.lesson_in("English") == "en-2"
+    assert mark.lesson_in("Yoruba") == "yo-1"
+
+
+def test_a_lesson_kept_before_languages_were_named_is_taken_for_any_and_not_lost():
+    [legacy] = after(LessonKept(topic=FRACTIONS, lesson_id="old-1")).topics
+    assert legacy.lesson_in("Yoruba") == "old-1"
+    assert legacy.lesson_in("English") == "old-1"
+
+    [mark] = after(
+        LessonKept(topic=FRACTIONS, lesson_id="old-1"),
+        LessonKept(topic=FRACTIONS, lesson_id="yo-1", language="Yoruba"),
+    ).topics
+    assert mark.lesson_in("Yoruba") == "yo-1"
+    assert mark.lesson_in("English") == "old-1"
+    assert mark.lesson_ids() == {"old-1", "yo-1"}

@@ -61,4 +61,32 @@ describe("the lesson copies", () => {
     );
     for (const read of reads) expect(read).not.toHaveBeenCalled();
   });
+
+  it("serve a lesson only in the language it is written in", async () => {
+    const { keepLessonCopy, lessonCopy } = await fresh();
+    await keepLessonCopy(FRACTIONS, CARD, "lesson-1", "English");
+
+    expect(await lessonCopy(FRACTIONS, "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "en")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "English (Nigeria)")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "Yoruba")).toBeNull();
+  });
+
+  it("kept before they named a language, or from a lesson that names none, serve any", async () => {
+    const { keepLessonCopy, lessonCopy } = await fresh();
+    await keepLessonCopy(FRACTIONS, CARD, "lesson-1");
+    await keepLessonCopy(DECIMALS, CARD, "lesson-2", null);
+
+    for (const topic of [FRACTIONS, DECIMALS]) {
+      expect(await lessonCopy(topic, "Yoruba")).toEqual(CARD);
+      expect(await lessonCopy(topic, "English")).toEqual(CARD);
+    }
+  });
+
+  it("serve the copy of a language lessons cannot be written in as English", async () => {
+    const { keepLessonCopy, lessonCopy } = await fresh();
+    await keepLessonCopy(FRACTIONS, CARD, "lesson-1", "English");
+
+    expect(await lessonCopy(FRACTIONS, "Klingon")).toEqual(CARD);
+  });
 });

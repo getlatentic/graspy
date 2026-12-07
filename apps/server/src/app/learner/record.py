@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, Field, TypeAdapter
 
+from ..config.languages import language_key
 from ..wire import Wire
 
 # The newest are kept.
@@ -17,6 +18,8 @@ MAX_TOPICS = 2000
 MAX_CONVERSATIONS = 500
 MAX_TEXT = 600
 MAX_NAME = 300
+# English, Yoruba, Hausa, Igbo, Nigerian Pidgin, and one kept before lessons named their language.
+MAX_LANGUAGES = 8
 
 
 def _clip(limit: int):
@@ -52,9 +55,39 @@ class TopicRef(Wire):
         ) == (other.plan_id, other.subject_slug, other.topic_index, other.topic)
 
 
+# Under this key is a lesson kept before lessons named their language.
+UNKNOWN_LANGUAGE = ""
+
+
 class TopicMark(TopicRef):
+    # The lesson the learner has open on the topic now: the one the answers they give are filed under.
     lesson_id: Id | None = None
+    # Every lesson kept on the topic, by the code of the language it is written in: switching language
+    # and back reopens the earlier lesson, and none is ever replaced by one in another language.
+    lessons: dict[Key, Id] = Field(default_factory=dict, max_length=MAX_LANGUAGES)
     learnt_at: int | None = None
+
+    def lesson_in(self, language: str | None) -> str | None:
+        """The lesson kept for the language, else one kept before lessons named theirs, which is
+        taken for any language."""
+        if not self.lessons:
+            return self.lesson_id
+        return self.lessons.get(language_key(language)) or self.lessons.get(
+            UNKNOWN_LANGUAGE
+        )
+
+    def with_lesson(self, lesson_id: str, language: str | None) -> TopicMark:
+        """The mark with the lesson open on the topic now, and filed under its language without
+        displacing the others. A lesson the mark held before languages were named is kept as unknown."""
+        lessons = dict(self.lessons)
+        if self.lesson_id and self.lesson_id not in lessons.values():
+            lessons[UNKNOWN_LANGUAGE] = self.lesson_id
+        key = UNKNOWN_LANGUAGE if language is None else language_key(language)
+        lessons[key] = lesson_id
+        return self.model_copy(update={"lesson_id": lesson_id, "lessons": lessons})
+
+    def lesson_ids(self) -> set[str]:
+        return {*self.lessons.values(), *([self.lesson_id] if self.lesson_id else [])}
 
 
 class Where(Wire):
@@ -129,6 +162,8 @@ class LessonKept(Wire):
     kind: Literal["lesson_kept"] = "lesson_kept"
     topic: TopicRef
     lesson_id: Id
+    # The language it is written in; none for a lesson of unknown language.
+    language: str | None = None
 
 
 class Learnt(Wire):
@@ -228,8 +263,11 @@ def serialised(change: Change) -> str:
 
 def _with_mark(record: LearnerRecord, ref: TopicRef, **update) -> LearnerRecord:
     current = record.mark(ref) or TopicMark(**ref.model_dump())
+    return _marked(record, ref, current.model_copy(update=update))
+
+
+def _marked(record: LearnerRecord, ref: TopicRef, marked: TopicMark) -> LearnerRecord:
     others = [mark for mark in record.topics if not mark.same_topic(ref)]
-    marked = current.model_copy(update=update)
     return record.model_copy(update={"topics": [*others, marked][-MAX_TOPICS:]})
 
 
@@ -243,6 +281,7 @@ def _taken_in(
             record,
             mark,
             lesson_id=(existing and existing.lesson_id) or mark.lesson_id,
+            lessons={**mark.lessons, **(existing.lessons if existing else {})},
             learnt_at=(existing and existing.learnt_at) or mark.learnt_at,
         )
     known = {answer.key for answer in record.answers if answer.key}
@@ -349,8 +388,9 @@ def applied(record: LearnerRecord, change: Change) -> LearnerRecord:
                 answer = answer.model_copy(update={"at": same[0].at})
             answers = [*others, answer][-MAX_ANSWERS:]
             return record.model_copy(update={"answers": answers})
-        case LessonKept(topic=topic, lesson_id=lesson_id):
-            return _with_mark(record, topic, lesson_id=lesson_id)
+        case LessonKept(topic=topic, lesson_id=lesson_id, language=language):
+            current = record.mark(topic) or TopicMark(**topic.model_dump())
+            return _marked(record, topic, current.with_lesson(lesson_id, language))
         case Learnt(topic=topic, at=at):
             return _with_mark(record, topic, learnt_at=at)
         case Seen(fingerprint=fingerprint):
