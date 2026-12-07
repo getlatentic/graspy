@@ -112,6 +112,9 @@ export interface LearnerContext {
   language?: string;
   /** The plan's own language, which a lesson made before languages could be asked for is in. */
   planLanguage?: string;
+  /** The language the About you form starts on: the one asked for in the chat, else the saved one
+   * of a signed-in learner, else the device's. */
+  formLanguage?: string;
   gradeLevel?: string;
   subject?: string;
   subjectSlug?: string;

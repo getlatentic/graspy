@@ -68,7 +68,9 @@ describe("the lesson copies", () => {
 
     expect(await lessonCopy(FRACTIONS, "English", "English")).toEqual(CARD);
     expect(await lessonCopy(FRACTIONS, "en", "English")).toEqual(CARD);
-    expect(await lessonCopy(FRACTIONS, "English (Nigeria)", "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "English (Nigeria)", "English")).toEqual(
+      CARD,
+    );
     expect(await lessonCopy(FRACTIONS, "Yoruba", "English")).toBeNull();
   });
 

@@ -34,6 +34,8 @@ from .details import (
     preselected,
     stages_of,
 )
+from .form_language import confirmed_language, offered, starting_language
+from .language import LanguageNow
 from .memory import Exchange
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
@@ -41,7 +43,7 @@ from .reply import Action, Outcome, SetDetails
 # What the model reads of the form it asked: the card is the whole of the question.
 FORM_TOLD = (
     "The app shows the learner a short form as a card below your answer, asking their "
-    "country and class, starting on the country and class you passed. Write one short "
+    "country, class and language, starting on the country and class you passed. Write one short "
     "line and nothing else with it: no course, subject or lesson offered, never that anything "
     "is ready, and never the form's questions again. Their answer arrives as their next "
     "message."
@@ -94,9 +96,12 @@ def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
     ticked = (
         named.class_name if named.class_said and start == named.country_code else None
     )
+    language = starting_language(context)
     return AboutYou(
         country=start,
         class_name=ticked,
+        language=language.code,
+        languages=offered(language),
         stage=_stage_to_show(start, named, ticked),
         countries=sorted(list_of),
         names={code: country_name(code) for code in list_of},
@@ -127,7 +132,9 @@ ASKED_ENOUGH = (
 
 
 def ask_about_you_tool(
-    context: LearnerContext, typed: tuple[str, ...] = ()
+    context: LearnerContext,
+    typed: tuple[str, ...] = (),
+    language: LanguageNow | None = None,
 ) -> Callable[..., dict | Outcome]:
     def ask_about_you(
         country: str | None = None,
@@ -153,7 +160,8 @@ def ask_about_you_tool(
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
         named = name_for_form(class_name, country, typed, stage)
-        return Outcome(told={"done": FORM_TOLD}, card=form_card(context, named))
+        shown = language.of(context) if language else context
+        return Outcome(told={"done": FORM_TOLD}, card=form_card(shown, named))
 
     return ask_about_you
 
@@ -177,20 +185,30 @@ def answer_in(message: str, context: LearnerContext) -> SetDetails | None:
     course = clean_course(found["course"] or "")
     if class_name in AFTER_SCHOOL and not course:
         class_name = ""
+    chosen = (
+        confirmed_language(found["language"], context) if found["language"] else None
+    )
     return SetDetails(
         class_name=class_name,
         country=country_name(code),
         course=course if class_name in AFTER_SCHOOL else "",
         country_code=code,
+        language=chosen.name if chosen else "",
+        language_code=chosen.code if chosen else "",
     )
 
 
 def learner_with(context: LearnerContext, saved: SetDetails) -> LearnerContext:
     """The learner as their answer makes them for the rest of the turn, as the app will keep them:
     the tutor reads their class, and what is written for it is no longer held back."""
+    spoken = {"language": saved.language} if saved.language else {}
     if not saved.class_name:
         return context.model_copy(
-            update={"country": saved.country, "country_code": saved.country_code}
+            update={
+                "country": saved.country,
+                "country_code": saved.country_code,
+                **spoken,
+            }
         )
     system = of_country(saved.country_code)[0]
     level = next(
@@ -211,6 +229,7 @@ def learner_with(context: LearnerContext, saved: SetDetails) -> LearnerContext:
             "country": saved.country,
             "country_code": saved.country_code,
             "grade_level": grade,
+            **spoken,
         }
     )
 

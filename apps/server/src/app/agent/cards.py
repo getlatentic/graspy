@@ -92,6 +92,13 @@ class Choice(Wire):
         return "\n".join([self.question, *options])
 
 
+class LanguageOption(Wire):
+    """A language the form offers: the code that is saved and the English name that is shown."""
+
+    code: str
+    name: str
+
+
 class AboutYou(Wire):
     """The form that asks where a learner goes to school. Every country's classes ship with it,
     so choosing another country re-lists them without a call to the server: the lists a country
@@ -101,6 +108,10 @@ class AboutYou(Wire):
     country: str | None = None
     # The class the form starts on, one of the starting country's classes; the learner confirms or changes it.
     class_name: str | None = None
+    # The code of the language the form starts on, one of `languages`; the learner confirms or
+    # changes it. It is the language the course is written in.
+    language: str | None = None
+    languages: list[LanguageOption] = Field(default_factory=list)
     # The stage of school the learner named: the form shows that stage's classes, and the rest on
     # request. None narrows nothing.
     stage: FormStage | None = None
@@ -117,7 +128,7 @@ class AboutYou(Wire):
     after_school: list[str]
 
     def describe(self) -> str:
-        return f"{FORM_DESCRIPTION} country and class."
+        return f"{FORM_DESCRIPTION} country, class and language."
 
 
 class SubjectPick(Wire):

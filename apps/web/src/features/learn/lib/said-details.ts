@@ -46,16 +46,18 @@ function countryOf(said: SetDetails): string | undefined {
 }
 
 /** The details a learner's words make, or null when they name a country or class the
- * catalogue does not hold. A class is the country's main system's, as onboarding offers it. */
+ * catalogue does not hold. A class is the country's main system's, as onboarding offers it. The
+ * saved language is the kept one unless `savedLanguage`, a code, replaces it. */
 export async function detailsSaid(
   said: SetDetails,
   kept: LearnerDetails | null,
   systemsOf: typeof schoolSystems = schoolSystems,
+  savedLanguage?: string,
 ): Promise<SaidDetails | null> {
   const country =
     said.country || said.countryCode ? countryOf(said) : kept?.country;
   if (!country) return null;
-  const language = kept?.language || "en";
+  const language = savedLanguage || kept?.language || "en";
   const place = { country, language };
 
   const wanted = plain(said.className);

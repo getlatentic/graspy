@@ -48,6 +48,16 @@ describe("the language the learner asks the tutor for", () => {
     expect(onFailure).not.toHaveBeenCalled();
   });
 
+  it("leaves the learner's saved profile as it is, since the saved language changes only in the form", async () => {
+    const profile = JSON.stringify({ id: "u", language: "en", country: "NG" });
+    localStorage.setItem("graspy_user_profile", profile);
+    const { run } = change();
+
+    await run();
+
+    expect(localStorage.getItem("graspy_user_profile")).toBe(profile);
+  });
+
   it("tells the learner when there is no plan to keep it on", async () => {
     const { run, applyCurriculum, onFailure } = change(() => null);
 

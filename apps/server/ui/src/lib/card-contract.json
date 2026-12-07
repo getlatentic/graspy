@@ -58,6 +58,8 @@
     "ui://graspy/details": {
       "country": "NG",
       "className": "JSS 2",
+      "language": null,
+      "languages": [],
       "stage": "high_school",
       "countries": [
         "NG",

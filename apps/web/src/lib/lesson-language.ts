@@ -95,7 +95,8 @@ export const supportedLessonLanguage = (text: unknown): string | null =>
 /** What a language is filed under: its code when this app knows it, else its name in plain lower
  * case, so two writings of one language share it and Spanish is never English. */
 export const lessonLanguageKey = (text: unknown): string =>
-  languageNamed(text, KNOWN_LANGUAGES)?.code ?? (plain(cleaned(text) ?? "") || "en");
+  languageNamed(text, KNOWN_LANGUAGES)?.code ??
+  (plain(cleaned(text) ?? "") || "en");
 
 /** The language the plan itself is written for: what its lessons were written in before a learner
  * could ask for another. */
@@ -104,11 +105,27 @@ export const planLanguageOf = (plan: Written): string =>
   cleaned(plan.language) ??
   DEFAULT_LESSON_LANGUAGE;
 
+/** The language the learner asked for this plan, by name, or null when they asked for none. It is
+ * one lessons can be asked in, or the plan's own language, which they may ask for back. */
+export function askedLanguageOf(plan: Written): string | null {
+  const supported = supportedLessonLanguage(plan.lessonLanguage);
+  if (supported) return supported;
+  const own = planLanguageOf(plan);
+  return cleaned(plan.lessonLanguage) &&
+    lessonLanguageKey(plan.lessonLanguage) === lessonLanguageKey(own)
+    ? own
+    : null;
+}
+
+/** The language the learner saved for themselves, as their plan holds it, or null when it holds none. */
+export const savedLanguageOf = (plan: Written): string | null =>
+  cleaned(plan.languageName) ?? cleaned(plan.language);
+
 /** The language the plan's lessons, courses and tutor are written in, by name: the one the learner
- * asked the tutor for, which must be one lessons can be asked in, else the plan's own whatever it
- * is. The app's language follows the profile and is not this. */
+ * asked the tutor for, else the plan's own whatever it is. The app's language follows the profile
+ * and is not this. */
 export const lessonLanguageOf = (plan: Written): string =>
-  supportedLessonLanguage(plan.lessonLanguage) ?? planLanguageOf(plan);
+  askedLanguageOf(plan) ?? planLanguageOf(plan);
 
 /** The plan with the language its lessons are written in taken from the plan it was made again
  * from: a plan made again is written for the learner's details, which hold no such language. */

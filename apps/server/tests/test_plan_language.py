@@ -14,13 +14,14 @@ def plan(
     language: str | None = None,
     level: str = "JSS 1",
     subjects: tuple[str, ...] = ("mathematics",),
+    own: str = "en",
 ) -> Plan:
     return Plan.model_validate(
         {
             "planId": plan_id,
             "updatedAt": updated,
             "country": "NG",
-            "language": "en",
+            "language": own,
             "gradeLevel": level,
             "subjects": [{"name": s.title(), "slug": s} for s in subjects],
             "topics": {s: [f"{s} 1"] for s in subjects},
@@ -131,3 +132,29 @@ def test_a_plan_drops_a_language_that_is_neither_supported_nor_its_own():
     )
 
     assert other.lesson_language() is None
+
+
+def test_a_language_asked_for_in_the_chat_never_changes_the_plans_own_language():
+    stored = plan(updated=1, own="ha")
+    sent = plan(updated=2, own="ha", language="Yoruba")
+
+    for kept in (newer(stored, sent), newer(sent, stored)):
+        assert (kept.language, kept.lesson_language()) == ("ha", "Yoruba")
+
+
+def test_a_language_the_learner_saved_on_one_device_is_not_undone_by_a_mention_on_another():
+    account = plan("a", updated=5, own="ha")
+    device = plan("d", updated=1, own="en", language="Yoruba")
+
+    merged = joined(account, device, now=9).plan
+
+    assert merged.language == "ha"
+
+
+def test_a_saved_language_changed_in_the_form_comes_with_the_language_of_its_course():
+    stored = plan(updated=1, own="en", language="Yoruba")
+    sent = plan(updated=2, own="ha", language="Hausa")
+
+    kept = newer(stored, sent)
+
+    assert (kept.language, kept.lesson_language()) == ("ha", "Hausa")

@@ -62,7 +62,9 @@ class LanguageNow:
     def of(self, context: LearnerContext) -> LearnerContext:
         if self.asked is None:
             return context
-        return context.model_copy(update={"language": self.asked})
+        return context.model_copy(
+            update={"language": self.asked, "form_language": self.asked}
+        )
 
 
 def _allowed(context: LearnerContext, text: str | None) -> LessonLanguage | None:

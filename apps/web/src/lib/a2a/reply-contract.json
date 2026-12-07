@@ -115,7 +115,9 @@
         "className": "JSS 2",
         "country": "Nigeria",
         "course": "",
-        "countryCode": "NG"
+        "countryCode": "NG",
+        "language": "",
+        "languageCode": ""
       },
       {
         "type": "set_language",
@@ -307,12 +309,14 @@
           "content": [
             {
               "type": "text",
-              "text": "A form asking the learner their country and class."
+              "text": "A form asking the learner their country, class and language."
             }
           ],
           "structuredContent": {
             "country": "NG",
             "className": "JSS 2",
+            "language": null,
+            "languages": [],
             "stage": "high_school",
             "countries": [
               "NG",

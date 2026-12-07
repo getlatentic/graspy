@@ -164,7 +164,9 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("give_choice", _as_is(give_choice), ui=CHOICE_UI),
     ToolSpec(
         "ask_about_you",
-        lambda turn: ask_about_you_tool(turn.context, turn.typed_messages()),
+        lambda turn: ask_about_you_tool(
+            turn.context, turn.typed_messages(), turn.language
+        ),
         ui=DETAILS_UI,
         listed=False,
         settles_details=True,

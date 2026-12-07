@@ -53,6 +53,11 @@ class SetDetails(Wire):
     # The catalogue's code for the country, when the server could place it: the app saves by it,
     # and by the name only when this is empty.
     country_code: str = ""
+    # The language the form confirmed for the course, by name and code; empty when the answer
+    # names none. The app keeps it as the language of this plan, and as the saved default only
+    # when the learner changed it.
+    language: str = ""
+    language_code: str = ""
 
 
 class SetLanguage(Wire):
