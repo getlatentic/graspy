@@ -14,14 +14,25 @@ from .answer_gate import verdicts_in
 from .app_tools import AppCall, describe_calls
 from .cards import Card, placed
 from .decision import withdraw_offers
+from .details_answer import ANSWER_DETAILS
 from .lesson_start import NOT_MADE, lacks_start, owed_start
 from .memory import Exchange
-from .path_answer import describe_added
+from .model_context import describe_context
+from .path_answer import ANSWER_PATH, describe_added
 from .reply import AddPaths, SetDetails
 from .toolkit import Turn, TurnOutputs
 from .workshop import GenerationBudget, PathPlanner, SubjectLister, Workshop
 
 NO_APP_CALLS = "None: the learner did nothing in the app with this message."
+FORM_NOT_TAKEN = (
+    "They pressed the About you form's button, but nothing of it is saved: their details are "
+    "already kept, or the answer is not one the form offered. Say in a few words that it was not "
+    "saved; when their details are not kept, the app shows them the form again to answer."
+)
+PATH_NOT_TAKEN = (
+    "They pressed the path card's button, but nothing of it is added: none of what they chose "
+    "is on a path card this conversation showed."
+)
 
 
 @dataclass(frozen=True)
@@ -78,16 +89,33 @@ def workshop_for(
     return Workshop(paths, subjects, caller, budget or GenerationBudget(None, None))
 
 
-def app_told(
-    calls: list[AppCall] | None,
-    added: AddPaths | None,
-    form_answer: SetDetails | None = None,
+def app_said(
+    calls: list[AppCall] | None, form_answer: SetDetails | None, added: AddPaths | None
 ) -> str:
-    """What the learner did in the app with their message: the cards' taps, a path card's answer
-    and the About you form's."""
-    told = [describe_calls(calls)] if calls else []
-    if added:
-        told.append(describe_added(added))
+    """What the learner did in the app with their message, as the conversation keeps it: the
+    cards' taps, and of a card's answer only what the turn saves."""
+    calls = calls or []
+    told = [describe_calls(calls)] if any(call.told for call in calls) else []
     if form_answer:
         told.append(describe_answer(form_answer))
-    return "\n\n".join(told) or NO_APP_CALLS
+    elif any(call.name == ANSWER_DETAILS for call in calls):
+        told.append(FORM_NOT_TAKEN)
+    if added:
+        told.append(describe_added(added))
+    elif any(call.name == ANSWER_PATH for call in calls):
+        told.append(PATH_NOT_TAKEN)
+    return "\n\n".join(told)
+
+
+def app_told(
+    calls: list[AppCall] | None,
+    form_answer: SetDetails | None,
+    added: AddPaths | None,
+    model_context: str = "",
+) -> str:
+    """What the tutor reads of the app with this message: what it did, then what a card keeps in
+    the tutor's context for this turn only."""
+    told = [app_said(calls, form_answer, added)]
+    if model_context:
+        told.append(describe_context(model_context))
+    return "\n\n".join(filter(None, told)) or NO_APP_CALLS

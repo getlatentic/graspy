@@ -102,7 +102,9 @@ async def _call_tool(
     tool = _offered(server).get(name)
     if tool is None:
         raise McpError(INVALID_PARAMS, f"Unknown tool: {params.get('name')}")
-    return await tool.call(params.get("arguments"), Caller(learner, server.keeping))
+    sent = params.get("_meta")
+    caller = Caller(learner, server.keeping, sent if isinstance(sent, Mapping) else {})
+    return await tool.call(params.get("arguments"), caller)
 
 
 async def _list_resources(

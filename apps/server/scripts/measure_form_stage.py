@@ -33,10 +33,10 @@ from wire_record import (
 )
 
 import app.agent.toolkit as toolkit_module
+from app.agent.app_tools import AppCall, app_calls
 from app.agent.cards import DetailsCard, PathCard
 from app.agent.context import LearnerContext
 from app.agent.memory import InMemoryConversationStore
-from app.agent.path_answer import COURSE, HEAD, STEP
 from app.agent.tutor import Tutor, TutorReply
 from app.agent.workshop import GenerationBudget
 from app.caller import Caller, Keeping
@@ -77,7 +77,13 @@ STAGE_CASES = [
     ),
     ("no_stage", "I want to learn AI", None, None),
 ]
-FORM_ANSWER = "Country: Nigeria (NG). Class: SS 3."
+# The form's answer: the words of its button, and the call its view made.
+FORM_ANSWER = "Continue"
+FORM_CALL = {
+    "country": "NG",
+    "className": "SS 3",
+    "language": {"code": "en", "name": "English"},
+}
 # Sent when the form answer alone did not bring a path card; the rows record that it was.
 NUDGE = "Yes, please plan my AI course."
 TWO_COURSES = "Please plan two courses for me: Artificial Intelligence and Chess."
@@ -102,8 +108,23 @@ def visitor_caller() -> Caller:
     )
 
 
+def calls_of(name: str, arguments: dict) -> list[AppCall]:
+    """A view's call as the app sends it with the message."""
+    request = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": name, "arguments": arguments},
+    }
+    return app_calls([{"data": {"appCalls": [request]}}])
+
+
 async def turn_of(
-    tutor: Tutor, message: str, lm: dspy.LM, context: LearnerContext = VISITOR
+    tutor: Tutor,
+    message: str,
+    lm: dspy.LM,
+    context: LearnerContext = VISITOR,
+    calls: list[AppCall] | None = None,
 ) -> dict:
     records: list[dict] = []
     CALLS.set(records)
@@ -114,6 +135,7 @@ async def turn_of(
             "c",
             message,
             context,
+            calls,
             caller=visitor_caller(),
             budget=GenerationBudget(None, "measure"),
         ):
@@ -174,15 +196,23 @@ async def stage_draw(case: tuple, lm: dspy.LM) -> dict:
     }
 
 
-def answer_for(card: PathCard) -> tuple[str, int]:
-    """The message the path card sends for every topic of every course it shows."""
-    lines = [HEAD]
-    count = 0
-    for path in card.tool_result.structured_content.paths:
-        lines.append(f"{COURSE}{path.subject}")
-        lines += [f"{STEP}{step.title} | {step.level}" for step in path.steps]
-        count += len(path.steps)
-    return "\n".join(lines), count
+def answer_for(card: PathCard) -> tuple[str, list[AppCall], int]:
+    """The path card's answer for every topic of every course it shows: the words of its button,
+    and the call its view makes."""
+    paths = card.tool_result.structured_content.paths
+    count = sum(len(path.steps) for path in paths)
+    courses = [
+        {
+            "subject": path.subject,
+            "steps": [{"title": s.title, "level": s.level} for s in path.steps],
+        }
+        for path in paths
+    ]
+    return (
+        f"Add to my plan ({count})",
+        calls_of("answer_path", {"courses": courses}),
+        count,
+    )
 
 
 def cards_of(turn: dict) -> list[PathCard]:
@@ -195,7 +225,9 @@ async def plan_draw(lm: dspy.LM, two_courses: bool) -> dict:
     case = "add_two_courses" if two_courses else "add_to_plan"
     tutor = Tutor(InMemoryConversationStore())
     first = await turn_of(tutor, NIGERIA, lm)
-    second = await turn_of(tutor, FORM_ANSWER, lm)
+    second = await turn_of(
+        tutor, FORM_ANSWER, lm, calls=calls_of("answer_details", FORM_CALL)
+    )
     reasons = finish_reasons(first) + finish_reasons(second)
     cards = cards_of(second)
     asked_again = two_courses or not cards
@@ -215,8 +247,8 @@ async def plan_draw(lm: dspy.LM, two_courses: bool) -> dict:
     }
     if not cards:
         return {**row, "second_answer": second["reply"].answer}
-    message, count = answer_for(cards[-1])
-    third = await turn_of(tutor, message, lm, SAVED)
+    message, calls, count = answer_for(cards[-1])
+    third = await turn_of(tutor, message, lm, SAVED, calls)
     said = third["reply"].answer
     found = FIRST_OF.search(said)
     return {

@@ -18,6 +18,9 @@ const LESSON_VIEW = pageOf("<html>lesson</html>");
 const connect = vi.fn();
 const readResource = vi.fn();
 const close = vi.fn(async () => undefined);
+const callTool = vi.fn(async () => ({ content: [] }));
+// The tools the server lists; none unless a test lists some.
+let listed: { name: string; inputSchema: object; _meta?: object }[] = [];
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 const transports: { fetch: Fetch }[] = [];
 vi.mock("@modelcontextprotocol/client", async (actual) => ({
@@ -26,7 +29,8 @@ vi.mock("@modelcontextprotocol/client", async (actual) => ({
     connect = connect;
     readResource = readResource;
     close = close;
-    listTools = async () => ({ tools: [] });
+    callTool = callTool;
+    listTools = async () => ({ tools: listed });
     listResources = async () => ({
       resources: [
         { uri: "ui://graspy/lesson", name: "lesson", title: "Lesson" },
@@ -361,6 +365,35 @@ describe("the connection to the server", () => {
     expect(still?.()).toBe(true);
     learnAs(GRACE);
     expect(still?.()).toBe(false);
+  });
+
+  it("sends what is given beside a view's call as the call's _meta", async () => {
+    listed = [
+      {
+        name: "answer_details",
+        inputSchema: { type: "object" },
+        _meta: { ui: { visibility: ["app"] } },
+      },
+    ];
+    const { callAppTool } = await fresh();
+    const learner = { planLanguage: "Spanish" };
+
+    await callAppTool("answer_details", { country: "NG" }, undefined, {
+      learner,
+    });
+    await callAppTool("answer_details", { country: "NG" });
+
+    expect(callTool.mock.calls).toEqual([
+      [
+        {
+          name: "answer_details",
+          arguments: { country: "NG" },
+          _meta: { learner },
+        },
+      ],
+      [{ name: "answer_details", arguments: { country: "NG" } }],
+    ]);
+    listed = [];
   });
 
   it("is not made for work pinned to a learner the device has left", async () => {

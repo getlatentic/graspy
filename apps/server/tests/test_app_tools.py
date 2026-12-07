@@ -1,8 +1,12 @@
 """The calls a card's buttons make, as an MCP Apps UI makes them."""
 
 import pytest
+from card_calls import details_arguments, view_call
+from test_about_you import NEW
 
+from app.agent.about_you import details_in
 from app.agent.app_tools import MAX_CALLS, app_calls, describe_calls
+from app.agent.details_answer import ANSWER_DETAILS
 from app.learner.answers import PracticeAnswer
 from app.learner.record import MAX_TEXT
 
@@ -93,6 +97,36 @@ def test_calls_are_kept_in_order_and_capped():
     calls = app_calls(parts(*[call()] * (MAX_CALLS + 3)))
 
     assert len(calls) == MAX_CALLS
+
+
+def test_past_the_cap_the_newest_calls_are_kept_so_the_messages_own_answer_is_never_dropped():
+    """The app sends taps, then a failed turn's answer, then the message's own answer last."""
+    taps = [call({**ANSWER, "chosenIndex": float(n % 3)}) for n in range(MAX_CALLS)]
+    own = view_call(ANSWER_DETAILS, details_arguments("NG", "SS 3"))
+
+    calls = app_calls(parts(*taps, own))
+
+    assert len(calls) == MAX_CALLS
+    assert calls[-1].name == ANSWER_DETAILS
+    assert details_in(calls, NEW) is not None
+
+
+def test_calls_that_are_not_valid_push_out_no_valid_one():
+    answer = view_call(ANSWER_DETAILS, details_arguments("NG", "SS 3"))
+    junk = [call(name="no_such_tool"), call(method="tools/list"), {"method": 1}]
+
+    calls = app_calls(parts(answer, *junk * 10))
+
+    assert [c.name for c in calls] == [ANSWER_DETAILS]
+
+
+def test_a_cards_answer_is_never_told_from_the_raw_call():
+    [answer] = app_calls(
+        parts(view_call(ANSWER_DETAILS, details_arguments("NG", "SS 3")))
+    )
+
+    assert answer.told == ""
+    assert describe_calls([answer]) == ""
 
 
 def test_long_text_is_cut_to_size():

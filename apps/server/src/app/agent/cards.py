@@ -113,7 +113,7 @@ class AboutYou(Wire):
     stages: list[FormStage]
     class_stage_counts: list[list[int]]
     class_list_of: dict[str, int]
-    # The classes in a list that are levels after school.
+    # The classes in a list that are levels after school, which ask for a course.
     after_school: list[str]
     # Whether a level after school asks what the learner studies: not when they already said what
     # they want to learn.

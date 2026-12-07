@@ -73,7 +73,7 @@ async def test_a_listing_that_failed_or_came_back_empty_is_not_kept(kept):
     with pytest.raises(RuntimeError):
         await subjects_of(where, FakeSubjects(failing=True), kept)
     with pytest.raises(NoSubjects):
-        await subjects_of(where, FakeSubjects(" ", "|"), kept)
+        await subjects_of(where, FakeSubjects(" ", "\u0000"), kept)
 
     assert await kept.get(where.key) is None
     lister = FakeSubjects("Mathematics")

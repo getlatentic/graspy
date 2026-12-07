@@ -37,10 +37,13 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** What a screen does with its view's calls and messages; the rest the host does itself. */
+/** What a screen does with its view's calls, messages and context; the rest the host does itself. */
 class ViewEvents(
     val toolCalled: (name: String, arguments: JsonObject, result: JsonObject) -> Unit = { _, _, _ -> },
     val message: (text: String) -> Boolean = { false },
+    val keepContext: (text: String) -> Unit = {},
+    /** The learner as their turns describe them, which a card's answer is checked against. */
+    val learner: () -> JsonObject = { JsonObject(emptyMap()) },
 )
 
 val API_ORIGIN: String = BuildConfig.API_BASE_URL.toHttpUrl().let { url ->
@@ -161,10 +164,11 @@ private fun HostedFrame(
     val latestDrawn by rememberUpdatedState(onDrawn)
     val host = remember(card) {
         object : ViewHost {
-            override suspend fun callTool(name: String, arguments: JsonObject) = server.call(name, arguments)
+            override suspend fun callTool(name: String, arguments: JsonObject) = server.viewCall(name, arguments, latestEvents.learner)
             override fun toolCalled(name: String, arguments: JsonObject, result: JsonObject) =
                 latestEvents.toolCalled(name, arguments, result)
             override fun message(text: String) = latestEvents.message(text)
+            override fun keepContext(text: String) = latestEvents.keepContext(text)
             override fun openLink(url: String) = uriHandler.openUri(url)
             override fun resize(height: Int) {
                 if (height > 0) viewHeight = height

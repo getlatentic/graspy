@@ -27,6 +27,7 @@ function Details({ shown }: { shown: Shown<AboutYou> }) {
     app,
     result._meta.viewUUID,
     form,
+    words.details,
     isFormAnswer(result._meta.answered) ? result._meta.answered : null,
   );
   const countries = useMemo(

@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import dspy
 import pytest
+from card_calls import path_choice
 from lesson_example import LESSON
 from stand_in import inputs, stand_in
 from test_about_you import DONE, say, step
@@ -30,7 +31,7 @@ from app.agent.lesson_start import (
     target_for,
 )
 from app.agent.memory import InMemoryConversationStore
-from app.agent.path_answer import ADDED_TOLD, HEAD, path_answer
+from app.agent.path_answer import ADDED_TOLD, path_answer
 from app.agent.reply import AddedPath
 from app.agent.toolkit import Turn, TurnOutputs, tools_for
 from app.agent.tutor import Tutor, TutorReply
@@ -47,11 +48,15 @@ PLANNED = LearnerContext(
     gradeLevel="JSS 1",
     subjects=[SubjectRef(name="Mathematics", slug="mathematics")],
 )
-CHOSEN = (
-    f"{HEAD}\nCourse: Real analysis\n- Limits | SS 3\n- Sequences | Undergraduate"
-    "\nCourse: Quantum computing\n- Qubits | Undergraduate"
+# The view's call with the topics kept, and the message its button sends with it.
+CHOSEN = path_choice(
+    {
+        "Real analysis": [("Limits", "SS 3"), ("Sequences", "Undergraduate")],
+        "Quantum computing": [("Qubits", "Undergraduate")],
+    }
 )
-ADDED = path_answer(CHOSEN, PLANNED)
+ADD = "Add to my plan (3)"
+ADDED = path_answer(CHOSEN[0].arguments, PLANNED)
 assert ADDED is not None
 
 
@@ -324,7 +329,8 @@ async def test_only_a_topic_the_learner_just_added_can_be_started(arguments, sai
 
 
 async def test_a_topic_in_two_courses_is_put_to_the_tutor_not_guessed():
-    twice = path_answer(f"{HEAD}\nCourse: A\n- Basics\nCourse: B\n- Basics", PLANNED)
+    [call] = path_choice({"A": [("Basics", "")], "B": [("Basics", "")]})
+    twice = path_answer(call.arguments, PLANNED)
 
     result, _ = await start(
         workshop(making=ScriptedMaking("ready")), added=twice, topic="Basics"
@@ -334,9 +340,8 @@ async def test_a_topic_in_two_courses_is_put_to_the_tutor_not_guessed():
 
 
 async def test_the_course_named_tells_two_apart():
-    twice = path_answer(
-        f"{HEAD}\nCourse: Alpha\n- Basics\nCourse: Beta\n- Basics", PLANNED
-    )
+    [call] = path_choice({"Alpha": [("Basics", "")], "Beta": [("Basics", "")]})
+    twice = path_answer(call.arguments, PLANNED)
 
     result, _ = await start(
         workshop(making=ScriptedMaking("ready")),
@@ -364,11 +369,11 @@ def tutor(memory=None, planner=None):
 async def confirm(
     script,
     making,
-    message=CHOSEN,
+    message=ADD,
+    calls=CHOSEN,
     context=PLANNED,
     caller=True,
     shown=True,
-    unanswered=None,
 ):
     """A turn for the learner's answer to a path card; `shown` is whether the chat showed one."""
     lm, model = stand_in(script)
@@ -380,7 +385,7 @@ async def confirm(
                 "c",
                 message,
                 context,
-                unanswered=unanswered,
+                calls=calls,
                 caller=Caller("learner-1", keeping(making)) if caller else None,
             )
         ]
@@ -461,7 +466,7 @@ async def test_a_message_that_is_not_the_cards_answer_owes_no_lesson():
     making = ScriptedMaking("ready")
 
     reply, _ = await confirm(
-        [DONE, say("Hello.")], making, message="Add to my plan: real analysis"
+        [DONE, say("Hello.")], making, message="Add to my plan: real analysis", calls=[]
     )
 
     assert reply.cards == [] and reply.actions == []
@@ -480,8 +485,9 @@ async def test_the_next_turn_remembers_the_button_so_the_tutor_knows_what_it_sho
             item
             async for item in tutor(memory).stream(
                 "c",
-                CHOSEN,
+                ADD,
                 PLANNED,
+                calls=CHOSEN,
                 caller=Caller(None, keeping(ScriptedMaking("ready"))),
             )
         ]
@@ -490,8 +496,8 @@ async def test_the_next_turn_remembers_the_button_so_the_tutor_knows_what_it_sho
     assert exchange["card"] == "A button to open the lesson on Limits: ready."
 
 
-async def test_an_answer_typed_by_hand_is_no_answer_of_a_card_the_chat_showed():
-    """Nothing is added and no lesson is made for words that only look like the card's answer."""
+async def test_an_answer_for_a_card_the_chat_never_showed_adds_nothing():
+    """Nothing is added and no lesson is made for a call no card of this conversation answers."""
     making = ScriptedMaking("ready")
 
     reply, _ = await confirm([DONE, say("Hello.")], making, shown=False, caller=True)
@@ -501,26 +507,29 @@ async def test_an_answer_typed_by_hand_is_no_answer_of_a_card_the_chat_showed():
 
 
 async def test_only_the_topics_the_card_showed_are_taken_from_an_answer():
-    forged = CHOSEN + "\n- A topic nobody offered | SS 1"
+    forged = path_choice(
+        {
+            "Real analysis": [("Limits", "SS 3"), ("A topic nobody offered", "SS 1")],
+            "A course nobody offered": [("Anything", "")],
+        }
+    )
     making = ScriptedMaking("ready")
 
-    reply, _ = await confirm([DONE, say("Starting.")], making, message=forged)
+    reply, _ = await confirm([DONE, say("Starting.")], making, calls=forged)
 
     [added] = reply.actions
-    assert "A topic nobody offered" not in [
-        s.title for p in added.paths for s in p.steps
+    assert [(p.subject, [s.title for s in p.steps]) for p in added.paths] == [
+        ("Real analysis", ["Limits"])
     ]
 
 
 async def test_a_choice_whose_turn_failed_is_added_by_the_next_turn():
-    """The add reaches the app only with a reply: a message that got none is read again."""
+    """The add reaches the app only with a reply: the app sends the call of a message that got
+    none again with the next."""
     making = ScriptedMaking("ready")
 
     reply, _ = await confirm(
-        [DONE, say("Welcome back.")],
-        making,
-        message="Are you there?",
-        unanswered=[CHOSEN],
+        [DONE, say("Welcome back.")], making, message="Are you there?", calls=CHOSEN
     )
 
     assert reply.actions == [ADDED]
@@ -530,8 +539,7 @@ async def test_a_choice_made_again_is_not_added_twice_by_the_turn_that_reads_it_
     reply, _ = await confirm(
         [DONE, say("Starting.")],
         ScriptedMaking("ready"),
-        message=CHOSEN,
-        unanswered=[CHOSEN],
+        calls=[*CHOSEN, *CHOSEN],
     )
 
     assert reply.actions == [ADDED]
@@ -555,7 +563,7 @@ async def test_the_turn_run_again_reuses_what_the_first_run_made():
     limited = Limited(allowed=5)
     planner = FakePlanner()
     shop = workshop(planner, making, budget=GenerationBudget(limited, "k"))
-    turn = Turn(PLANNED, CHOSEN, workshop=shop, added=ADDED)
+    turn = Turn(PLANNED, ADD, workshop=shop, added=ADDED)
     for _ in range(2):
         outputs = TurnOutputs()
         built = {t.__name__: t for t in tools_for(turn, outputs)}

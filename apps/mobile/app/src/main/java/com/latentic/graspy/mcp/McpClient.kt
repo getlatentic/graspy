@@ -57,14 +57,15 @@ class McpClient(private val calls: Call.Factory, private val endpoint: HttpUrl) 
 
     private class Catalogue(val appTools: Set<String>, val viewOf: Map<String, String>, val titles: Map<String, String>)
 
-    /** MCP Apps refuses a view any tool that is the model's alone. */
-    suspend fun callTool(name: String, arguments: JsonObject): JsonObject {
+    /** MCP Apps refuses a view any tool that is the model's alone. [meta] goes beside the call as its `_meta`. */
+    suspend fun callTool(name: String, arguments: JsonObject, meta: JsonObject? = null): JsonObject {
         if (name !in catalogue().appTools) throw McpRefusal("$name cannot be called from a view")
         return rpc(
             "tools/call",
             buildJsonObject {
                 put("name", name)
                 put("arguments", arguments)
+                meta?.let { put("_meta", it) }
             },
         )
     }

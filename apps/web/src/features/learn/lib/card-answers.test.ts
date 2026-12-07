@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { appCall } from "@/lib/a2a/request-data";
 import type { ChatMessage } from "@/lib/chat-db";
+import { ANSWER_DETAILS, ANSWER_PATH } from "./answering-calls";
 import { answersIn, withAnswered } from "./card-answers";
 import { CHOICE_UI } from "./choice-card";
 import { DETAILS_UI } from "./form-answer";
 import { PATH_UI } from "./path-card";
 import { SUBJECTS_UI } from "./subject-answer";
+import { FORM_SHOWN } from "./form-shown.fixture";
 
 let n = 0;
 const message = (
@@ -41,13 +44,28 @@ const card = (
 ) => message("ai", "Here.", { resourceUri, structuredContent });
 const said = (text: string) => message("user", text);
 
-const FORM_ANSWER = "Country: Nigeria (NG). Class: SS 3.";
-const PATH_ANSWER = "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3";
+/** The learner's message from a card's button, carrying the answer its view had checked. */
+const carrying = (
+  text: string,
+  tool: string,
+  args: Record<string, unknown>,
+) => {
+  const sent = said(text);
+  sent.metadata = { appCalls: [appCall(tool, args)] };
+  return sent;
+};
+const formAnswer = (
+  args: Record<string, unknown> = { country: "NG", className: "SS 3" },
+) => carrying("Continue", ANSWER_DETAILS, args);
+const pathAnswer = (subject = "Real analysis") =>
+  carrying("Add to my plan (1)", ANSWER_PATH, {
+    courses: [{ subject, steps: [{ title: "Limits", level: "SS 3" }] }],
+  });
 
 describe("the About you form's answer", () => {
   it("is what the learner's next message says, and the card shows it", () => {
     const form = card(DETAILS_UI);
-    const answer = said(FORM_ANSWER);
+    const answer = formAnswer();
 
     const { answered, answerIds } = answersIn([form, answer]);
 
@@ -64,7 +82,7 @@ describe("the About you form's answer", () => {
 
     const { answered } = answersIn([
       form,
-      said("Country: Slovakia (SK). Class: Graduate. Course: Law."),
+      formAnswer({ country: "SK", className: "Graduate", course: "Law" }),
     ]);
 
     expect(answered.get(form.id)).toEqual({
@@ -82,7 +100,7 @@ describe("the About you form's answer", () => {
       first,
       said("Hello"),
       second,
-      said(FORM_ANSWER),
+      formAnswer(),
     ]);
 
     expect([...answered.keys()]).toEqual([second.id]);
@@ -92,7 +110,7 @@ describe("the About you form's answer", () => {
     const a = card(DETAILS_UI);
     const b = card(DETAILS_UI);
 
-    const { answered } = answersIn([a, b, said(FORM_ANSWER)]);
+    const { answered } = answersIn([a, b, formAnswer()]);
 
     expect([...answered.keys()]).toEqual([a.id, b.id]);
   });
@@ -125,7 +143,7 @@ describe("the path card's answer", () => {
 
   it("is the topics left out of the answer, which it names the topics kept of", () => {
     const path = card(PATH_UI, paths);
-    const answer = said(PATH_ANSWER);
+    const answer = pathAnswer();
 
     const { answered, answerIds } = answersIn([path, answer]);
 
@@ -136,10 +154,7 @@ describe("the path card's answer", () => {
   it("is not a message worded as one that names no topic of the card", () => {
     const path = card(PATH_UI, paths);
 
-    const { answered, answerIds } = answersIn([
-      path,
-      said("Add to my plan:\nCourse: Chess"),
-    ]);
+    const { answered, answerIds } = answersIn([path, pathAnswer("Chess")]);
 
     expect(answered.size).toBe(0);
     expect(answerIds.size).toBe(0);
@@ -185,9 +200,57 @@ describe("the choice card's answer", () => {
 
 describe("a message that is the learner's own words", () => {
   it.each([
-    ["with no card before it", [said(FORM_ANSWER)]],
-    ["after a card of another kind", [card(SUBJECTS_UI), said(FORM_ANSWER)]],
-    ["after a reply with no card", [message("ai", "Hi"), said(PATH_ANSWER)]],
+    [
+      "the form's",
+      DETAILS_UI,
+      "Country: Nigeria (NG). Class: SS 3.",
+      FORM_SHOWN,
+    ],
+    [
+      "a path card's",
+      PATH_UI,
+      "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3",
+      {
+        paths: [
+          {
+            subject: "Real analysis",
+            steps: [{ title: "Limits", level: "SS 3" }],
+          },
+        ],
+      },
+    ],
+  ])(
+    "is %s answer in the old words only in a message that carries no call",
+    (_, resourceUri, text, shown) => {
+      const kept = said(text);
+      const tapped = said(text);
+      tapped.metadata = {
+        appCalls: [
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "answer_practice", arguments: {} },
+          },
+        ],
+      };
+
+      expect(
+        answersIn([card(resourceUri, shown), kept]).answerIds.has(kept.id),
+      ).toBe(true);
+      const { answered, answerIds } = answersIn([
+        card(resourceUri, shown),
+        tapped,
+      ]);
+      expect(answered.size).toBe(0);
+      expect(answerIds.size).toBe(0);
+    },
+  );
+
+  it.each([
+    ["with no card before it", [formAnswer()]],
+    ["after a card of another kind", [card(SUBJECTS_UI), formAnswer()]],
+    ["after a reply with no card", [message("ai", "Hi"), pathAnswer()]],
     ["that no answer follows", [card(DETAILS_UI), said("Why?")]],
   ] as const)("is not an answer, %s", (_, messages) => {
     const { answered, answerIds } = answersIn(messages);
@@ -198,8 +261,8 @@ describe("a message that is the learner's own words", () => {
 
   it("is one the card does not read, though another message answered it", () => {
     const form = card(DETAILS_UI);
-    const first = said(FORM_ANSWER);
-    const later = said("Country: Ghana (GH). Class: Basic 5.");
+    const first = formAnswer();
+    const later = formAnswer({ country: "GH", className: "Basic 5" });
 
     const { answerIds } = answersIn([form, first, later]);
 

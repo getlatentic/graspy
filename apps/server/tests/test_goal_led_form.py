@@ -6,15 +6,17 @@ import json
 
 import dspy
 import pytest
+from card_calls import details_arguments, form_answer, view_call
 from stand_in import inputs, stand_in
 from test_a2a import agent_app, turn
 from test_native_tools import final_answer, model, text_reply, tool_call_reply
 from test_tutor import finish
 from workshops import FakePlanner, keeping
 
-from app.agent.about_you import answer_in, form_card, learner_with
+from app.agent.about_you import details_in, form_card, learner_with
 from app.agent.cards import AboutYou, DetailsCard, PathCard
 from app.agent.context import METADATA_KEY, LearnerContext
+from app.agent.details_answer import ANSWER_DETAILS
 from app.agent.memory import InMemoryConversationStore
 from app.agent.reply import SetDetails, SetLanguage
 from app.agent.toolkit import Turn, TurnOutputs, tools_for
@@ -24,7 +26,11 @@ from app.education.stage import Stage, stage_of
 
 NEW = LearnerContext(emptyPlan=True)
 RUST = "I wanted to re-learn Rust and build a mini postgres clone"
-NO_COURSE = "Country: Nigeria (NG). Class: Undergraduate."
+PRESSED = "Continue"
+NO_COURSE = {
+    "appCalls": [view_call(ANSWER_DETAILS, details_arguments("NG", "Undergraduate"))]
+}
+EMPTY_PLAN = {METADATA_KEY: {"emptyPlan": True}}
 UNDERGRADUATE = SetDetails(
     class_name="Undergraduate", country="Nigeria", course="", country_code="NG"
 )
@@ -73,7 +79,7 @@ def test_the_form_asks_no_language():
 
 
 def test_an_answer_after_school_with_no_course_saves_the_level_alone():
-    saved = answer_in(NO_COURSE, NEW)
+    saved = details_in(form_answer("NG", "Undergraduate"), NEW)
     learner = learner_with(NEW, saved)
 
     assert saved == UNDERGRADUATE
@@ -83,10 +89,8 @@ def test_an_answer_after_school_with_no_course_saves_the_level_alone():
     assert "the course they study" not in learner.describe_learner()
 
 
-def test_a_course_asked_and_left_with_nothing_still_leaves_the_class_to_words():
-    saved = answer_in("Country: Nigeria (NG). Class: Undergraduate. Course: ???.", NEW)
-
-    assert (saved.class_name, saved.country_code) == ("", "NG")
+def test_a_course_typed_with_nothing_left_of_it_is_refused_not_dropped():
+    assert details_in(form_answer("NG", "Undergraduate", course="???"), NEW) is None
 
 
 async def test_the_answer_through_the_chat_route_is_country_and_class_and_nothing_else():
@@ -96,7 +100,7 @@ async def test_the_answer_through_the_chat_route_is_country_and_class_and_nothin
 
     with stand:
         result = await turn(
-            agent_app(tutor), NO_COURSE, metadata={METADATA_KEY: {"emptyPlan": True}}
+            agent_app(tutor), PRESSED, metadata=EMPTY_PLAN, data=NO_COURSE
         )
 
     [data] = result["data"]
@@ -117,33 +121,11 @@ async def test_the_tutor_reads_the_answer_and_is_told_to_ask_how_much_they_know(
     lm, stand = stand_in([done, said])
 
     with stand:
-        await turn(
-            agent_app(tutor), NO_COURSE, metadata={METADATA_KEY: {"emptyPlan": True}}
-        )
+        await turn(agent_app(tutor), PRESSED, metadata=EMPTY_PLAN, data=NO_COURSE)
 
     told = inputs(lm, 0)["app"]
-    assert (
-        "answered the About you form, and the app is saving it: Nigeria, Undergraduate."
-        in told
-    )
+    assert "They answered the About you form: Nigeria, Undergraduate." in told
     assert "ask how much of it they know first" in told
-
-
-async def test_an_unread_course_tells_the_tutor_to_ask_it_in_words():
-    tutor = Tutor(InMemoryConversationStore(), FakePlanner())
-    done, said = finish("What do you study?")
-    lm, stand = stand_in([done, said])
-
-    with stand:
-        await turn(
-            agent_app(tutor),
-            "Country: Nigeria (NG). Class: Undergraduate. Course: ???.",
-            metadata={METADATA_KEY: {"emptyPlan": True}},
-        )
-
-    told = inputs(lm, 0)["app"]
-    assert "saving their country, Nigeria, but could not read what they study" in told
-    assert "how much of it they know" not in told
 
 
 # A language mentioned in the chat.
@@ -177,7 +159,8 @@ async def test_after_the_form_a_path_is_planned_in_the_language_the_plan_keeps()
         asked_in_yoruba,
         planner,
         [step("propose_path", goals=["Rust"], known="New to it")],
-        NO_COURSE,
+        PRESSED,
+        form_answer("NG", "Undergraduate"),
     )
 
     assert languages == ["Yoruba"]
@@ -192,7 +175,11 @@ def step(tool: str, **arguments) -> dict:
 
 
 async def reply_to(
-    context: LearnerContext, planner: FakePlanner, steps: list[dict], message: str
+    context: LearnerContext,
+    planner: FakePlanner,
+    steps: list[dict],
+    message: str,
+    calls: list | None = None,
 ) -> TutorReply:
     done, said = finish("Here it is.")
     _, stand = stand_in([*steps, done, said])
@@ -200,7 +187,7 @@ async def reply_to(
         items = [
             item
             async for item in Tutor(InMemoryConversationStore(), planner).stream(
-                "c", message, context, caller=Caller(None, keeping())
+                "c", message, context, calls, caller=Caller(None, keeping())
             )
         ]
     assert isinstance(items[-1], TutorReply)

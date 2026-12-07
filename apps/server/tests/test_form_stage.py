@@ -2,9 +2,10 @@
 classes through the catalogue, and carried on the About you card so the form starts narrowed."""
 
 import pytest
+from card_calls import form_answer
 from test_said_details import EDGE_SK, NEW, form_of, run
 
-from app.agent.about_you import _stage_to_show, answer_in, form_for
+from app.agent.about_you import _stage_to_show, details_in, form_for
 from app.agent.details import NOTHING_NAMED, classes_of, stage_named, stages_of
 from app.agent.reply import SetDetails
 from app.education.catalogue import countries
@@ -150,17 +151,22 @@ def test_a_class_not_typed_with_its_country_leaves_the_stage_the_learner_named()
     assert (form.class_name, form.stage) == (None, FormStage.PRIMARY)
 
 
-def test_the_answer_the_form_sends_is_read_exactly_as_before():
-    context = NEW
+def test_the_last_answer_the_forms_view_called_with_is_the_one_saved():
+    calls = [*form_answer("GH", "Primary 5"), *form_answer("NG", "SS 3")]
 
-    assert answer_in("Country: Nigeria (NG). Class: SS 3.", context) == SetDetails(
+    assert details_in(calls, NEW) == SetDetails(
         class_name="SS 3", country="Nigeria", course="", country_code="NG"
     )
-    assert answer_in(
-        "Country: Nigeria (NG). Class: Undergraduate. Course: Law.", context
+    assert details_in(
+        form_answer("NG", "Undergraduate", course="Law"), NEW
     ) == SetDetails(
         class_name="Undergraduate", country="Nigeria", course="Law", country_code="NG"
     )
+
+
+def test_an_answer_the_catalogue_refuses_saves_nothing():
+    assert details_in(form_answer("NG", "Grade 7"), NEW) is None
+    assert details_in([], NEW) is None
 
 
 def test_a_ticked_class_the_country_lacks_narrows_nothing_and_does_not_raise():

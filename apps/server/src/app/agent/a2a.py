@@ -46,6 +46,7 @@ from .app_tools import app_calls
 from .context import LearnerContext, with_kept_lesson
 from .durable_relay import TurnFailed, payload_parts, relay_events
 from .edge_country import edge_country_of
+from .model_context import model_context
 from .reply import EARLY_ACTIONS_KEY, ReplyData, actions_wire
 from .streaming import (
     ActionsReady,
@@ -207,6 +208,7 @@ class TutorExecutor(AgentExecutor):
             app_calls(parts),
             unanswered(parts),
             notes_for(record, learner.plan_id, learner.subject_slug),
+            model_context=model_context(parts),
             caller=caller,
             budget=GenerationBudget(
                 self._keeping.generate,

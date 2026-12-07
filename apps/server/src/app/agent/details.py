@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict
 
 from ..education.catalogue import code_named, countries, country_name, of_country
 from ..education.stage import FormStage, form_stage, school_stage
-from .app_written import class_answered
 from .context import LearnerContext
 from .course import clean_course
 from .refusal import refusal
@@ -109,8 +108,8 @@ def set_details_tool(
         course: str | None = None,
     ) -> dict | Outcome:
         """Save the learner's class, country and course once they have been shown
-        the form and told you them in words instead, or when they tell you what
-        they study. It only fills in what is not kept yet. Use it only for what
+        the form and told you them in words instead. It only fills in what is
+        not kept yet. Use it only for what
         the learner said about themselves, never for a guess or for someone else;
         leave out what they did not say. A class of Undergraduate or Graduate needs
         the course they study. Then say in a few words what you saved.
@@ -269,19 +268,13 @@ def _country_for(
 def _class_for(
     code: str, class_text: str, studies: str, messages: tuple[str, ...]
 ) -> tuple[str | None, str]:
-    """The class to save, which the learner's words or their form answer must hold: the one named,
-    or after school the one the form answered when they only name what they study."""
+    """The class to save, which the learner's words must hold."""
     if not class_text:
-        if not studies:
-            return None, ""
-        after = class_answered(messages)
-        if after in AFTER_SCHOOL:
-            return after, ""
-        return None, "Their class is not known"
+        return None, "Their class is not known" if studies else ""
     named = class_named(code, class_text)
     if named is None:
         return None, f"{class_text} is not a class of {country_name(code)}"
-    if not (phrase_said(class_text, messages) or named == class_answered(messages)):
+    if not phrase_said(class_text, messages):
         return None, "The learner has not said that class"
     return named, ""
 
@@ -294,9 +287,8 @@ def saved_from_words(
     messages: tuple[str, ...],
 ) -> dict | Outcome:
     """What the learner said in words, once the form has been shown and their words answer it, saved
-    as the app keeps it. Each of the country, class and course must be in one of their messages or
-    in their form answer; a country not named is the one the form started on. A refusal says what
-    to do next."""
+    as the app keeps it. Each of the country, class and course must be in one of their messages; a
+    country not named is the one the form started on. A refusal says what to do next."""
     if not (class_name or country or course):
         return refusal("Say which class, country or course the learner told you")
     code, why = _country_for(context, country, class_name, messages)

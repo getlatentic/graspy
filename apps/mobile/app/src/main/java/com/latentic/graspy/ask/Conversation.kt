@@ -54,6 +54,7 @@ import com.latentic.graspy.ui.icons.Lucide
 import com.latentic.graspy.ui.icons.rememberLucide
 import com.latentic.graspy.ui.space
 import com.latentic.graspy.ui.tapping
+import kotlinx.serialization.json.JsonObject
 
 @Composable
 internal fun Conversation(
@@ -76,7 +77,7 @@ internal fun Conversation(
         onDispose { ask.viewing(null) }
     }
     Column(modifier) {
-        ChatLog(learn, locale, server, ask, scope, messages, turn, answering, send, onLink, Modifier.weight(1f))
+        ChatLog(learn, locale, server, ask, scope, messages, turn, answering, send, onLink, { context.learner }, Modifier.weight(1f))
         turn.pending?.takeIf { turn.pendingThreadId == null || turn.pendingThreadId == threadId }?.let { change ->
             PlanChangeCard(learn.chat, change, onConfirm = { ask.confirmPlanChange(context) }, onDismiss = ask::dismissPlanChange)
         }
@@ -98,6 +99,7 @@ private fun ChatLog(
     answering: Boolean,
     send: (String) -> Boolean,
     onLink: (LinkTarget) -> Unit,
+    learner: () -> JsonObject,
     modifier: Modifier,
 ) {
     val list = rememberLazyListState()
@@ -113,7 +115,13 @@ private fun ChatLog(
     ) {
         item { TutorSays(learn) { PlainReply(welcome) } }
         items(messages, key = ChatMessage::id) { message ->
-            MessageItem(learn, locale, server, message, onLink, ViewEvents(toolCalled = { name, arguments, _ -> ask.viewCalled(name, arguments) }, message = send))
+            val events = ViewEvents(
+                toolCalled = { name, arguments, _ -> ask.viewCalled(message.id, name, arguments) },
+                message = send,
+                keepContext = { text -> ask.keepContext(message.threadId, message.id, text) },
+                learner = learner,
+            )
+            MessageItem(learn, locale, server, message, onLink, events)
         }
         if (answering) {
             item(key = "answering") {

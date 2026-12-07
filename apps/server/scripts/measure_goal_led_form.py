@@ -26,13 +26,15 @@ from collections import Counter
 from pathlib import Path
 
 import dspy
-from measure_form_stage import KNOWN_TOOLS, VISITOR, visitor_caller
+from measure_form_stage import KNOWN_TOOLS, VISITOR, calls_of, visitor_caller
 from measure_stage_writing import add_profile_option, model, settings_from
 from wire_record import CALLS, RecordingTransport, read_calls
 
 from app.agent.about_you import learner_with
+from app.agent.app_tools import AppCall
 from app.agent.cards import ChoiceCard, DetailsCard, PathCard
 from app.agent.context import LearnerContext
+from app.agent.details_answer import ANSWER_DETAILS
 from app.agent.memory import InMemoryConversationStore
 from app.agent.reply import SetDetails
 from app.agent.tutor import Tutor, TutorReply
@@ -45,17 +47,23 @@ KNOWN_GOAL = (
     "I wanted to re-learn RUST, I used it a long time ago. I want to build a mini "
     "postgres clone"
 )
-GRADUATE = "Country: Nigeria (NG). Class: Graduate."
+# A form answer: the button's words, and the view's call that carries the answer.
+Answer = tuple[str, list[AppCall]]
+
+
+def form_answer(class_name: str) -> Answer:
+    arguments = {"country": "NG", "className": class_name, "course": ""}
+    return ("Continue", calls_of(ANSWER_DETAILS, arguments))
+
+
+GRADUATE = form_answer("Graduate")
 # (case, the messages of the conversation; the last is the one measured)
-CASES: list[tuple[str, list[str]]] = [
+CASES: list[tuple[str, list[str | Answer]]] = [
     ("goal_form", [GOAL]),
     ("student_form", ["Hi, I'm a university student"]),
     ("goal_answer", [GOAL, GRADUATE]),
     ("known_answer", [KNOWN_GOAL, GRADUATE]),
-    (
-        "subject_answer",
-        ["Help me with mathematics", "Country: Nigeria (NG). Class: JSS 2."],
-    ),
+    ("subject_answer", ["Help me with mathematics", form_answer("JSS 2")]),
     ("known_tap", [GOAL, GRADUATE, "Used to know it, rusty"]),
 ]
 
@@ -95,12 +103,13 @@ def _asks_course(reply: TutorReply) -> bool | None:
     return forms[0].tool_result.structured_content.asks_course if forms else None
 
 
-async def draw(case: str, messages: list[str], lm) -> dict:
+async def draw(case: str, messages: list[str | Answer], lm) -> dict:
     planner = RecordingPlanner()
     tutor = Tutor(InMemoryConversationStore(), planner)
     seen = VISITOR
     started = time.perf_counter()
-    for message in messages:
+    for sent in messages:
+        message, calls = sent if isinstance(sent, tuple) else (sent, None)
         planner.known.clear()
         records: list[dict] = []
         CALLS.set(records)
@@ -110,6 +119,7 @@ async def draw(case: str, messages: list[str], lm) -> dict:
                 "c",
                 message,
                 seen,
+                calls,
                 caller=visitor_caller(),
                 budget=GenerationBudget(None, "measure"),
             ):
@@ -120,7 +130,9 @@ async def draw(case: str, messages: list[str], lm) -> dict:
     choices = [c for c in reply.cards if isinstance(c, ChoiceCard)]
     return {
         "case": case,
-        "message": messages[-1],
+        "message": str(
+            messages[-1][0] if isinstance(messages[-1], tuple) else messages[-1]
+        ),
         "cards": [type(card).__name__ for card in reply.cards],
         "asks_course": _asks_course(reply),
         "choice": choices[0].tool_input if choices else None,

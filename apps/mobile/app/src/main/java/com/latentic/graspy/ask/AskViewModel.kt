@@ -53,7 +53,8 @@ data class TurnState(
 /**
  * The learner's conversations with the tutor, kept per topic as the web keeps them: a thread for each topic,
  * subject or general question, its messages on the phone and on the learner's other devices, the tutor's memory
- * of it on the server. What a view did waits, deduplicated, for the next message, which carries it to the tutor.
+ * of it on the server. What a view did waits, deduplicated, for the next message, which carries it to the tutor;
+ * a failed turn's card answers go again with the next.
  * The conversations are synced while there is a connection, after each message kept, and when Ask is shown.
  */
 class AskViewModel(application: Application, private val ownerId: String) : AndroidViewModel(application) {
@@ -66,7 +67,8 @@ class AskViewModel(application: Application, private val ownerId: String) : Andr
     private val turn = MutableStateFlow(TurnState())
     private val unreadState = MutableStateFlow(Unread())
     private val ids = AtomicLong()
-    private var viewCalls = emptyList<JsonObject>()
+    private val viewCalls = PendingCalls()
+    private val contexts = ModelContexts()
     private var running: Job? = null
 
     /** Null until read from the phone. */
@@ -108,7 +110,7 @@ class AskViewModel(application: Application, private val ownerId: String) : Andr
     fun send(text: String, scope: ThreadScope, context: TurnContext): Boolean {
         val words = text.trim().take(TutorClient.MAX_MESSAGE)
         if (words.isEmpty() || busy) return false
-        val calls = viewCalls.also { viewCalls = emptyList() }
+        val calls = viewCalls.take()
         turn.update { it.copy(busyThreadId = PENDING, streaming = "", activity = null) }
         running = viewModelScope.launch { runTurn(words, scope, calls, context) }
         return true
@@ -118,7 +120,8 @@ class AskViewModel(application: Application, private val ownerId: String) : Andr
         running?.cancel()
     }
 
-    fun viewCalled(name: String, arguments: JsonObject) {
+    /** A call the view of the card [cardId] made, for the next message. */
+    fun viewCalled(cardId: String, name: String, arguments: JsonObject) {
         val call = buildJsonObject {
             put("jsonrpc", "2.0")
             put("id", ids.incrementAndGet())
@@ -128,8 +131,11 @@ class AskViewModel(application: Application, private val ownerId: String) : Andr
                 put("arguments", arguments)
             })
         }
-        if (viewCalls.none { it["params"] == call["params"] }) viewCalls = viewCalls + call
+        viewCalls.called(cardId, call)
     }
+
+    /** A card's ui/update-model-context, sent with the learner's next message in its thread. */
+    fun keepContext(threadId: String, cardId: String, text: String) = contexts.keep(threadId, cardId, text)
 
     fun confirmPlanChange(context: TurnContext) {
         val state = turn.value
@@ -148,8 +154,11 @@ class AskViewModel(application: Application, private val ownerId: String) : Andr
         turn.update { it.copy(busyThreadId = thread.id) }
         try {
             val unanswered = unansweredIn(store.messagesNow(thread.id))
+            val kept = contexts.pending(thread.id)
             store.add(thread.id, MessageKind.LEARNER, text, MessageMetadata(appCalls = calls))
-            val reply = tutor.ask(TutorTurn(text, thread.agentContextId, context.learner, calls, unanswered), streamInto())
+            val sending = callsToSend(calls, unanswered.calls)
+            val reply = tutor.ask(TutorTurn(text, thread.agentContextId, context.learner, sending, unanswered.texts, kept.text), streamInto())
+            contexts.sent(kept)
             store.recordTurn(thread, reply.contextId, text)
             store.add(thread.id, MessageKind.TUTOR, reply.text, MessageMetadata(followUps = reply.followUps, card = reply.cards.firstOrNull()))
             turn.update { it.copy(streaming = "", activity = null) }

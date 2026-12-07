@@ -18,7 +18,6 @@ from .cards import (
     TextContent,
 )
 from .context import LearnerContext
-from .path_answer import fit_to_answer
 from .subject_match import normalise
 from .title import MAX_GOAL, MAX_LEVEL, MAX_TITLE, clean_title
 from .workshop import Workshop
@@ -38,8 +37,6 @@ class Planned:
     paths: list[PlannedPath]
     # The goals that could not be planned, or could not be afforded in the minute.
     failed: list[str]
-    # The goals planned that the card has no room for: the learner's answer must fit a message.
-    left_out: list[str]
 
 
 def planned_path(raw: dict, goal: str) -> PlannedPath | None:
@@ -133,12 +130,7 @@ async def plan_courses(
     )
     planned = [path for path in results if path is not None]
     failed = [g for g, path in zip(affordable, results) if path is None]
-    shown = fit_to_answer(planned)
-    return Planned(
-        shown,
-        [*failed, *goals[len(affordable) :]],
-        [path.goal for path in planned[len(shown) :]],
-    )
+    return Planned(planned, [*failed, *goals[len(affordable) :]])
 
 
 def path_card(paths: list[PlannedPath], goals: list[str]) -> PathCard:

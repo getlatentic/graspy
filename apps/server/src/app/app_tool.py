@@ -23,3 +23,11 @@ class AppTool:
     # What the tutor reads of the call, for a tool a card in a conversation
     # calls.
     told: Callable[[Any], str] | None = None
+    # A card's answer, which the turn checks again and tells the tutor only once it is saved.
+    answers_card: bool = False
+
+
+def tool_error(text: str) -> dict:
+    """MCP's CallToolResult for a call the tool refuses: a tool error the caller can correct, not a
+    protocol error."""
+    return {"content": [{"type": "text", "text": text}], "isError": True}

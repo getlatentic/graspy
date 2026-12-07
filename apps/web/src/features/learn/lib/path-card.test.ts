@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { appCall } from "@/lib/a2a/request-data";
 import type { ChatMessage } from "@/lib/chat-db";
+import fixture from "../../../../../../tests/fixtures/path-answers.json";
+import { ANSWER_PATH } from "./answering-calls";
 import { PATH_UI, pathAnswerOf, replacedPathCards } from "./path-card";
 
 let n = 0;
@@ -26,6 +29,15 @@ const message = (
 });
 const path = () => message("ai", "Here is a path.", PATH_UI);
 const said = (text: string) => message("user", text);
+/** The learner's message from a path card's button, carrying the view's checked answer. */
+const chose = (courses: unknown[], text = "Add to my plan (1)") => {
+  const sent = said(text);
+  sent.metadata = { appCalls: [appCall(ANSWER_PATH, { courses })] };
+  return sent;
+};
+const CHOSEN = [
+  { subject: "Real analysis", steps: [{ title: "Limits", level: "SS 3" }] },
+];
 const replaced = (messages: ChatMessage[]) =>
   messages.filter((m) => replacedPathCards(messages).has(m.id));
 
@@ -55,47 +67,77 @@ const shownPath = (structuredContent: object = COURSES): ChatMessage => {
 };
 
 describe("the learner's answer to a path card", () => {
-  it("is the topics the answer left out, by their course and place", () => {
-    const answer =
-      "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3\n- Series | Undergraduate\nCourse: Chess\n- Openings |";
-
-    expect(pathAnswerOf(answer, shownPath())).toEqual({
-      off: ["0:1", "1:1"],
-    });
+  it("is called the tool the server answers it with", () => {
+    expect(ANSWER_PATH).toBe(fixture.tool);
   });
 
-  it("keeps a last topic that has no level, in the text the host trimmed", () => {
-    const sent = "Add to my plan:\nCourse: Chess\n- Openings | \n- Endgames | ";
+  it.each(fixture.answers)(
+    "is the topics the view's call left out, for $name",
+    ({ paths, off, arguments: args }) => {
+      expect(pathAnswerOf(chose(args.courses), shownPath({ paths }))).toEqual({
+        off,
+      });
+    },
+  );
 
-    expect(pathAnswerOf(sent.trim(), shownPath())).toEqual({
-      off: ["0:0", "0:1", "0:2"],
-    });
+  it("is the last answer the message carries", () => {
+    const sent = chose(CHOSEN);
+    sent.metadata!.appCalls!.push(
+      appCall(ANSWER_PATH, {
+        courses: [
+          { subject: "Chess", steps: [{ title: "Openings", level: "" }] },
+        ],
+      }),
+    );
+
     expect(pathAnswerOf(sent, shownPath())).toEqual({
-      off: ["0:0", "0:1", "0:2"],
+      off: ["0:0", "0:1", "0:2", "1:1"],
     });
   });
 
   it.each([
-    ["words with no course", "Add to my plan: real analysis please"],
-    ["only the head", "Add to my plan:"],
-    ["no head", "Course: Real analysis\n- Limits"],
-    ["nothing", ""],
-    ["a course of no topic of the card", "Add to my plan:\nCourse: Chess"],
+    ["no call", said("Add to my plan (1)")],
+    [
+      "a course of no topic of the card",
+      chose([{ subject: "Chess", steps: [] }]),
+    ],
     [
       "topics the card never offered",
-      "Add to my plan:\nCourse: Cooking\n- Eggs | SS 1",
+      chose([
+        { subject: "Cooking", steps: [{ title: "Eggs", level: "SS 1" }] },
+      ]),
     ],
-  ])("is not read from %s, which is the learner's own words", (_, content) => {
-    expect(pathAnswerOf(content, shownPath())).toBeNull();
+    [
+      "a topic at a level the card did not show",
+      chose([
+        { subject: "Real analysis", steps: [{ title: "Limits", level: "" }] },
+      ]),
+    ],
+    ["courses that are not a list", chose("Chess" as unknown as unknown[])],
+  ])("is not read from a message with %s", (_, sent) => {
+    expect(pathAnswerOf(sent, shownPath())).toBeNull();
+  });
+
+  it("is read from the words of a message kept from before the card answered by a call", () => {
+    expect(
+      pathAnswerOf(
+        said("Add to my plan:\nCourse: Real analysis\n- Limits | SS 3"),
+        shownPath(),
+      ),
+    ).toEqual(pathAnswerOf(chose(CHOSEN), shownPath()));
+  });
+
+  it("is read from the call, not the words, of a message that carries one", () => {
+    const sent = chose(CHOSEN);
+    sent.content = "Add to my plan:\nCourse: Real analysis\n- Sequences | Undergraduate";
+
+    expect(pathAnswerOf(sent, shownPath())).toEqual(
+      pathAnswerOf(chose(CHOSEN), shownPath()),
+    );
   });
 
   it("is not read from a card that lists no courses", () => {
-    expect(
-      pathAnswerOf(
-        "Add to my plan:\nCourse: Chess\n- Openings | ",
-        shownPath({}),
-      ),
-    ).toBeNull();
+    expect(pathAnswerOf(chose(CHOSEN), shownPath({}))).toBeNull();
   });
 });
 
@@ -129,7 +171,7 @@ describe("the path cards of a conversation", () => {
       replaced([
         said("real analysis"),
         answered,
-        said("Add to my plan:\nCourse: Real analysis\n- Limits | SS 3"),
+        chose(CHOSEN),
         message("ai", "Starting with limits."),
         said("and quantum computing"),
         later,
@@ -140,16 +182,23 @@ describe("the path cards of a conversation", () => {
   it("replace an unanswered card even after an answered one came between", () => {
     const [a, b, c] = [path(), path(), path()];
 
+    expect(replaced([said("x"), a, said("more"), b, chose(CHOSEN), c])).toEqual(
+      [a],
+    );
+  });
+
+  it("keep a card a message from before cards answered by a call answered in words", () => {
+    const [a, b] = [path(), path()];
+
     expect(
-      replaced([
-        said("x"),
-        a,
-        said("more"),
-        b,
-        said("Add to my plan:\nCourse: X\n- Y | Z"),
-        c,
-      ]),
-    ).toEqual([a]);
+      replaced([a, said("Add to my plan:\nCourse: X\n- Y | Z"), b]),
+    ).toEqual([]);
+  });
+
+  it("replace a card whose next message only starts like an answer", () => {
+    const [a, b] = [path(), path()];
+
+    expect(replaced([a, said("Add to my plan: more chess"), b])).toEqual([a]);
   });
 
   it("do not count cards of other kinds, or a learner's own message that holds one", () => {

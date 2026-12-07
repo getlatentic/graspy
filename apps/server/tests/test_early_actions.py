@@ -6,7 +6,7 @@ from stand_in import stand_in
 from test_a2a import FakeTutor, agent_app, turn
 from test_about_you import DONE, say
 from test_durable_turn import durable_app
-from test_lesson_start import ADDED, CHOSEN, PLANNED, tutor
+from test_lesson_start import ADD, ADDED, CHOSEN, PLANNED, tutor
 from test_turn_frames import keep
 from workshops import ScriptedMaking, keeping, memory_showing
 
@@ -20,7 +20,7 @@ from app.turns.frames import pending
 from app.turns.relay import SHOWN
 
 
-async def items_of(message, memory=None, unanswered=None):
+async def items_of(message, memory=None, calls=None):
     _, model = stand_in([DONE, say("Starting.")])
     with model:
         return [
@@ -29,14 +29,14 @@ async def items_of(message, memory=None, unanswered=None):
                 "c",
                 message,
                 PLANNED,
-                unanswered=unanswered,
+                calls=calls,
                 caller=Caller("learner-1", keeping(ScriptedMaking("ready"))),
             )
         ]
 
 
 async def test_the_choice_is_reported_before_the_first_word_of_the_answer():
-    items = await items_of(CHOSEN, await memory_showing(ADDED))
+    items = await items_of(ADD, await memory_showing(ADDED), CHOSEN)
 
     assert items[0] == ActionsReady((ADDED,))
     assert any(isinstance(item, AnswerDelta) for item in items)
@@ -48,14 +48,14 @@ async def test_a_message_that_chooses_nothing_reports_nothing():
     assert not any(isinstance(item, ActionsReady) for item in items)
 
 
-async def test_an_answer_typed_by_hand_reports_nothing():
-    items = await items_of(CHOSEN)
+async def test_an_answer_for_a_card_the_chat_never_showed_reports_nothing():
+    items = await items_of(ADD, calls=CHOSEN)
 
     assert not any(isinstance(item, ActionsReady) for item in items)
 
 
 async def test_a_choice_whose_turn_failed_is_reported_again_with_the_next_message():
-    items = await items_of("hello", await memory_showing(ADDED), unanswered=[CHOSEN])
+    items = await items_of("hello", await memory_showing(ADDED), CHOSEN)
 
     assert items[0] == ActionsReady((ADDED,))
 
@@ -95,7 +95,7 @@ async def test_the_frame_of_the_actions_carries_them_between_the_turns_other_fra
 async def test_a_turn_over_a2a_tells_the_app_the_actions_before_the_answer():
     fake = FakeTutor(happenings=[ActionsReady((ADDED,)), AnswerDelta("Thanks")])
 
-    result = await turn(agent_app(fake), CHOSEN)
+    result = await turn(agent_app(fake), ADD)
 
     assert result["ready"] == [actions_wire([ADDED])]
     assert result["states"].index("WORKING") < result["states"].index("ARTIFACT")
@@ -105,7 +105,7 @@ async def test_a_durable_turn_tells_the_app_the_actions_from_the_log(log):
     fake = FakeTutor(happenings=[ActionsReady((ADDED,)), AnswerDelta("Thanks")])
     app, host = durable_app(log, fake)
 
-    result = await turn(app, CHOSEN)
+    result = await turn(app, ADD)
     await host.idle()
 
     assert result["ready"] == [actions_wire([ADDED])]

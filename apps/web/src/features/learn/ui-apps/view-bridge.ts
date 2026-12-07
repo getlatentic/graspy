@@ -8,6 +8,13 @@ import type { TutorCard } from "@/lib/a2a/reply-data";
 import { callOrKeep } from "@/lib/mcp/outbox";
 import { sandboxAddress } from "@/lib/mcp/sandbox";
 import { HOST_INFO, uiView } from "@/lib/mcp/server";
+import {
+  CONTEXTS_PER_WINDOW,
+  contextText,
+  MESSAGES_PER_WINDOW,
+  messageText,
+  RateLimit,
+} from "./view-requests";
 
 export interface ViewHost {
   /** Defaults to the server, kept to send later while it cannot be reached. */
@@ -24,6 +31,8 @@ export interface ViewHost {
   ) => void;
   /** The view's ui/message; false while another turn runs. */
   message: (text: string) => boolean;
+  /** What the view last asked to keep in the tutor's context; empty clears it. */
+  keepContext?: (text: string) => void;
   /** The view's ui/open-link to a place in the app, which the host follows only if it is one it
    * knows: the learner leaves the chat by pressing the view's button, never otherwise. */
   open?: (url: string) => void;
@@ -34,11 +43,14 @@ export const VIEW_MAX_HEIGHT = 2000;
 const TEARDOWN_MS = 500;
 const PROXY_READY = "ui/notifications/sandbox-proxy-ready";
 
-const textOf = (content: { type: string; text?: string }[]) =>
-  content
-    .filter((block) => block.type === "text" && typeof block.text === "string")
-    .map((block) => block.text)
-    .join("\n");
+/** What a view may send the host: text messages, and context as text or structured content. */
+const HOST_CAPABILITIES = {
+  openLinks: {},
+  serverTools: {},
+  logging: {},
+  message: { text: {} },
+  updateModelContext: { text: {}, structuredContent: {} },
+};
 
 /** What the host tells a view about its surroundings; the view's colours follow `theme`. */
 export function hostContextFor(
@@ -71,12 +83,11 @@ export function bridgeTo(
   host: () => ViewHost,
   context: McpUiHostContext,
 ): AppBridge {
-  const bridge = new AppBridge(
-    null,
-    HOST_INFO,
-    { openLinks: {}, serverTools: {}, logging: {} },
-    { hostContext: context },
-  );
+  const bridge = new AppBridge(null, HOST_INFO, HOST_CAPABILITIES, {
+    hostContext: context,
+  });
+  const messages = new RateLimit(MESSAGES_PER_WINDOW);
+  const contexts = new RateLimit(CONTEXTS_PER_WINDOW);
   bridge.oncalltool = async ({ name, arguments: args = {} }) => {
     host().toolCalling?.(name, args);
     const call = host().callTool ?? callOrKeep;
@@ -84,8 +95,15 @@ export function bridgeTo(
     if (!result.isError) host().toolCalled(name, args, result);
     return result;
   };
-  bridge.onmessage = async ({ content }) =>
-    host().message(textOf(content)) ? {} : { isError: true };
+  bridge.onmessage = async ({ content }) => {
+    messages.take();
+    return host().message(messageText(content)) ? {} : { isError: true };
+  };
+  bridge.onupdatemodelcontext = async (params) => {
+    contexts.take();
+    host().keepContext?.(contextText(params));
+    return {};
+  };
   bridge.onopenlink = async ({ url }) => {
     if (/^https?:\/\//.test(url))
       window.open(url, "_blank", "noopener,noreferrer");

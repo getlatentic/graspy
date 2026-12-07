@@ -8,7 +8,7 @@ import {
 import { cn } from "@/shared/cn";
 import { useToolResult, type Shown } from "@/shared/use-tool-result";
 import { fill } from "@/shared/words";
-import { stepKey, MAX_CHANGES } from "./answer-text";
+import { stepKey, MAX_CHANGES } from "./answer";
 import { usePathChoice } from "./use-path-choice";
 
 const BUTTON =

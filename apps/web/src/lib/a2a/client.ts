@@ -157,6 +157,8 @@ export interface TutorTurn {
   appCalls?: AppCallRequest[];
   /** The learner's earlier messages whose turns failed, oldest first. */
   unanswered?: string[];
+  /** What the cards last asked to keep in the tutor's context. */
+  modelContext?: string;
 }
 
 /** The stream is a preview; the resolved reply's text replaces what streamed. */
@@ -241,12 +243,13 @@ function requestOf({
   learner,
   appCalls,
   unanswered,
+  modelContext,
 }: TutorTurn) {
   return {
     message: {
       messageId: crypto.randomUUID(),
       role: ROLE_USER,
-      parts: messageParts(text, { calls: appCalls, unanswered }),
+      parts: messageParts(text, { calls: appCalls, unanswered, modelContext }),
       ...(contextId ? { contextId } : {}),
       ...(learner ? { metadata: { learner } } : {}),
     },

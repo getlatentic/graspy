@@ -1,0 +1,82 @@
+{
+  "tool": "answer_details",
+  "answers": [
+    {
+      "arguments": {
+        "country": "NG",
+        "className": "SS 3",
+        "course": ""
+      },
+      "answered": {
+        "country": "NG",
+        "className": "SS 3",
+        "course": ""
+      }
+    },
+    {
+      "arguments": {
+        "country": "SK",
+        "className": "Grade 7",
+        "course": ""
+      },
+      "answered": {
+        "country": "SK",
+        "className": "Grade 7",
+        "course": ""
+      }
+    },
+    {
+      "arguments": {
+        "country": "NG",
+        "className": "Undergraduate",
+        "course": "Law"
+      },
+      "answered": {
+        "country": "NG",
+        "className": "Undergraduate",
+        "course": "Law"
+      }
+    },
+    {
+      "arguments": {
+        "country": "GB",
+        "className": "Graduate",
+        "course": "Bachelor of Science in Electrical and Electronic Engineering"
+      },
+      "answered": {
+        "country": "GB",
+        "className": "Graduate",
+        "course": "Bachelor of Science in Electrical and Electronic Engineering"
+      }
+    },
+    {
+      "arguments": {
+        "country": "NG",
+        "className": "Undergraduate",
+        "course": ""
+      },
+      "answered": {
+        "country": "NG",
+        "className": "Undergraduate",
+        "course": ""
+      }
+    }
+  ],
+  "refused": [
+    {
+      "country": "ZZ",
+      "className": "SS 3",
+      "course": ""
+    },
+    {
+      "country": "NG",
+      "className": "Grade 7",
+      "course": ""
+    },
+    {
+      "country": "NG",
+      "className": "Undergraduate",
+      "course": "???"
+    }
+  ]
+}

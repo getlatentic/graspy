@@ -1,37 +1,26 @@
+import type { ChatMessage } from "@/lib/chat-db";
+import { ANSWER_DETAILS, lastAnswerOf } from "./answering-calls";
 import type { AnsweredMeta } from "./answers-to";
 
 /** The card that asks the learner their country and class. */
 export const DETAILS_UI = "ui://graspy/details";
 
-/** What the learner chose on the About you form. `code` finds the country on the card. */
-export type FormAnswer = {
-  country: string;
-  code: string;
-  className: string;
-  course: string;
-};
+const isText = (value: unknown): value is string => typeof value === "string";
 
-/** The form's answer as the server reads it back (agent/app_written.py ANSWER), whatever the
- * learner's language: "Country: Nigeria (NG). Class: SS 3." and, after school, "... Class:
- * Undergraduate. Course: Law." */
-const ANSWER =
-  /^Country: (?<country>.+?) \((?<code>[A-Z]{2})\)\. Class: (?<className>.+?)(?:\. Course: (?<course>.+))?\.$/;
-
-/** What an answer of the form says, or null for any other message. */
-export function formAnswerOf(content: string): FormAnswer | null {
-  const found = ANSWER.exec(content.trim())?.groups;
-  if (!found) return null;
-  return {
-    country: found.country,
-    code: found.code,
-    className: found.className,
-    course: found.course ?? "",
-  };
+/** The form's answer as its view shows it once answered, read from the call the learner's message
+ * carries: the country by its code. Null for a message that carries no answer of the form. */
+export function formAnswerOf(message: ChatMessage): AnsweredMeta | null {
+  const answer = lastAnswerOf(message, ANSWER_DETAILS);
+  if (!answer) return null;
+  const { country, className, course = "" } = answer;
+  if (
+    !isText(country) ||
+    country.length !== 2 ||
+    !isText(className) ||
+    className === "" ||
+    !isText(course)
+  ) {
+    return null;
+  }
+  return { country: country.toUpperCase(), className, course };
 }
-
-/** The choice as the form's view reads it from the result's `_meta`: the country by its code. */
-export const formAnswerMeta = ({
-  code,
-  className,
-  course,
-}: FormAnswer): AnsweredMeta => ({ country: code, className, course });
