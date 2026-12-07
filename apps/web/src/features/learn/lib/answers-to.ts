@@ -3,10 +3,10 @@ import type { ChatMessage } from "@/lib/chat-db";
 /** What a view is told of the choice made on its card, in the result's `_meta.answered`. */
 export type AnsweredMeta = Record<string, string | string[]>;
 
-/** What a card of one kind makes of the learner's message that follows it: the choice, or null when
- * the message is not that card's answer. */
+/** What a card of one kind makes of the learner's message that follows it, by its words or the
+ * calls it carries: the choice, or null when the message is not that card's answer. */
 export type CardReader = (
-  content: string,
+  message: ChatMessage,
   card: ChatMessage,
 ) => AnsweredMeta | null;
 
@@ -33,7 +33,7 @@ export function cardAnswers(
     if (message.sender === "user") {
       for (const card of open) {
         const read = readers[card.metadata?.card?.resourceUri ?? ""];
-        const answer = read?.(message.content, card);
+        const answer = read?.(message, card);
         if (!answer) continue;
         answered.set(card.id, answer);
         answerIds.add(message.id);

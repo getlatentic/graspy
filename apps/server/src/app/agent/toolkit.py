@@ -10,7 +10,6 @@ from dataclasses import dataclass, field, replace
 
 from ..learner.record import Where
 from .about_you import ask_about_you_tool
-from .app_written import is_form_answer, is_path_answer
 from .cards import (
     ASKING,
     CHOICE_UI,
@@ -86,17 +85,11 @@ class Turn:
     # The language the learner asks for in this turn, which what is written for them follows.
     language: LanguageNow = field(default_factory=LanguageNow)
 
-    def typed_messages(self) -> tuple[str, ...]:
-        """What the learner typed in this conversation, one message each: never the tutor's side,
-        and not what a card wrote for them."""
-        written = (*self.earlier_messages, self.message)
-        return tuple(m for m in written if not (is_form_answer(m) or is_path_answer(m)))
-
-    def answered_messages(self) -> tuple[str, ...]:
-        """What the learner typed and what they answered on the form, which is what a save of
-        their details is held against."""
-        written = (*self.earlier_messages, self.message)
-        return tuple(m for m in written if not is_path_answer(m))
+    def learner_messages(self) -> tuple[str, ...]:
+        """What the learner said in this conversation, one message each: never the tutor's side. A
+        card's answer reaches the turn as the view's call, so its message is only the words of the
+        button the learner pressed."""
+        return (*self.earlier_messages, self.message)
 
     def where(self) -> Where:
         return Where(
@@ -165,7 +158,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "ask_about_you",
         lambda turn: ask_about_you_tool(
-            turn.context, turn.typed_messages(), turn.language
+            turn.context, turn.learner_messages(), turn.language
         ),
         ui=DETAILS_UI,
         listed=False,
@@ -182,7 +175,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "set_details",
         lambda turn: set_details_tool(
-            turn.context, turn.answered_messages(), turn.form_shown
+            turn.context, turn.learner_messages(), turn.form_shown
         ),
         settles_details=True,
     ),

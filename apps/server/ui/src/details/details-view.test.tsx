@@ -14,11 +14,30 @@ type Created = {
   onhostcontextchanged?: (changed: object) => void;
   getHostContext: () => object;
   sendMessage: ReturnType<typeof vi.fn>;
+  callServerTool: ReturnType<typeof vi.fn>;
 };
 const app: Created = {
   getHostContext: () => ({ theme: "light", locale: "en" }),
   sendMessage: vi.fn(),
+  callServerTool: vi.fn(),
 };
+
+/** The server as it answers a form it accepts: the answer as the form shows it, the language by
+ * its code (agent/details_answer.py). */
+const accepted = async ({
+  arguments: { language, startedOn: _, ...answer },
+}: {
+  arguments: Record<string, unknown> & { language?: { code: string } };
+}) => ({
+  content: [{ type: "text", text: "They answered the About you form." }],
+  structuredContent: {
+    ...answer,
+    ...(language ? { language: language.code } : {}),
+  },
+});
+
+/** What the form sent the server, as the tool's arguments. */
+const sent = () => app.callServerTool.mock.calls[0][0].arguments;
 vi.mock("@modelcontextprotocol/ext-apps/react", () => ({
   useApp: ({ onAppCreated }: { onAppCreated: (created: Created) => void }) => {
     onAppCreated(app);
@@ -83,6 +102,7 @@ const cont = () =>
 beforeEach(() => {
   localStorage.clear();
   app.sendMessage = vi.fn().mockResolvedValue({});
+  app.callServerTool = vi.fn(accepted);
 });
 afterEach(cleanup);
 
@@ -181,9 +201,7 @@ describe("the About you form", () => {
     await act(async () => {
       fireEvent.click(cont());
     });
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Nigeria (NG). Class: JSS 2.",
-    );
+    expect(sent()).toEqual({ country: "NG", className: "JSS 2", course: "" });
   });
 
   it("lets the learner change a class it started on", () => {
@@ -204,9 +222,7 @@ describe("the About you form", () => {
     await act(async () => {
       fireEvent.click(cont());
     });
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Slovakia (SK). Class: Grade 7.",
-    );
+    expect(sent()).toEqual({ country: "SK", className: "Grade 7", course: "" });
   });
 
   it("starts on no class when the country it was given is not one the form lists", () => {
@@ -239,11 +255,13 @@ describe("the About you form", () => {
       fireEvent.click(cont());
     });
 
+    expect(app.callServerTool).toHaveBeenCalledWith({
+      name: "answer_details",
+      arguments: { country: "SK", className: "Grade 7", course: "" },
+    });
     expect(app.sendMessage).toHaveBeenCalledWith({
       role: "user",
-      content: [
-        { type: "text", text: "Country: Slovakia (SK). Class: Grade 7." },
-      ],
+      content: [{ type: "text", text: "Continue" }],
     });
   });
 
@@ -256,9 +274,7 @@ describe("the About you form", () => {
       fireEvent.click(cont());
     });
 
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Nigeria (NG). Class: JSS 2.",
-    );
+    expect(sent()).toEqual({ country: "NG", className: "JSS 2", course: "" });
   });
 
   it("asks for a course only after Undergraduate or Graduate, and sends it", async () => {
@@ -275,9 +291,11 @@ describe("the About you form", () => {
       fireEvent.click(cont());
     });
 
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Slovakia (SK). Class: Undergraduate. Course: Civil engineering.",
-    );
+    expect(sent()).toEqual({
+      country: "SK",
+      className: "Undergraduate",
+      course: "Civil engineering",
+    });
 
     cleanup();
     open();
@@ -364,6 +382,43 @@ describe("the About you form", () => {
     expect(country().disabled).toBe(false);
   });
 
+  it.each([
+    ["refuses the answer", { isError: true, content: [] }],
+    ["answers with nothing to show", { content: [] }],
+  ])(
+    "sends no message when the server %s, and can be pressed again",
+    async (_, refusal) => {
+      app.callServerTool = vi.fn().mockResolvedValue(refusal);
+      open();
+      choose("Grade 7");
+
+      await act(async () => {
+        fireEvent.click(cont());
+      });
+
+      expect(app.sendMessage).not.toHaveBeenCalled();
+      expect(screen.getByRole("status").textContent).toContain("Not now");
+      expect(cont().disabled).toBe(false);
+    },
+  );
+
+  it("shows the answer as the server checked it once answered", async () => {
+    app.callServerTool = vi.fn().mockResolvedValue({
+      content: [],
+      structuredContent: { country: "SK", className: "Grade 1", course: "" },
+    });
+    open();
+    choose("Grade 7");
+
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(pressed("Grade 1")).toBe("true");
+    expect(pressed("Grade 7")).toBe("false");
+  });
+
   it("shows the catalogue's name of a country, whatever the runtime would call it", async () => {
     open();
     fireEvent.change(country(), { target: { value: "CZ" } });
@@ -373,9 +428,7 @@ describe("the About you form", () => {
       fireEvent.click(cont());
     });
 
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Czechia (CZ). Class: Grade 7.",
-    );
+    expect(sent()).toEqual({ country: "CZ", className: "Grade 7", course: "" });
   });
 
   it("opens again for another try when it was closed while the message was being sent", async () => {
@@ -465,9 +518,11 @@ describe("the About you form", () => {
       fireEvent.click(cont());
     });
 
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Slovakia (SK). Class: Graduate. Course: Bachelor of Science in Electrical and Electronic Engineering.",
-    );
+    expect(sent()).toEqual({
+      country: "SK",
+      className: "Graduate",
+      course: "Bachelor of Science in Electrical and Electronic Engineering",
+    });
   });
 
   it("limits a course to twelve words and normalises lookalike letters", () => {
@@ -758,9 +813,7 @@ describe("the form narrowed to the stage the learner named", () => {
       fireEvent.click(cont());
     });
 
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Nigeria (NG). Class: JSS 2.",
-    );
+    expect(sent()).toEqual({ country: "NG", className: "JSS 2", course: "" });
   });
 
   it("has no control once the form is answered", () => {

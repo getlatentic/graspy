@@ -12,7 +12,6 @@ from ..config.languages import (
     cleaned_language,
     known_language_named,
     language_key,
-    lesson_language_named,
     lesson_language_or_default,
     same_language,
 )
@@ -57,31 +56,19 @@ class Confirmed:
     changed: bool
 
 
-def _shown(code: str, context: LearnerContext) -> LessonLanguage | None:
-    """A language the form could have shown that lessons cannot be asked in: one the app knows, or
-    one of the learner's own plan or chat."""
-    known = known_language_named(code)
-    if known:
-        return known
-    for name in (context.form_language, context.language, context.plan_language):
-        if name and same_language(code, name):
-            return _language_named(name)
-    return None
-
-
 def confirmed_language(
-    code: str, was: str | None, context: LearnerContext
+    chosen: LanguageOption, started_on: str | None
 ) -> Confirmed | None:
-    """The language an answer's code stands for, and whether the learner changed it from `was`, the
-    language the form started on (absent when they left it). A language lessons cannot be asked in
-    is a choice only when the form showed it: left alone, or the learner's saved one picked back."""
-    changed = was is not None and not same_language(code, was)
-    named = lesson_language_named(code)
-    if named:
-        return Confirmed(named, changed)
-    own = _own(context)
-    shown = own if own and same_language(code, own.code) else None
-    if changed:
-        return Confirmed(shown, True) if shown else None
-    shown = shown or _shown(code, context)
-    return Confirmed(shown, False) if shown else None
+    """The language a form's answer confirms, by its code, and whether the learner changed it from
+    `started_on`, the code the card started on (absent from a card that offered none). A language
+    the app knows is the app's, whatever name came with it. Any other is one the card showed from
+    the learner's own plan or device, kept under its own name when its code is the one the app files
+    that name under; None for a code and name that disagree."""
+    changed = started_on is not None and not same_language(chosen.code, started_on)
+    known = known_language_named(chosen.code)
+    if known:
+        return Confirmed(known, changed)
+    name = cleaned_language(chosen.name)
+    if name is None or language_key(name) != chosen.code:
+        return None
+    return Confirmed(LessonLanguage(chosen.code, name), changed)

@@ -3,7 +3,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import type { PathAnswer, PathChoice } from "@/lib/content";
 import { readViewState, writeViewState } from "@/shared/view-state";
 import { fill, type Words } from "@/shared/words";
-import { answerText, stepKey, MAX_CHANGES } from "./answer-text";
+import { ANSWER_PATH, answerArguments, stepKey, MAX_CHANGES } from "./answer";
 
 interface Kept {
   /** The topics the learner left out, by `stepKey`: all are in until they say otherwise. */
@@ -20,11 +20,33 @@ const isKept = (value: unknown): value is Kept => {
   );
 };
 
+/** The learner's words as their next message; false when the host did not take it. */
+async function say(app: App, text: string): Promise<boolean> {
+  const { isError } = await app.sendMessage({
+    role: "user",
+    content: [{ type: "text", text }],
+  });
+  return !isError;
+}
+
+/** The answer: the server checks the topics kept, then the button's words go to the chat as the
+ * learner's message, which carries the answer to the turn that adds them. */
+async function answer(
+  app: App,
+  args: Record<string, unknown>,
+  label: string,
+): Promise<boolean> {
+  const checked = await app.callServerTool({
+    name: ANSWER_PATH,
+    arguments: args,
+  });
+  return !checked.isError && (await say(app, label));
+}
+
 /** The learner's choice among a path's topics. Nothing leaves the card until they answer: the
- * answer, or what they say is missing, goes to the chat once as their next message, and the card
- * is kept as answered only once the host has taken it. The host also says what was sent when the
- * conversation holds the answer, which wins over what this view kept: it survives a view that kept
- * nothing. */
+ * answer, or what they say is missing, is sent once, and the card is kept as answered only once
+ * the server and the host have taken it. The host also says what was sent when the conversation
+ * holds the answer, which wins over what this view kept: it survives a view that kept nothing. */
 export function usePathChoice(
   app: App,
   viewUUID: string,
@@ -69,20 +91,17 @@ export function usePathChoice(
     });
   };
 
-  /** `answer` keeps the card as answered; what the learner says is missing does not, so that
+  /** `answers` keeps the card as answered; what the learner says is missing does not, so that
    * the card is still theirs to use if no new one comes of it. */
-  const send = async (text: string, answer: boolean) => {
+  const send = async (deliver: () => Promise<boolean>, answers: boolean) => {
     if (sending.current || locked) return;
     sending.current = true;
     setPending(true);
     try {
-      const { isError } = await app.sendMessage({
-        role: "user",
-        content: [{ type: "text", text }],
-      });
-      setRefused(Boolean(isError));
-      if (!isError && answer) keep({ ...kept, sent: true });
-      if (!isError && !answer) {
+      const taken = await deliver();
+      setRefused(!taken);
+      if (taken && answers) keep({ ...kept, sent: true });
+      if (taken && !answers) {
         setNote("");
         setSaying(false);
       }
@@ -108,7 +127,16 @@ export function usePathChoice(
     toggle,
     write: (text: string) => setNote(text.slice(0, MAX_CHANGES)),
     openNote: () => setSaying(true),
-    add: () => send(answerText(choice.paths, off), true),
-    say: () => send(fill(words.ask, { text: said }), false),
+    add: () =>
+      send(
+        () =>
+          answer(
+            app,
+            answerArguments(choice.paths, off),
+            fill(words.add, { count: String(chosen) }),
+          ),
+        true,
+      ),
+    say: () => send(() => say(app, fill(words.ask, { text: said })), false),
   };
 }

@@ -88,6 +88,15 @@ describe("the server's reply contract", () => {
     ]);
   });
 
+  it("sends what the cards keep in the tutor's context in the shape the server reads", () => {
+    const { modelContext } = contract.request;
+    expect(messageParts("Next", { modelContext })).toEqual([
+      { content: { $case: "text", value: "Next" } },
+      { content: { $case: "data", value: { modelContext } } },
+    ]);
+    expect(messageParts("Next", { modelContext: "" })).toHaveLength(1);
+  });
+
   it.each([
     ["a resource that is not ui://", { resourceUri: "https://elsewhere/app" }],
     ["no tool", { toolName: undefined }],

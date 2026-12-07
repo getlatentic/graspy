@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from .agent.memory import ConversationStore
 from .domains.subjects.kept import InMemoryKeptSubjects, KeptSubjects
@@ -35,6 +37,8 @@ class Caller:
 
     learner: str | None
     keeping: Keeping
+    # What the app sent beside a tool call (MCP's `_meta`), as it sends it beside a turn: unchecked.
+    sent: Mapping[str, Any] = field(default_factory=dict)
 
     async def record(self) -> LearnerRecord:
         if not self.learner:

@@ -3,6 +3,7 @@ package com.latentic.graspy.mcp
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -15,6 +16,11 @@ import org.junit.Test
 
 /** The host's side of MCP Apps, message by message, as the web's AppBridge answers them. */
 class ViewSessionTest {
+    private companion object {
+        const val INVALID_REQUEST = -32600
+        const val INVALID_PARAMS = -32602
+    }
+
     private val card = ViewCard(
         resourceUri = "ui://graspy/practice",
         toolName = "give_practice",
@@ -45,7 +51,9 @@ class ViewSessionTest {
         assertEquals(7, sent.single()["id"]!!.jsonPrimitive.int)
         assertEquals(ViewSession.LATEST_VERSION, result.text("protocolVersion"))
         assertEquals("graspy", result["hostInfo"]!!.jsonObject.text("name"))
-        assertEquals(setOf("openLinks", "serverTools", "logging"), result["hostCapabilities"]!!.jsonObject.keys)
+        val capabilities = result["hostCapabilities"]!!.jsonObject
+        assertEquals(setOf("openLinks", "serverTools", "logging", "message", "updateModelContext"), capabilities.keys)
+        assertEquals(setOf("text", "structuredContent"), capabilities["updateModelContext"]!!.jsonObject.keys)
         val context = result["hostContext"]!!.jsonObject
         assertEquals("yo", context.text("locale"))
         assertEquals("inline", context.text("displayMode"))
@@ -126,14 +134,44 @@ class ViewSessionTest {
 
     @Test
     fun `a view's message is the screen's to take or refuse`() = runBlocking {
-        val content = kotlinx.serialization.json.buildJsonArray {
-            add(buildJsonObject { put("type", "text"); put("text", "Explain it again") })
-        }
         host.takesMessages = false
-        session.receive(request(9, ViewSession.MESSAGE, buildJsonObject { put("role", "user"); put("content", content) }))
+        session.receive(request(9, ViewSession.MESSAGE, says("  Explain it again ")))
 
         assertEquals(listOf("Explain it again"), host.messages)
         assertEquals(JsonPrimitive(true), sent.single()["result"]!!.jsonObject["isError"])
+    }
+
+    @Test
+    fun `a message with no text, too much, or more than text is refused before the screen hears it`() = runBlocking {
+        val image = buildJsonArray { add(buildJsonObject { put("type", "image"); put("data", "x") }) }
+        session.receive(request(1, ViewSession.MESSAGE, says(" ")))
+        session.receive(request(2, ViewSession.MESSAGE, says("x".repeat(MAX_VIEW_MESSAGE + 1))))
+        session.receive(request(3, ViewSession.MESSAGE, buildJsonObject { put("role", "user"); put("content", image) }))
+
+        assertTrue(host.messages.isEmpty())
+        assertEquals(List(3) { INVALID_PARAMS }, sent.map { it.errorCode() })
+    }
+
+    @Test
+    fun `a view sends at most five messages in a window`() = runBlocking {
+        repeat(MESSAGES_PER_WINDOW + 1) { session.receive(request(it, ViewSession.MESSAGE, says("again"))) }
+
+        assertEquals(MESSAGES_PER_WINDOW, host.messages.size)
+        assertEquals(INVALID_REQUEST, sent.last().errorCode())
+    }
+
+    @Test
+    fun `a view's context is kept for the screen, text then structured content, and refused past the cap`() = runBlocking {
+        val update = buildJsonObject {
+            put("content", buildJsonArray { add(buildJsonObject { put("type", "text"); put("text", "On question 2") }) })
+            put("structuredContent", buildJsonObject { put("question", 2) })
+        }
+        session.receive(request(1, ViewSession.UPDATE_MODEL_CONTEXT, update))
+        session.receive(request(2, ViewSession.UPDATE_MODEL_CONTEXT, says("x".repeat(MAX_CONTEXT + 1))))
+
+        assertEquals(listOf("On question 2\n{\"question\":2}"), host.contexts)
+        assertEquals(JsonObject(emptyMap()), sent[0]["result"])
+        assertEquals(INVALID_PARAMS, sent[1].errorCode())
     }
 
     private class RecordingHost : ViewHost {
@@ -142,6 +180,7 @@ class ViewSessionTest {
         val links = mutableListOf<String>()
         val heights = mutableListOf<Int>()
         val messages = mutableListOf<String>()
+        val contexts = mutableListOf<String>()
         var shown = false
         var drawn = false
         var takesMessages = true
@@ -159,6 +198,10 @@ class ViewSessionTest {
         override fun message(text: String): Boolean {
             messages += text
             return takesMessages
+        }
+
+        override fun keepContext(text: String) {
+            contexts += text
         }
 
         override fun openLink(url: String) {
@@ -196,6 +239,13 @@ class ViewSessionTest {
     }
 
     private fun JsonObject.method() = text("method")
+
+    private fun JsonObject.errorCode() = this["error"]!!.jsonObject["code"]!!.jsonPrimitive.int
+
+    private fun says(text: String) = buildJsonObject {
+        put("role", "user")
+        put("content", buildJsonArray { add(buildJsonObject { put("type", "text"); put("text", text) }) })
+    }
 
     private fun JsonObject.params() = this["params"]!!.jsonObject
 

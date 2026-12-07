@@ -11,7 +11,6 @@ from collections.abc import Awaitable, Callable
 from ..education.route import ClassAsk
 from ..education.stage import AFTER_SCHOOL_PREFIXES
 from ..learner.route import learns_by_voice
-from .app_written import is_form_answer
 from .cards import (
     ResultMeta,
     SubjectPick,
@@ -94,9 +93,9 @@ async def _refused_for(
 
 
 def _refused_for_message(context: LearnerContext, message: str) -> dict | None:
-    """A question about what there is to learn is always answered with the card; an answer on the
-    form is no goal. Otherwise a message that names a goal, or a card already shown, has none."""
-    if is_form_answer(message) or asks_what_to_learn(message):
+    """A question about what there is to learn is always answered with the card. Otherwise a message
+    that names a goal, or a card already shown, has none."""
+    if asks_what_to_learn(message):
         return None
     if names_a_goal(message):
         return refusal(NAMED_GOAL)

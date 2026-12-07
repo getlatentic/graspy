@@ -7,21 +7,14 @@ import pytest
 from workshops import FakePlanner, Limited, paths_shown, workshop
 
 from app.agent import path_card
-from app.agent.cards import PATH_DESCRIPTION, PathCard, PathStep, PlannedPath
+from app.agent.cards import PATH_DESCRIPTION, PathCard
 from app.agent.context import LearnerContext, SubjectRef
 from app.agent.courses import earlier_path_in
-from app.agent.path_answer import (
-    ANSWER_CHARS,
-    HEAD,
-    answer_size,
-    fit_to_answer,
-)
 from app.agent.path_card import planned_path
 from app.agent.title import MAX_GOAL, MAX_LEVEL, MAX_TITLE
 from app.agent.toolkit import Turn, TurnOutputs, tools_for
 from app.agent.workshop import GenerationBudget
 from app.domains.path.service import MAX_STEPS
-from app.turns.job import MAX_MESSAGE_CHARS
 
 PLANNED = LearnerContext(
     planId="plan-1",
@@ -299,61 +292,14 @@ def test_a_card_for_a_path_is_a_question_alone_in_its_turn():
     assert PathCard in ASKING
 
 
-def longest(subject: str) -> PlannedPath:
-    steps = [PathStep(title="t" * MAX_TITLE, level="l" * MAX_LEVEL)] * MAX_STEPS
-    return PlannedPath(subject=subject, goal=subject, steps=steps)
-
-
-def test_the_answer_for_a_card_always_fits_a_message():
-    assert ANSWER_CHARS <= MAX_MESSAGE_CHARS
-    assert answer_size([longest("s" * MAX_GOAL)]) <= ANSWER_CHARS
-
-
-def test_the_size_of_an_answer_is_at_least_what_the_card_writes():
-    path = PlannedPath(
-        subject="Chess",
-        goal="Chess",
-        steps=[PathStep(title="Openings", level="SS 1")],
-    )
-    written = f"{HEAD}\nCourse: Chess\n- Openings | SS 1"
-
-    assert len(written) <= answer_size([path]) <= len(written) + 3
-
-
-def test_courses_whose_answer_would_not_fit_a_message_are_left_for_later():
-    paths = [longest(f"Course {n}") for n in range(5)]
-
-    shown = fit_to_answer(paths)
-
-    assert shown == paths[:1]
-
-
-def test_courses_of_an_ordinary_size_are_all_shown():
-    ordinary = PlannedPath(
-        subject="Quantum computing",
-        goal="Quantum computing",
-        steps=[
-            PathStep(title=f"A topic of the path {n}", level="Undergraduate")
-            for n in range(8)
-        ],
-    )
-
-    assert fit_to_answer([ordinary] * 3) == [ordinary] * 3
-
-
-def test_one_course_is_always_shown_whatever_its_size():
-    assert fit_to_answer([longest("a")]) == [longest("a")]
-    assert fit_to_answer([]) == []
-
-
-async def test_the_courses_the_card_has_no_room_for_are_said_and_not_shown():
+async def test_every_course_planned_is_shown_however_long_its_topics():
     class Wordy(FakePlanner):
         async def plan_path(self, country, language, grade_level, goal, revision=None):
             return {
                 "subject": goal,
                 "steps": [
-                    {"title": f"{goal} {n} " + "w" * 60, "level": "l" * 30}
-                    for n in range(12)
+                    {"title": f"{goal} {n} " + "w" * MAX_TITLE, "level": "l" * 30}
+                    for n in range(MAX_STEPS)
                 ],
             }
 
@@ -361,8 +307,5 @@ async def test_the_courses_the_card_has_no_room_for_are_said_and_not_shown():
     told, outputs = await propose(Wordy(), goals=goals)
 
     [card] = paths_shown(outputs)
-    shown = card.tool_result.structured_content.paths
-    assert 1 <= len(shown) < 5
-    assert "not_offered_yet" in told
-    assert goals[len(shown) - 1] not in told["not_offered_yet"]
-    assert goals[len(shown)] in told["not_offered_yet"]
+    assert [p.goal for p in card.tool_result.structured_content.paths] == goals
+    assert "not_offered_yet" not in told

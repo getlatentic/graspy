@@ -17,7 +17,7 @@ import {
   type ThreadScope,
 } from "@/lib/chat-db";
 import type { MessageStore } from "./message-store";
-import { isPathAnswerText } from "./path-card";
+import { ANSWER_PATH, answeringCallsOf, callsToSend } from "./answering-calls";
 import { PlanChanges, PlanChangeUnconfirmed } from "./plan-changes";
 import type { Translate } from "@/lib/i18n-context";
 
@@ -35,6 +35,8 @@ interface TurnRequest {
   scope: ThreadScope;
   t: Translate;
   calls?: AppCallRequest[];
+  /** What the cards last asked to keep in the tutor's context (ui/update-model-context). */
+  modelContext?: string;
   /** A question already in the conversation that the tutor never read, asked again as it is. */
   retryOf?: ChatMessage;
 }
@@ -63,11 +65,12 @@ interface TurnEvents {
   onReconnecting?: (reconnecting: boolean) => void;
 }
 
+/** Runs one turn; true once the tutor's reply is kept, false for a turn that failed or stopped. */
 export async function runTurn(
   request: TurnRequest,
   deps: TurnDeps,
   events: TurnEvents,
-): Promise<void> {
+): Promise<boolean> {
   let shown: StreamingMessage | null = null;
   let asked: ChatMessage | undefined = request.retryOf;
   try {
@@ -81,7 +84,11 @@ export async function runTurn(
     );
     asked ??= await deps.store.addMessage(questionOf(thread.id, request));
     const reply = await askTutor(
-      { ...request, unanswered },
+      {
+        ...request,
+        unanswered: unanswered.texts,
+        calls: callsToSend(request.calls ?? [], unanswered.calls),
+      },
       thread,
       deps,
       events,
@@ -99,38 +106,72 @@ export async function runTurn(
       ...(reply.stopped ? { stopped: true } : {}),
     });
     await changes.carryOut(reply.actions);
+    return true;
   } catch (error) {
     await failed(error, { shown, asked }, deps.store, request.t);
+    return false;
   } finally {
     shown?.dispose();
   }
 }
 
-/** Questions whose turns failed, so the tutor never read them. A note the app wrote is not an
- * answer: it can come before the tutor's reply. A path the learner chose that the app has already
- * added, as its note says, is not asked again. */
-function unansweredIn(
+interface Unanswered {
+  texts: string[];
+  /** The cards' answers those messages carried: the server saves an answer only with a reply, so
+   * the next message carries them again, before its own, which are the later answers. */
+  calls: AppCallRequest[];
+}
+
+const isReply = (message: ChatMessage) =>
+  message.sender === "ai" &&
+  message.type !== "error" &&
+  message.type !== "complete";
+
+/** A reply the turn completed: one that stopped or failed part way was streaming when it ended. */
+const isCompletedReply = (message: ChatMessage) =>
+  isReply(message) && !message.metadata?.stopped;
+
+/** What the tutor never read or never finished answering, after the last reply of the right kind:
+ * a question is read once any reply follows it, an answer is saved only once a reply completes.
+ * A note the app wrote is no reply: it can come before the tutor's. A path the learner chose that
+ * the app has already added, as a note after it says, is not sent again, nor its words; the
+ * message's other answers are. */
+export function unansweredIn(
   messages: readonly ChatMessage[],
   asking?: ChatMessage,
-): string[] {
-  const answered = messages.findLastIndex(
-    (message) =>
-      message.sender === "ai" &&
-      message.type !== "error" &&
-      message.type !== "complete",
+): Unanswered {
+  const learnersAfter = (isAnswer: (message: ChatMessage) => boolean) => {
+    const since = messages.slice(messages.findLastIndex(isAnswer) + 1);
+    return since.flatMap((message, index) =>
+      message.sender === "user" && message.id !== asking?.id
+        ? [{ message, added: pathAdded(since, index) }]
+        : [],
+    );
+  };
+  return {
+    texts: learnersAfter(isReply)
+      .filter(({ added }) => !added)
+      .map(({ message }) => message.content),
+    calls: learnersAfter(isCompletedReply).flatMap(({ message, added }) =>
+      answeringCallsOf(message).filter(
+        (call) => !(added && call.params.name === ANSWER_PATH),
+      ),
+    ),
+  };
+}
+
+/** Whether the learner's message at `index` chose a path and the app noted it added, before their
+ * next message. */
+function pathAdded(since: readonly ChatMessage[], index: number): boolean {
+  if (
+    !answeringCallsOf(since[index]).some((c) => c.params.name === ANSWER_PATH)
+  )
+    return false;
+  const rest = since.slice(index + 1);
+  const next = rest.findIndex((message) => message.sender === "user");
+  return (next < 0 ? rest : rest.slice(0, next)).some(
+    (message) => message.type === "complete",
   );
-  const since = messages.slice(answered + 1);
-  return since
-    .filter(
-      (message, index) =>
-        message.sender === "user" &&
-        message.id !== asking?.id &&
-        !(
-          isPathAnswerText(message.content) &&
-          since[index + 1]?.type === "complete"
-        ),
-    )
-    .map((message) => message.content);
 }
 
 function questionOf(threadId: string, request: TurnRequest): NewChatMessage {
@@ -159,6 +200,7 @@ async function askTutor(
       learner: await deps.learnerFor(request.scope),
       appCalls: request.calls,
       unanswered: request.unanswered,
+      modelContext: request.modelContext,
     },
     {
       signal: events.signal,
@@ -187,7 +229,8 @@ async function failed(
     return;
   }
   console.error("Tutor response failed:", error);
-  await shown?.finish(null, {});
+  // What streamed before the failure is kept as stopped: it is not a reply the turn completed.
+  await shown?.finish(null, { stopped: true });
   if (!shown) return;
   await store.addMessage(
     {

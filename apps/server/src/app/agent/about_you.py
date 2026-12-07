@@ -10,7 +10,7 @@ from functools import cache
 from ..education.catalogue import countries, country_name, of_country
 from ..education.route import descriptor
 from ..education.stage import FormStage
-from .app_written import ANSWER
+from .app_tools import AppCall
 from .cards import (
     FORM_DESCRIPTION,
     AboutYou,
@@ -26,15 +26,14 @@ from .details import (
     DETAILS_KEPT,
     NOTHING_NAMED,
     Named,
-    class_named,
     classes_of,
-    clean_course,
     kept,
     name_for_form,
     preselected,
     stages_of,
 )
-from .form_language import confirmed_language, offered, starting_language
+from .details_answer import DetailsAnswer, details_of, form_offers
+from .form_language import offered, starting_language
 from .language import LanguageNow
 from .memory import Exchange
 from .refusal import refusal
@@ -45,8 +44,8 @@ FORM_TOLD = (
     "The app shows the learner a short form as a card below your answer, asking their "
     "country, class and language, starting on the country and class you passed. Write one short "
     "line and nothing else with it: no course, subject or lesson offered, never that anything "
-    "is ready, and never the form's questions again. Their answer arrives as their next "
-    "message."
+    "is ready, and never the form's questions again. The app gives you their answer with their "
+    "next message."
 )
 # The line of a form the model did not ask for.
 DEFAULT_LINE = "First, tell me a little about you."
@@ -147,8 +146,8 @@ def ask_about_you_tool(
         about themselves, never about someone else. The form starts on the country
         and class they said, else on the country their connection suggests, for
         them to confirm with one tap, so never ask their country or class in words,
-        and never their age. Their answer arrives as their next message and the
-        app saves it.
+        and never their age. The app gives you their answer with their next
+        message and saves it.
 
         Args:
             country: The country they named, by its English name, e.g. "Nigeria", never an abbreviation. Leave out if they did not.
@@ -166,39 +165,16 @@ def ask_about_you_tool(
     return ask_about_you
 
 
-def answer_in(message: str, context: LearnerContext) -> SetDetails | None:
-    """The details the learner's message gives when it is the form's answer. The country is the
-    catalogue's, found by its code, whatever name the text carries. A country outside the catalogue
-    or a class the country does not have is not an answer, and the message is left to the tutor.
-    The course never costs the learner their class: it is cleaned, left out of a school class, and
-    for a level after school with nothing left of it the country is saved without the class, for
-    the tutor to ask what they study."""
-    found = ANSWER.fullmatch(message.strip())
-    if found is None or kept(context):
+def details_in(calls: list[AppCall], context: LearnerContext) -> SetDetails | None:
+    """The details the learner's last answer on the form makes, read again from the view's call with
+    the turn's own context and checked as the tool checked it (`form_offers`): none for a learner
+    whose details are kept, whose plan was written for what they said before, and none for a
+    language the learner's form did not offer."""
+    answers = [c.arguments for c in calls if isinstance(c.arguments, DetailsAnswer)]
+    if not answers or kept(context):
         return None
-    code = found["code"]
-    if code not in countries():
-        return None
-    class_name = class_named(code, found["class"])
-    if class_name is None:
-        return None
-    course = clean_course(found["course"] or "")
-    if class_name in AFTER_SCHOOL and not course:
-        class_name = ""
-    chosen = (
-        confirmed_language(found["language"], found["was"], context)
-        if found["language"]
-        else None
-    )
-    return SetDetails(
-        class_name=class_name,
-        country=country_name(code),
-        course=course if class_name in AFTER_SCHOOL else "",
-        country_code=code,
-        language=chosen.language.name if chosen else "",
-        language_code=chosen.language.code if chosen else "",
-        language_changed=chosen.changed if chosen else False,
-    )
+    saved = details_of(answers[-1], form_offers(answers[-1], context))
+    return None if isinstance(saved, str) else saved
 
 
 def learner_with(context: LearnerContext, saved: SetDetails) -> LearnerContext:
@@ -263,12 +239,22 @@ def forms_shown(earlier: list[Exchange]) -> int:
     return max(held, earlier[-1].get("forms", 0) if earlier else 0)
 
 
-def form_due(earlier: list[Exchange]) -> bool:
+def form_refused(
+    calls: list[AppCall], context: LearnerContext, saved: SetDetails | None
+) -> bool:
+    """Whether the learner answered a form and the turn saved nothing of it, for a learner whose
+    details are not kept: the form they answered is not answered, and they are given it again."""
+    answered = any(isinstance(call.arguments, DetailsAnswer) for call in calls)
+    return answered and saved is None and not kept(context)
+
+
+def form_due(earlier: list[Exchange], refused: bool = False) -> bool:
     """Whether the form is owed after these earlier exchanges (not the turn's own run before it was
-    retried). It is owed until the class is saved, but never twice in a row and no more than
-    MAX_FORMS times in all, after which the tutor asks in words. Never left to the model, so a
-    learner is not left with a reply and nothing to tap."""
+    retried). It is owed until the class is saved, but never twice in a row, unless the turn refused
+    the answer to the last (`refused`), and no more than MAX_FORMS times in all, after which the
+    tutor asks in words. Never left to the model, so a learner is not left with a reply and nothing
+    to tap."""
     just_asked = bool(earlier) and earlier[-1].get("card", "").startswith(
         FORM_DESCRIPTION
     )
-    return not just_asked and forms_shown(earlier) < MAX_FORMS
+    return (refused or not just_asked) and forms_shown(earlier) < MAX_FORMS

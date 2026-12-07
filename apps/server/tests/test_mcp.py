@@ -1,13 +1,8 @@
 """The MCP endpoint, driven by the official SDK's client in its default mode."""
 
-from contextlib import asynccontextmanager
-
-import httpx2
 import pytest
-from mcp import Client
-from mcp.client.extension import advertise
-from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
+from mcp_client import ORIGIN, WORKER, connected, http_to, mcp_app
 
 from app.factory import create_app
 from app.mcp.sandbox import build_of
@@ -15,9 +10,6 @@ from app.mcp.views import LocalViews
 from app.settings import Settings
 from app.spoken.questions import find
 
-ORIGIN = "https://graspy-api.example"
-VIEW = '<!doctype html><html><head><meta charset="UTF-8" /></head><body></body></html>'
-WORKER = "// the views' build's sandbox worker"
 QUESTION = {
     "question": "Convert \\(\\frac{13}{40}\\) to a decimal.",
     "working": "13 ÷ 40 = 0.325",
@@ -56,42 +48,7 @@ ANSWER = {
 
 @pytest.fixture
 def app(tmp_path):
-    (tmp_path / "views").mkdir()
-    (tmp_path / "views" / "practice.html").write_text(VIEW, encoding="utf-8")
-    (tmp_path / "views" / "ui-sandbox-sw.js").write_text(WORKER, encoding="utf-8")
-    settings = Settings(
-        aws_bearer_token_bedrock="bedrock-test",
-        session_secret="s",
-        public_base_url=f"{ORIGIN}/",
-        _env_file=None,
-    )
-    return create_app(settings, views=LocalViews(tmp_path))
-
-
-@asynccontextmanager
-async def http_to(app, authorized: bool = True, device: str | None = None):
-    async with httpx2.AsyncClient(
-        transport=httpx2.ASGITransport(app=app), base_url="http://test"
-    ) as http:
-        if authorized:
-            asked = {"deviceId": device} if device else None
-            token = (await http.post("/api/session", json=asked)).json()["token"]
-            http.headers["Authorization"] = f"Bearer {token}"
-        yield http
-
-
-@asynccontextmanager
-async def connected(app, device: str | None = None, plan: dict | None = None):
-    async with http_to(app, device=device) as http:
-        if plan is not None:
-            kept = await http.put("/api/learner/curriculum", json=plan)
-            assert kept.status_code == 200
-        transport = streamable_http_client("http://test/mcp", http_client=http)
-        ui = advertise(
-            "io.modelcontextprotocol/ui", {"mimeTypes": ["text/html;profile=mcp-app"]}
-        )
-        async with Client(transport, extensions=[ui]) as client:
-            yield client
+    return mcp_app(tmp_path)
 
 
 async def test_a_client_connects_by_the_handshake_after_its_discover_probe(app):
@@ -115,6 +72,8 @@ async def test_the_tools_are_listed_with_their_ui_and_who_may_call_them(app):
         "answer_check",
         "finish_lesson",
         "learner_route",
+        "answer_details",
+        "answer_path",
         "next_question",
         "check_answer",
         "hint",

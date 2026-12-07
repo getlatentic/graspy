@@ -12,10 +12,12 @@ type Created = {
   ontoolresult?: (params: unknown) => void;
   getHostContext: () => object;
   sendMessage: ReturnType<typeof vi.fn>;
+  callServerTool: ReturnType<typeof vi.fn>;
 };
 const app: Created = {
   getHostContext: () => ({ theme: "light", locale: "en" }),
   sendMessage: vi.fn(),
+  callServerTool: vi.fn(),
 };
 vi.mock("@modelcontextprotocol/ext-apps/react", () => ({
   useApp: ({ onAppCreated }: { onAppCreated: (created: Created) => void }) => {
@@ -57,10 +59,19 @@ function open(form: object = FORM, meta: object = {}) {
 const language = () => screen.getByLabelText("Language") as HTMLSelectElement;
 const send = () =>
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+/** What the form sent the server, once it has. */
+const sent = async () => {
+  await vi.waitFor(() => expect(app.sendMessage).toHaveBeenCalled());
+  return app.callServerTool.mock.calls[0][0].arguments;
+};
 
 beforeEach(() => {
   localStorage.clear();
   app.sendMessage = vi.fn().mockResolvedValue({});
+  app.callServerTool = vi.fn().mockResolvedValue({
+    content: [],
+    structuredContent: { country: "NG", className: "JSS 1", course: "" },
+  });
 });
 afterEach(cleanup);
 
@@ -81,10 +92,13 @@ describe("the language field of the About you form", () => {
 
     send();
 
-    await vi.waitFor(() => expect(app.sendMessage).toHaveBeenCalled());
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Nigeria (NG). Language: Yoruba (yo). Class: JSS 1.",
-    );
+    expect(await sent()).toEqual({
+      country: "NG",
+      className: "JSS 1",
+      course: "",
+      language: { code: "yo", name: "Yoruba" },
+      startedOn: "yo",
+    });
   });
 
   it("sends the language the learner changed it to", async () => {
@@ -93,10 +107,10 @@ describe("the language field of the About you form", () => {
     fireEvent.change(language(), { target: { value: "en" } });
     send();
 
-    await vi.waitFor(() => expect(app.sendMessage).toHaveBeenCalled());
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Nigeria (NG). Language: English (en, was yo). Class: JSS 1.",
-    );
+    expect(await sent()).toMatchObject({
+      language: { code: "en", name: "English" },
+      startedOn: "yo",
+    });
   });
 
   it("starts on a language of the device that lessons cannot be asked in, when the form lists it", () => {
@@ -112,10 +126,11 @@ describe("the language field of the About you form", () => {
     send();
 
     expect(screen.queryByLabelText("Language")).toBeNull();
-    await vi.waitFor(() => expect(app.sendMessage).toHaveBeenCalled());
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toBe(
-      "Country: Nigeria (NG). Class: JSS 1.",
-    );
+    expect(await sent()).toEqual({
+      country: "NG",
+      className: "JSS 1",
+      course: "",
+    });
   });
 
   it("shows the language the conversation says was chosen, and can no longer be changed", () => {
@@ -156,14 +171,15 @@ describe("the language field of the About you form", () => {
     expect(language().value).toBe("yo");
   });
 
-  it("names the language it started on when the learner leaves another, and none when they leave it", async () => {
+  it("names the language it started on beside the one chosen, so the server says whether it changed", async () => {
     open();
+    fireEvent.change(language(), { target: { value: "es" } });
     fireEvent.change(language(), { target: { value: "yo" } });
     send();
 
-    await vi.waitFor(() => expect(app.sendMessage).toHaveBeenCalled());
-    expect(app.sendMessage.mock.calls[0][0].content[0].text).toContain(
-      "Language: Yoruba (yo).",
-    );
+    expect(await sent()).toMatchObject({
+      language: { code: "yo", name: "Yoruba" },
+      startedOn: "yo",
+    });
   });
 });

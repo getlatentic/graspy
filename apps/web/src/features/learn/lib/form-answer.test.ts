@@ -1,43 +1,72 @@
 import { describe, expect, it } from "vitest";
-import fixture from "../../../../../../tests/fixtures/form-answers.json";
-import { formAnswerMeta, formAnswerOf } from "./form-answer";
+import { appCall } from "@/lib/a2a/request-data";
+import type { ChatMessage } from "@/lib/chat-db";
+import fixture from "../../../../../../tests/fixtures/details-answers.json";
+import { ANSWER_DETAILS } from "./answering-calls";
+import { formAnswerOf } from "./form-answer";
+
+const carrying = (...calls: [string, Record<string, unknown>][]) =>
+  ({
+    id: "m",
+    threadId: "t",
+    type: "user",
+    content: "Continue",
+    timestamp: 1,
+    sender: "user",
+    metadata: { appCalls: calls.map(([name, args]) => appCall(name, args)) },
+  }) as ChatMessage;
 
 describe("the answer of the About you form", () => {
-  it.each(fixture.answers)("is read from $text", (answer) => {
-    expect(formAnswerOf(answer.text)).toEqual({
-      country: answer.country,
-      code: answer.code,
-      language: answer.languageCode ?? "",
-      className: answer.className,
-      course: answer.course,
-    });
+  it("is called the tool the server answers it with", () => {
+    expect(ANSWER_DETAILS).toBe(fixture.tool);
   });
 
-  it.each(fixture.notAnswers)("is not read from %j", (text) => {
-    expect(formAnswerOf(text)).toBeNull();
-  });
+  it.each(fixture.answers)(
+    "shows what the server checked of $arguments",
+    ({ arguments: args, answered }) => {
+      expect(formAnswerOf(carrying([ANSWER_DETAILS, args]))).toEqual(answered);
+    },
+  );
 
-  it("is told to the form by the country's code", () => {
+  it("is the last answer the message carries", () => {
+    const [first, second] = fixture.answers;
+
     expect(
-      formAnswerMeta({
-        country: "Nigeria",
-        code: "NG",
-        language: "",
-        className: "Undergraduate",
-        course: "Law",
-      }),
-    ).toEqual({ country: "NG", className: "Undergraduate", course: "Law" });
+      formAnswerOf(
+        carrying(
+          [ANSWER_DETAILS, first.arguments],
+          ["answer_practice", { chosenIndex: 1 }],
+          [ANSWER_DETAILS, second.arguments],
+        ),
+      ),
+    ).toEqual(second.answered);
   });
 
-  it("tells the form the language the learner chose", () => {
-    expect(
-      formAnswerMeta({
-        country: "Nigeria",
-        code: "NG",
-        language: "yo",
-        className: "SS 3",
-        course: "",
-      }),
-    ).toEqual({ country: "NG", className: "SS 3", course: "", language: "yo" });
+  it.each([
+    ["no call", []],
+    ["another tool's call", [["answer_path", fixture.answers[0].arguments]]],
+    [
+      "a country by its name",
+      [[ANSWER_DETAILS, { country: "Nigeria", className: "SS 3" }]],
+    ],
+    ["no class", [[ANSWER_DETAILS, { country: "NG", className: "" }]]],
+    [
+      "a language as text",
+      [[ANSWER_DETAILS, { country: "NG", className: "SS 3", language: "yo" }]],
+    ],
+  ] as [string, [string, Record<string, unknown>][]][])(
+    "is not read from a message with %s",
+    (_, calls) => {
+      expect(formAnswerOf(carrying(...calls))).toBeNull();
+    },
+  );
+
+  it("is not read from the words, whatever they say", () => {
+    const typed = {
+      ...carrying(),
+      content: "Country: Nigeria (NG). Class: SS 3.",
+    };
+
+    expect(formAnswerOf(typed)).toBeNull();
   });
 });

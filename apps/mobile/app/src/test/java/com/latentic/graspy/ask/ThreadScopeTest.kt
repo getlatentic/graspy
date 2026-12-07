@@ -58,12 +58,4 @@ class ThreadScopeTest {
         assertEquals(listOf(ratios to ChatTarget.Topic("maths", 1)), fromFractions.recent)
         assertEquals(false, chatDirectory(emptyList(), plan, current, open = general.scope).offerAnything)
     }
-
-    @Test
-    fun `questions the tutor never read are sent again with the next`() {
-        fun message(kind: MessageKind, text: String) = ChatMessage(text, "t", kind, text, 0)
-        val messages = listOf(message(MessageKind.LEARNER, "a"), message(MessageKind.TUTOR, "b"), message(MessageKind.LEARNER, "c"), message(MessageKind.FAILED, "x"), message(MessageKind.LEARNER, "d"))
-
-        assertEquals(listOf("c", "d"), unansweredIn(messages))
-    }
 }

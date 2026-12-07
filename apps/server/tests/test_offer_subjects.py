@@ -5,10 +5,12 @@ import asyncio
 
 import dspy
 import pytest
+from card_calls import form_answer
 from stand_in import stand_in
 from test_one_decision import DONE, say, step
 from workshops import FakeSubjects, keeping, workshop
 
+from app.agent.app_tools import AppCall
 from app.agent.cards import ChoiceCard, DetailsCard, SubjectsCard
 from app.agent.class_subjects import MAX_SUBJECT, MAX_SUBJECTS
 from app.agent.context import LearnerContext, SubjectRef
@@ -87,7 +89,7 @@ def test_the_list_is_in_english_whatever_language_the_learner_writes_in():
 
 
 def test_the_subjects_are_cleaned_each_once_with_the_recommended_first():
-    lister = FakeSubjects(" Maths ", "Biology", "maths", "", "Eng|lish", "x" * 100)
+    lister = FakeSubjects(" Maths ", "Biology", "maths", "", "Eng\u0007lish", "x" * 100)
 
     _, [card] = offered(subjects=lister)
 
@@ -231,7 +233,7 @@ def test_a_class_whose_subjects_could_not_be_listed_is_asked_in_words():
 
 
 def test_a_list_with_nothing_left_after_cleaning_is_not_shown():
-    told, cards = offered(subjects=FakeSubjects(" ", "|"))
+    told, cards = offered(subjects=FakeSubjects(" ", "\u0000"))
 
     assert UNLISTED in told["error"]
     assert cards == []
@@ -277,7 +279,10 @@ def test_the_rules_name_the_words_the_learners_answer_arrives_in():
 
 
 async def reply_to(
-    message: str, context: LearnerContext, script: list[dict]
+    message: str,
+    context: LearnerContext,
+    script: list[dict],
+    calls: list[AppCall] | None = None,
 ) -> TutorReply:
     _, model = stand_in(script)
     with model:
@@ -285,25 +290,26 @@ async def reply_to(
             item
             async for item in Tutor(
                 InMemoryConversationStore(), subjects=FakeSubjects("Mathematics")
-            ).stream("c", message, context, caller=Caller(None, keeping()))
+            ).stream("c", message, context, calls, caller=Caller(None, keeping()))
         ]
     assert isinstance(items[-1], TutorReply)
     return items[-1]
 
 
-FORM_ANSWER = "Country: Nigeria (NG). Class: SS 1."
+FORM_ANSWER = form_answer("NG", "SS 1")
 NEW = LearnerContext(country="Nigeria", countryCode="NG", emptyPlan=True)
 
 
 async def test_the_forms_answer_with_no_goal_is_met_by_the_card_and_one_line():
     reply = await reply_to(
-        FORM_ANSWER,
+        "Continue",
         NEW,
         [
             step("offer_subjects"),
             DONE,
             say("I've saved your details: Nigeria, SS 1."),
         ],
+        FORM_ANSWER,
     )
 
     assert [type(card) for card in reply.cards] == [SubjectsCard]

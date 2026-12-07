@@ -6,6 +6,7 @@ from typing import get_args
 
 import dspy
 import pytest
+from card_calls import path_choice
 from stand_in import stand_in
 from test_passage_tool import PASSAGE, asked
 from test_practice_tool import written
@@ -93,12 +94,12 @@ CARD_CALLS = {
 
 
 # The form is asked only of a learner with no class; a lesson is started for topics the learner's
-# message has just chosen on a path card.
+# message has just chosen on a path card, which the card's call with it says.
 NEW_LEARNER = LearnerContext(emptyPlan=True)
 PLANNED = LearnerContext(
     planId="plan-1", country="Nigeria", language="English", gradeLevel="JSS 1"
 )
-CHOSEN = "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3\n- Sequences | SS 3"
+CHOSEN = path_choice({"Real analysis": [("Limits", "SS 3"), ("Sequences", "SS 3")]})
 SAVED_CLASS = LearnerContext(
     emptyPlan=True,
     country="Nigeria",
@@ -111,7 +112,13 @@ LEARNER_OF = {
     "ui://graspy/path": PLANNED,
     "ui://graspy/start": PLANNED,
 }
-MESSAGE_OF = {"ui://graspy/start": CHOSEN}
+CALLS_OF = {"ui://graspy/start": CHOSEN}
+
+
+def added_for(kind: str, learner: LearnerContext):
+    return (
+        path_answer(CALLS_OF[kind][0].arguments, learner) if kind in CALLS_OF else None
+    )
 
 
 def test_every_kind_of_card_has_a_scripted_call():
@@ -127,7 +134,7 @@ async def test_the_model_reads_none_of_the_data_of_a_card(kind):
         {"reasoning": "r", "answer": "Here you go.", "follow_ups": []},
     ]
     lm, context = stand_in(script)
-    chosen = path_answer(MESSAGE_OF.get(kind, ""), PLANNED)
+    chosen = added_for(kind, PLANNED)
     memory = (
         await memory_showing(chosen, "c1") if chosen else InMemoryConversationStore()
     )
@@ -137,8 +144,11 @@ async def test_the_model_reads_none_of_the_data_of_a_card(kind):
             item
             async for item in Tutor(memory, FakePlanner(), FakeSubjects()).stream(
                 "c1",
-                MESSAGE_OF.get(kind, "Give me something to try"),
+                "Add to my plan (2)"
+                if kind in CALLS_OF
+                else "Give me something to try",
                 LEARNER_OF.get(kind),
+                calls=CALLS_OF.get(kind),
                 caller=Caller(None, keeping(ScriptedMaking("ready"))),
             )
         ]
@@ -159,12 +169,11 @@ async def test_a_tool_that_makes_a_card_returns_the_model_only_a_done_sentence(k
     name, arguments = CARD_CALLS[kind]
     outputs = TurnOutputs()
     learner = LEARNER_OF.get(kind, LearnerContext())
-    message = MESSAGE_OF.get(kind, "")
     turn = Turn(
         learner,
-        message,
+        "",
         workshop=workshop(making=ScriptedMaking("ready")),
-        added=path_answer(message, learner),
+        added=added_for(kind, learner),
     )
     tool = next(t for t in tools_for(turn, outputs) if t.__name__ == name)
 

@@ -10,6 +10,7 @@ import { useOpenLesson } from "@/features/learn/hooks/use-open-lesson";
 import { answersIn } from "@/features/learn/lib/card-answers";
 import { groupTurns } from "@/features/learn/lib/chat-turns";
 import { currentTopic } from "@/features/learn/lib/current-topic";
+import { scopeContext } from "@/features/learn/lib/tutor-context";
 import { welcomeChips } from "@/features/learn/lib/welcome-chips";
 import {
   isWelcoming,
@@ -20,6 +21,7 @@ import {
 import { ChatLog } from "@/features/learn/components/chat-log";
 import { ChatFooter } from "@/features/learn/components/chat-footer";
 import { VisitorCheck } from "@/features/learn/components/visitor-check";
+import { ModelContexts } from "@/features/learn/ui-apps/model-contexts";
 import type { DraftSeed } from "@/features/learn/components/chat-composer";
 import { cn } from "@/lib/cn";
 import { useChat, usePlan } from "../learner-context";
@@ -51,19 +53,36 @@ export function ChatView({
   const lastMessage = conversation[conversation.length - 1];
   const state = threadState(chat, threadId, isGenerating);
   const [sending, setSending] = useState(false);
+  const [contexts] = useState(() => new ModelContexts());
 
+  // A message the learner sends takes what the thread's cards keep in the tutor's context, which
+  // is forgotten once the tutor has read it; a failed or retried send leaves it for the next.
   const ask = (text: string, calls?: AppCallRequest[]) => {
     if (state.blocked) return;
     scroll.pinNextTurn();
     setSending(true);
-    void chat.send(text, scope, t, calls).finally(() => setSending(false));
+    const thread = threadId ?? "";
+    const context = contexts.pending(thread);
+    void chat
+      .send(text, scope, t, {
+        calls,
+        ...(context.text ? { modelContext: context.text } : {}),
+      })
+      .then((read) => read && contexts.sent(context))
+      .finally(() => setSending(false));
   };
   const retry = (message: ChatMessage) => {
     if (state.blocked) return;
     scroll.pinNextTurn();
     setSending(true);
     void chat
-      .send(message.content, scope, t, message.metadata?.appCalls, message)
+      .send(
+        message.content,
+        scope,
+        t,
+        { calls: message.metadata?.appCalls },
+        message,
+      )
       .finally(() => setSending(false));
   };
   const open = useOpenLesson();
@@ -72,7 +91,9 @@ export function ChatView({
     lastMessageId: lastMessage?.id,
     ask,
     keepViewCalls: chat.keepViewCalls,
+    keepContext: contexts.keep,
     open,
+    learner: () => scopeContext(curriculum, scope),
   });
 
   // A learner with no subjects yet is asked what they would like to learn, and the question

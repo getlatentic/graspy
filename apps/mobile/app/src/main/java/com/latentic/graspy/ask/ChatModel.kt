@@ -65,9 +65,3 @@ data class ChatMessage(
     val timestamp: Long,
     val metadata: MessageMetadata = MessageMetadata(),
 )
-
-/** Questions whose turns failed, so the tutor never read them. */
-fun unansweredIn(messages: List<ChatMessage>): List<String> {
-    val answered = messages.indexOfLast { it.kind == MessageKind.TUTOR || it.kind == MessageKind.DONE }
-    return messages.drop(answered + 1).filter { it.kind == MessageKind.LEARNER }.map { it.content }
-}

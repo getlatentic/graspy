@@ -36,6 +36,8 @@ class FakeGraspyServer(var plan: LearnerPlan, var record: LearnerRecord) : Dispa
     var answersWithNothing = false
     var toolReplies: Map<String, String> = emptyMap()
     val toolsCalled: MutableList<String> = CopyOnWriteArrayList()
+    /** The params of each tools/call, as sent. */
+    val toolParams: MutableList<JsonObject> = CopyOnWriteArrayList()
 
     /** The server's answer to learner_route, the classes it was asked for, and whether it answers at all. */
     var voiceOnly = false
@@ -66,6 +68,7 @@ class FakeGraspyServer(var plan: LearnerPlan, var record: LearnerRecord) : Dispa
         val body = mcpJson.parseToJsonElement(request.body.readUtf8()).jsonObject
         val method = body.string("method").orEmpty()
         val tool = if (method == "tools/call") body.getValue("params").jsonObject.string("name")?.also(toolsCalled::add) else null
+        if (method == "tools/call") toolParams += body.getValue("params").jsonObject
         if (tool == ROUTE_TOOL) return route(body)
         tool?.let(toolReplies::get)?.let { return MockResponse().setHeader("Content-Type", "application/json").setBody(it) }
         return json(

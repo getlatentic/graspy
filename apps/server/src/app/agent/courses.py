@@ -81,7 +81,6 @@ def propose_path_tool(
                 "done": shown_told([p.subject for p in planned.paths]),
                 **_already(held),
                 **_left_out(left_out, room),
-                **_no_room_on_card(planned.left_out),
                 **_failed(planned.failed),
             },
             card=path_card(planned.paths, offered),
@@ -145,15 +144,6 @@ def _left_out(goals: list[str], room: int) -> dict:
     return {
         "not_offered": f"Not offered, since their plan has room for {room} more: "
         f"{listed(goals)}. Tell the learner to ask for them next."
-    }
-
-
-def _no_room_on_card(goals: list[str]) -> dict:
-    if not goals:
-        return {}
-    return {
-        "not_offered_yet": f"Planned, but the card holds no more: {listed(goals)}. "
-        "Tell the learner to ask for them next."
     }
 
 

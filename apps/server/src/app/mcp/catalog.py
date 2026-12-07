@@ -28,7 +28,7 @@ from ..agent.cards import (
 from ..agent.context import LearnerContext
 from ..agent.reply import Outcome
 from ..agent.toolkit import TOOLS, Turn
-from ..app_tool import AppTool
+from ..app_tool import AppTool, tool_error
 from ..caller import Caller
 from ..learner.route import LEARNER_TOOLS
 from ..lessons.tools import LESSON_TOOLS, LESSON_UI
@@ -78,7 +78,7 @@ class McpTool:
         try:
             parsed = self.arguments.model_validate(arguments or {})
         except ValidationError as error:
-            return failed(
+            return tool_error(
                 f"Invalid arguments for {self.name}: "
                 + "; ".join(
                     f"{'.'.join(map(str, e['loc']))}: {e['msg']}"
@@ -130,10 +130,6 @@ class UiResource:
         }
 
 
-def failed(text: str) -> dict:
-    return {"content": [{"type": "text", "text": text}], "isError": True}
-
-
 def _arguments_of(tool: Callable) -> type[BaseModel]:
     hints = typing.get_type_hints(tool)
     fields: dict[str, Any] = {
@@ -152,7 +148,7 @@ def _result_of(returned: dict | Outcome) -> dict:
     told = returned.told if isinstance(returned, Outcome) else returned
     text = json.dumps(told, ensure_ascii=False)
     return (
-        failed(text)
+        tool_error(text)
         if "error" in told
         else {"content": [{"type": "text", "text": text}]}
     )

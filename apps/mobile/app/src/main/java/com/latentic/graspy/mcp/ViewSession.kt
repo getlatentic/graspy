@@ -6,7 +6,6 @@ import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,6 +23,9 @@ interface ViewHost {
 
     /** The view's ui/message; false while another turn runs. */
     fun message(text: String): Boolean = false
+
+    /** The view's ui/update-model-context, for the learner's next message; empty clears what it kept. */
+    fun keepContext(text: String) = Unit
 
     fun openLink(url: String)
 
@@ -53,8 +55,8 @@ const val VIEW_MAX_HEIGHT = 2000
 /**
  * One view's MCP Apps conversation, in the order the web's AppBridge keeps: the sandbox proxy says it is
  * ready and gets the view's document; the view initialises; then it is told its tool's input and result.
- * After that it may call tools, send a message, open a link or change its size. [send] carries each
- * message to the proxy, which passes it to the view.
+ * After that it may call tools, send a message, keep context for the tutor, open a link or change its size.
+ * [send] carries each message to the proxy, which passes it to the view.
  */
 class ViewSession(
     private val card: ViewCard,
@@ -68,6 +70,8 @@ class ViewSession(
     private var drawn = false
     private val waiting = ConcurrentHashMap<Long, CompletableDeferred<JsonObject>>()
     private val ids = AtomicLong()
+    private val messages = RateLimit(MESSAGES_PER_WINDOW)
+    private val contexts = RateLimit(CONTEXTS_PER_WINDOW)
 
     suspend fun receive(message: JsonElement) {
         val body = message as? JsonObject ?: return
@@ -94,6 +98,8 @@ class ViewSession(
             respond(method, params)?.let { result(id, it) } ?: error(id, METHOD_NOT_FOUND, "$method is not offered")
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (refusal: ViewRequestRefused) {
+            error(id, refusal.code, refusal.message.orEmpty())
         } catch (failure: Exception) {
             error(id, INTERNAL_ERROR, failure.message ?: "$method failed")
         }
@@ -103,7 +109,12 @@ class ViewSession(
     private suspend fun respond(method: String, params: JsonObject): JsonObject? = when (method) {
         INITIALIZE -> initialized(params)
         TOOLS_CALL -> toolCall(params)
-        MESSAGE -> if (host.message(textOf(params))) JsonObject(emptyMap()) else buildJsonObject { put("isError", true) }
+        MESSAGE -> message(params)
+        UPDATE_MODEL_CONTEXT -> {
+            contexts.take()
+            host.keepContext(contextText(params))
+            JsonObject(emptyMap())
+        }
         OPEN_LINK -> openLink(params)
         DISPLAY_MODE -> buildJsonObject { put("mode", "inline") }
         PING -> JsonObject(emptyMap())
@@ -160,6 +171,11 @@ class ViewSession(
                 putJsonObject("openLinks") {}
                 putJsonObject("serverTools") {}
                 putJsonObject("logging") {}
+                putJsonObject("message") { putJsonObject("text") {} }
+                putJsonObject("updateModelContext") {
+                    putJsonObject("text") {}
+                    putJsonObject("structuredContent") {}
+                }
             }
             put("hostContext", context.toJson())
         }
@@ -179,12 +195,10 @@ class ViewSession(
         return JsonObject(emptyMap())
     }
 
-    private fun textOf(params: JsonObject): String =
-        (params["content"] as? JsonArray).orEmpty()
-            .mapNotNull { it as? JsonObject }
-            .filter { it.string("type") == "text" }
-            .mapNotNull { it.string("text") }
-            .joinToString("\n")
+    private fun message(params: JsonObject): JsonObject {
+        messages.take()
+        return if (host.message(messageText(params))) JsonObject(emptyMap()) else buildJsonObject { put("isError", true) }
+    }
 
     private fun JsonObject.params(): JsonObject = this["params"] as? JsonObject ?: JsonObject(emptyMap())
 
@@ -197,6 +211,7 @@ class ViewSession(
         const val TOOL_RESULT = "ui/notifications/tool-result"
         const val SIZE_CHANGED = "ui/notifications/size-changed"
         const val MESSAGE = "ui/message"
+        const val UPDATE_MODEL_CONTEXT = "ui/update-model-context"
         const val OPEN_LINK = "ui/open-link"
         const val DISPLAY_MODE = "ui/request-display-mode"
         const val TEARDOWN = "ui/resource-teardown"

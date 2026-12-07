@@ -86,6 +86,7 @@ class FakeTutor:
     ):
         self.answer, self.error, self.calls, self.contexts = answer, error, [], []
         self.answered, self.missed, self.records, self.budgets = [], [], [], []
+        self.model_contexts: list[str] = []
         self.follow_ups, self.actions, self.cards = (
             follow_ups or [],
             actions or [],
@@ -101,10 +102,12 @@ class FakeTutor:
         calls: list[AppCall] | None = None,
         unanswered: list[str] | None = None,
         record: str = "",
+        model_context: str = "",
         turn: str | None = None,
         caller=None,
         budget=None,
     ):
+        self.model_contexts.append(model_context)
         self.budgets.append(budget)
         self.records.append(record)
         self.missed.append(unanswered)
