@@ -24,10 +24,11 @@ from .about_you import (
     surviving,
 )
 from .answer_gate import AnswerGate
-from .app_tools import AppCall, describe_calls
+from .app_tools import AppCall
 from .cards import Card, DetailsCard
 from .closing import (
     Answered,
+    app_said,
     app_told,
     owed,
     verdicts_of,
@@ -180,7 +181,7 @@ class Tutor:
             "studying": context.describe_studying(),
             "record": record,
             "conversation": render([*earlier.exchanges, *missed], earlier.summary),
-            "app": app_told(calls, added, model_context),
+            "app": app_told(calls, form_answer, added, model_context),
             "skills_in_effect": rendered(ages),
             "message": message,
         }
@@ -214,7 +215,9 @@ class Tutor:
         exchanges = [
             *missed,
             stamped(
-                remembered(message, answer, calls, cards, forms, model_context),
+                remembered(
+                    message, answer, app_said(calls, form_answer, added), cards, forms
+                ),
                 history,
                 context.topic,
                 answered.outputs.skills,
@@ -438,18 +441,15 @@ def clean_follow_ups(follow_ups: list[str] | None) -> list[str]:
 def remembered(
     message: str,
     answer: str,
-    calls: list[AppCall] | None,
+    app: str,
     cards: list[Card],
     forms: int = 0,
-    model_context: str = "",
 ) -> Exchange:
     exchange = Exchange(message=message, answer=answer)
     if forms:
         exchange["forms"] = forms
-    if calls:
-        exchange["app"] = describe_calls(calls)
-    if model_context:
-        exchange["context"] = model_context
+    if app:
+        exchange["app"] = app
     if cards:
         exchange["card"] = cards[-1].describe()
     return exchange

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from mcp_client import connected, http_to, mcp_app
 
-from app.agent.details_answer import NO_COURSE, NOT_A_COUNTRY
+from app.agent.details_answer import NO_COURSE, NOT_A_COUNTRY, NOT_A_LANGUAGE
 from app.agent.path_answer import NOTHING_CHOSEN, PathAnswer
 
 FIXTURES = Path(__file__).parents[3] / "tests/fixtures"
@@ -65,8 +65,11 @@ async def test_the_refusal_says_what_to_change(app):
         country = await client.call_tool("answer_details", DETAILS["refused"][0])
         course = await client.call_tool("answer_details", DETAILS["refused"][2])
 
+        language = await client.call_tool("answer_details", DETAILS["refused"][4])
+
     assert country.content[0].text == NOT_A_COUNTRY
     assert course.content[0].text == NO_COURSE
+    assert language.content[0].text == NOT_A_LANGUAGE
 
 
 @pytest.mark.parametrize(
@@ -76,8 +79,27 @@ async def test_the_refusal_says_what_to_change(app):
         {"country": "NG"},
         {"country": "NG", "className": "SS 3", "language": "yo"},
         {"country": "NG", "className": "x" * 500},
+        {
+            "country": "NG",
+            "className": "SS 3",
+            "language": {"code": "y" * 40, "name": "Y"},
+        },
+        {
+            "country": "NG",
+            "className": "SS 3",
+            "language": {"code": "yo", "name": "Y" * 81},
+        },
+        {"country": "NG", "className": "SS 3", "startedOn": "s" * 40},
     ],
-    ids=["country-by-name", "no-class", "language-as-text", "class-too-long"],
+    ids=[
+        "country-by-name",
+        "no-class",
+        "language-as-text",
+        "class-too-long",
+        "language-code-too-long",
+        "language-name-too-long",
+        "started-on-too-long",
+    ],
 )
 async def test_arguments_of_the_wrong_shape_are_a_tool_error(app, arguments):
     async with connected(app) as client:

@@ -199,18 +199,47 @@ describe("the choice card's answer", () => {
 
 describe("a message that is the learner's own words", () => {
   it.each([
-    ["the form's", DETAILS_UI, "Country: Nigeria (NG). Class: SS 3."],
+    ["the form's", DETAILS_UI, "Country: Nigeria (NG). Class: SS 3.", undefined],
     [
       "a path card's",
       PATH_UI,
       "Add to my plan:\nCourse: Real analysis\n- Limits | SS 3",
+      {
+        paths: [
+          {
+            subject: "Real analysis",
+            steps: [{ title: "Limits", level: "SS 3" }],
+          },
+        ],
+      },
     ],
-  ])("is not %s answer however it is worded", (_, resourceUri, text) => {
-    const { answered, answerIds } = answersIn([card(resourceUri), said(text)]);
+  ])(
+    "is %s answer in the old words only in a message that carries no call",
+    (_, resourceUri, text, shown) => {
+      const kept = said(text);
+      const tapped = said(text);
+      tapped.metadata = {
+        appCalls: [
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "answer_practice", arguments: {} },
+          },
+        ],
+      };
 
-    expect(answered.size).toBe(0);
-    expect(answerIds.size).toBe(0);
-  });
+      expect(
+        answersIn([card(resourceUri, shown), kept]).answerIds.has(kept.id),
+      ).toBe(true);
+      const { answered, answerIds } = answersIn([
+        card(resourceUri, shown),
+        tapped,
+      ]);
+      expect(answered.size).toBe(0);
+      expect(answerIds.size).toBe(0);
+    },
+  );
 
   it.each([
     ["with no card before it", [formAnswer()]],

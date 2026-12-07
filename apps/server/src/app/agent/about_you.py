@@ -168,11 +168,12 @@ def ask_about_you_tool(
 def details_in(calls: list[AppCall], context: LearnerContext) -> SetDetails | None:
     """The details the learner's last answer on the form makes, read again from the view's call with
     the turn's own context: none for a learner whose details are kept, whose plan was written for
-    what they said before."""
+    what they said before, and none for a language the learner's form did not offer."""
     answers = [c.arguments for c in calls if isinstance(c.arguments, DetailsAnswer)]
     if not answers or kept(context):
         return None
-    saved = details_of(answers[-1])
+    form_offered = offered(starting_language(context), context)
+    saved = details_of(answers[-1], frozenset(option.code for option in form_offered))
     return None if isinstance(saved, str) else saved
 
 

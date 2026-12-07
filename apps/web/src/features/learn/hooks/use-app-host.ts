@@ -16,8 +16,9 @@ interface AppHostDeps {
   lastMessageId?: string;
   ask: (text: string, calls: AppCallRequest[]) => void;
   keepViewCalls: (messageId: string, calls: AppCallRequest[]) => void;
-  /** What a card last asked to keep in the tutor's context, by the message that holds it. */
-  keepContext?: (messageId: string, text: string) => void;
+  /** What a card last asked to keep in the tutor's context, by its thread and the message that
+   * holds it. */
+  keepContext?: (threadId: string, messageId: string, text: string) => void;
   /** Where a card's button takes the learner, when it names a place in the app. */
   open?: (url: string) => void;
   /** Calls a card's answering tool on the server. */
@@ -92,11 +93,13 @@ export function useAppHost({
             asksLearner(message.metadata?.card?.resourceUri) &&
             message.id !== lastMessageId;
           if (busy || answered) return false;
-          ask(text, [...(answer ? [answer] : []), ...pending.current]);
+          ask(text, [...pending.current, ...(answer ? [answer] : [])]);
           pending.current = [];
           return true;
         },
-        keepContext: keepContext && ((text) => keepContext(message.id, text)),
+        keepContext:
+          keepContext &&
+          ((text) => keepContext(message.threadId, message.id, text)),
         open,
       };
     },

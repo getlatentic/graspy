@@ -2,46 +2,77 @@ import { describe, expect, it } from "vitest";
 import { ModelContexts } from "./model-contexts";
 import { MAX_CONTEXT } from "./view-requests";
 
-describe("what the cards keep in the tutor's context", () => {
-  it("is each card's last update, the latest card last, taken once", () => {
-    const contexts = new ModelContexts();
-    contexts.keep("a", "A first.");
-    contexts.keep("b", "B.");
-    contexts.keep("a", "A again.");
+const T = "thread-1";
 
-    expect(contexts.take()).toBe("B.\n\nA again.");
-    expect(contexts.take()).toBe("");
+describe("what the cards keep in the tutor's context", () => {
+  it("is each card's last update, the latest card last", () => {
+    const contexts = new ModelContexts();
+    contexts.keep(T, "a", "A first.");
+    contexts.keep(T, "b", "B.");
+    contexts.keep(T, "a", "A again.");
+
+    expect(contexts.pending(T).text).toBe("B.\n\nA again.");
+  });
+
+  it("is forgotten once a send took it, but an update made since stays", () => {
+    const contexts = new ModelContexts();
+    contexts.keep(T, "a", "A.");
+    const taken = contexts.pending(T);
+    contexts.keep(T, "b", "B, while the turn ran.");
+
+    contexts.sent(T, taken);
+
+    expect(contexts.pending(T).text).toBe("B, while the turn ran.");
+  });
+
+  it("stays when the send was not read, for the next message", () => {
+    const contexts = new ModelContexts();
+    contexts.keep(T, "a", "A.");
+
+    contexts.pending(T);
+
+    expect(contexts.pending(T).text).toBe("A.");
+  });
+
+  it("is the thread's own: another conversation's cards are never sent with it", () => {
+    const contexts = new ModelContexts();
+    contexts.keep(T, "a", "A.");
+    contexts.keep("thread-2", "b", "B.");
+
+    expect(contexts.pending(T).text).toBe("A.");
+    contexts.sent(T, contexts.pending(T));
+    expect(contexts.pending("thread-2").text).toBe("B.");
   });
 
   it("keeps and takes when handed on as plain functions", () => {
-    const { keep, take } = new ModelContexts();
-    keep("a", "A.");
+    const { keep, pending } = new ModelContexts();
+    keep(T, "a", "A.");
 
-    expect(take()).toBe("A.");
+    expect(pending(T).text).toBe("A.");
   });
 
   it("forgets a card that clears it", () => {
     const contexts = new ModelContexts();
-    contexts.keep("a", "A.");
-    contexts.keep("a", "");
+    contexts.keep(T, "a", "A.");
+    contexts.keep(T, "a", "");
 
-    expect(contexts.take()).toBe("");
+    expect(contexts.pending(T).text).toBe("");
   });
 
   it("keeps only as many of the latest cards as fit what the tutor reads", () => {
     const contexts = new ModelContexts();
     const half = "x".repeat(MAX_CONTEXT / 2);
-    contexts.keep("a", `a${half}`);
-    contexts.keep("b", half);
+    contexts.keep(T, "a", `a${half}`);
+    contexts.keep(T, "b", half);
 
-    expect(contexts.take()).toBe(half);
+    expect(contexts.pending(T).text).toBe(half);
   });
 
   it("keeps the eight latest cards", () => {
     const contexts = new ModelContexts();
-    for (let n = 0; n < 10; n++) contexts.keep(`c${n}`, `${n}`);
+    for (let n = 0; n < 10; n++) contexts.keep(T, `c${n}`, `${n}`);
 
-    expect(contexts.take().split("\n\n")).toEqual([
+    expect(contexts.pending(T).text.split("\n\n")).toEqual([
       "2",
       "3",
       "4",

@@ -54,13 +54,20 @@ export function ChatView({
   const [sending, setSending] = useState(false);
   const [contexts] = useState(() => new ModelContexts());
 
-  // Every message the learner sends takes what the cards keep in the tutor's context.
+  // A message the learner sends takes what the thread's cards keep in the tutor's context, which
+  // is forgotten once the tutor has read it; a failed or retried send leaves it for the next.
   const ask = (text: string, calls?: AppCallRequest[]) => {
     if (state.blocked) return;
     scroll.pinNextTurn();
     setSending(true);
+    const thread = threadId ?? "";
+    const context = contexts.pending(thread);
     void chat
-      .send(text, scope, t, { calls, modelContext: contexts.take() })
+      .send(text, scope, t, {
+        calls,
+        ...(context.text ? { modelContext: context.text } : {}),
+      })
+      .then((read) => read && contexts.sent(thread, context))
       .finally(() => setSending(false));
   };
   const retry = (message: ChatMessage) => {

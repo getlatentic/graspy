@@ -139,17 +139,12 @@ async def answer_path(answer: PathAnswer, _caller: Caller) -> dict:
     return {"content": [{"type": "text", "text": described(courses)}]}
 
 
-def _told(answer: PathAnswer) -> str:
-    courses = chosen_courses(answer)
-    return described(courses) if courses else NOTHING_CHOSEN
-
-
 PATH_TOOL = AppTool(
     ANSWER_PATH,
     "The topics the learner kept on a path card, by course, to add to their plan.",
     PathAnswer,
     answer_path,
-    told=_told,
+    answers_card=True,
 )
 
 

@@ -8,6 +8,7 @@ import {
 } from "./answers-to";
 import { CHOICE_UI, choiceAnswerOf } from "./choice-card";
 import { DETAILS_UI, formAnswerOf } from "./form-answer";
+import { legacyFormAnswerOf } from "./legacy-answers";
 import { PATH_UI, pathAnswerOf } from "./path-card";
 import {
   SUBJECTS_UI,
@@ -16,7 +17,8 @@ import {
 } from "./subject-answer";
 
 const READERS: Readonly<Record<string, CardReader>> = {
-  [DETAILS_UI]: formAnswerOf,
+  [DETAILS_UI]: (message) =>
+    formAnswerOf(message) ?? legacyFormAnswerOf(message),
   [SUBJECTS_UI]: ({ content }) => {
     const goal = subjectAnswerOf(content);
     return goal ? subjectAnswerMeta(goal) : null;

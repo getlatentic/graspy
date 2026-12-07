@@ -22,7 +22,8 @@ logger = logging.getLogger(__name__)
 
 PART_KEY = "appCalls"
 TOOLS_CALL = "tools/call"
-# A tap sends one or two; an answer whose turn failed rides with the next message.
+# A tap sends one or two; an answer whose turn failed rides with the next message. The app puts a
+# message's own answer last, so the newest calls are the ones kept.
 MAX_CALLS = 5
 
 
@@ -57,26 +58,27 @@ def _call(request: Any) -> AppCall | None:
     if not isinstance(params, Mapping):
         return None
     tool = APP_TOOLS.get(params.get("name"))
-    if tool is None or tool.told is None:
+    if tool is None or (tool.told is None and not tool.answers_card):
         return None
     try:
         arguments = tool.arguments.model_validate(params.get("arguments"))
     except ValidationError:
         logger.warning("Dropped a malformed call to %s", tool.name, exc_info=True)
         return None
-    return AppCall(tool.name, arguments, tool.told(arguments))
+    return AppCall(tool.name, arguments, tool.told(arguments) if tool.told else "")
 
 
 def app_calls(parts: Iterable[Mapping[str, Any]]) -> list[AppCall]:
     for part in parts:
         data = part.get("data")
         if isinstance(data, Mapping) and isinstance(data.get(PART_KEY), list):
-            calls = (_call(request) for request in data[PART_KEY][:MAX_CALLS])
+            calls = (_call(request) for request in data[PART_KEY][-MAX_CALLS:])
             return [call for call in calls if call is not None]
     return []
 
 
 def describe_calls(calls: list[AppCall]) -> str:
+    """The taps, as the tutor reads them; a card's answer is told from what the turn saved of it."""
     return "\n\n".join(
-        f"The learner called {call.name}:\n{call.told}" for call in calls
+        f"The learner called {call.name}:\n{call.told}" for call in calls if call.told
     )

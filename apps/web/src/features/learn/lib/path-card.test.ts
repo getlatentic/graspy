@@ -118,13 +118,22 @@ describe("the learner's answer to a path card", () => {
     expect(pathAnswerOf(sent, shownPath())).toBeNull();
   });
 
-  it("is not read from the words, whatever they say", () => {
+  it("is read from the words of a message kept from before the card answered by a call", () => {
     expect(
       pathAnswerOf(
         said("Add to my plan:\nCourse: Real analysis\n- Limits | SS 3"),
         shownPath(),
       ),
-    ).toBeNull();
+    ).toEqual(pathAnswerOf(chose(CHOSEN), shownPath()));
+  });
+
+  it("is read from the call, not the words, of a message that carries one", () => {
+    const sent = chose(CHOSEN);
+    sent.content = "Add to my plan:\nCourse: Real analysis\n- Sequences | Undergraduate";
+
+    expect(pathAnswerOf(sent, shownPath())).toEqual(
+      pathAnswerOf(chose(CHOSEN), shownPath()),
+    );
   });
 
   it("is not read from a card that lists no courses", () => {
@@ -178,12 +187,18 @@ describe("the path cards of a conversation", () => {
     );
   });
 
-  it("replace a card whose next message only looks like an answer", () => {
+  it("keep a card a message from before cards answered by a call answered in words", () => {
     const [a, b] = [path(), path()];
 
     expect(
       replaced([a, said("Add to my plan:\nCourse: X\n- Y | Z"), b]),
-    ).toEqual([a]);
+    ).toEqual([]);
+  });
+
+  it("replace a card whose next message only starts like an answer", () => {
+    const [a, b] = [path(), path()];
+
+    expect(replaced([a, said("Add to my plan: more chess"), b])).toEqual([a]);
   });
 
   it("do not count cards of other kinds, or a learner's own message that holds one", () => {

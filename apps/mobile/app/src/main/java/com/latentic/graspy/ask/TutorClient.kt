@@ -23,13 +23,17 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** One message to the tutor, with what the learner's views did since the last and what went unanswered. */
+/**
+ * One message to the tutor, with what the learner's views did since the last, what went unanswered, and what
+ * the cards asked to keep in the tutor's context.
+ */
 data class TutorTurn(
     val text: String,
     val contextId: String?,
     val learner: JsonObject,
     val appCalls: List<JsonObject> = emptyList(),
     val unanswered: List<String> = emptyList(),
+    val modelContext: String = "",
 )
 
 /** The tutor could not be reached, or stopped before answering; [retryable] when trying again may help. */
@@ -107,6 +111,7 @@ class TutorClient(private val calls: Call.Factory, private val endpoint: HttpUrl
         val beside = buildJsonObject {
             if (turn.appCalls.isNotEmpty()) put(APP_CALLS, JsonArray(turn.appCalls))
             if (turn.unanswered.isNotEmpty()) put(UNANSWERED, JsonArray(turn.unanswered.map(::JsonPrimitive)))
+            if (turn.modelContext.isNotEmpty()) put(MODEL_CONTEXT, turn.modelContext)
         }
         if (beside.isNotEmpty()) add(buildJsonObject { put("data", beside) })
     }
@@ -116,6 +121,7 @@ class TutorClient(private val calls: Call.Factory, private val endpoint: HttpUrl
         private const val PROTOCOL_VERSION = "1.0"
         private const val APP_CALLS = "appCalls"
         private const val UNANSWERED = "unanswered"
+        private const val MODEL_CONTEXT = "modelContext"
         private const val READ_SECONDS = 120L
         private const val RETRY_MS = 600L
         private val JSON = "application/json".toMediaType()

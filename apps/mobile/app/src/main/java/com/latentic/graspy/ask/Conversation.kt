@@ -113,7 +113,12 @@ private fun ChatLog(
     ) {
         item { TutorSays(learn) { PlainReply(welcome) } }
         items(messages, key = ChatMessage::id) { message ->
-            MessageItem(learn, locale, server, message, onLink, ViewEvents(toolCalled = { name, arguments, _ -> ask.viewCalled(name, arguments) }, message = send))
+            val events = ViewEvents(
+                toolCalled = { name, arguments, _ -> ask.viewCalled(name, arguments) },
+                message = send,
+                keepContext = { text -> ask.keepContext(message.threadId, message.id, text) },
+            )
+            MessageItem(learn, locale, server, message, onLink, events)
         }
         if (answering) {
             item(key = "answering") {

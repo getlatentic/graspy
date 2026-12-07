@@ -1,6 +1,7 @@
 import type { ChatMessage } from "@/lib/chat-db";
 import { ANSWER_PATH, lastAnswerOf } from "./answering-calls";
 import type { AnsweredMeta } from "./answers-to";
+import { legacyPathCoursesOf } from "./legacy-answers";
 
 /** The card that proposes a path, whose topics the learner chooses among. */
 export const PATH_UI = "ui://graspy/path";
@@ -67,17 +68,23 @@ function keptOf(paths: Course[], chosen: Course[]): Set<string> {
   return kept;
 }
 
+/** The courses the learner's message chose on a path card: from the call it carries, else from
+ * the words a message kept from before the card answered by a call wrote. */
+function chosenIn(message: ChatMessage): Course[] | null {
+  const answer = lastAnswerOf(message, ANSWER_PATH);
+  return answer ? coursesIn(answer.courses) : legacyPathCoursesOf(message);
+}
+
 /** The learner's answer to a path card as its view is told it: the topics left out, by `stepKey`.
- * Read from the call the learner's message carries; null when it carries none, or names no topic
- * of this card. */
+ * Null when the message chose nothing, or no topic of this card. */
 export function pathAnswerOf(
   message: ChatMessage,
   card: ChatMessage,
 ): AnsweredMeta | null {
-  const answer = lastAnswerOf(message, ANSWER_PATH);
-  if (!answer) return null;
+  const chosen = chosenIn(message);
+  if (!chosen) return null;
   const paths = pathsOf(card);
-  const kept = keptOf(paths, coursesIn(answer.courses));
+  const kept = keptOf(paths, chosen);
   if (kept.size === 0) return null;
   const off = paths.flatMap((path, at) =>
     path.steps
@@ -104,7 +111,7 @@ export function replacedPathCards(
     const message = messages[at];
     if (message.sender === "user") reply = message;
     if (!holdsPath(message)) continue;
-    if (laterCard && !(reply && lastAnswerOf(reply, ANSWER_PATH))) {
+    if (laterCard && !(reply && chosenIn(reply))) {
       replaced.add(message.id);
     }
     laterCard = true;

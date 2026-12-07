@@ -56,8 +56,9 @@ export function useTutorChat({ curriculum, ...plan }: PlanDeps) {
   const { send: ask } = turn;
   const send = useCallback(
     async (...args: Parameters<typeof ask>) => {
-      await ask(...args);
+      const read = await ask(...args);
       sync();
+      return read;
     },
     [ask, sync],
   );

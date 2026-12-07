@@ -10,6 +10,21 @@ export const ANSWER_PATH = "answer_path";
 export const isAnsweringTool = (name: string): boolean =>
   name === ANSWER_DETAILS || name === ANSWER_PATH;
 
+/** The calls a turn sends: the taps, then the answers of messages whose turns failed, then the
+ * message's own answer last. The server keeps the newest calls past its cap and takes the last
+ * answer of a card as its answer, so an answer is never dropped for a tap. */
+export function callsToSend(
+  own: readonly AppCallRequest[],
+  failedAnswers: readonly AppCallRequest[],
+): AppCallRequest[] {
+  const answering = (call: AppCallRequest) => isAnsweringTool(call.params.name);
+  return [
+    ...own.filter((call) => !answering(call)),
+    ...failedAnswers,
+    ...own.filter(answering),
+  ];
+}
+
 /** The answering calls a message carries, in the order the views made them. */
 export const answeringCallsOf = (message: ChatMessage): AppCallRequest[] =>
   (message.metadata?.appCalls ?? []).filter((call) =>

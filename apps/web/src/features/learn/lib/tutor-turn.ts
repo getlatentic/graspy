@@ -17,7 +17,11 @@ import {
   type ThreadScope,
 } from "@/lib/chat-db";
 import type { MessageStore } from "./message-store";
-import { ANSWER_PATH, answeringCallsOf } from "./answering-calls";
+import {
+  ANSWER_PATH,
+  answeringCallsOf,
+  callsToSend,
+} from "./answering-calls";
 import { PlanChanges, PlanChangeUnconfirmed } from "./plan-changes";
 import type { Translate } from "@/lib/i18n-context";
 
@@ -65,11 +69,12 @@ interface TurnEvents {
   onReconnecting?: (reconnecting: boolean) => void;
 }
 
+/** Runs one turn; true once the tutor's reply is kept, false for a turn that failed or stopped. */
 export async function runTurn(
   request: TurnRequest,
   deps: TurnDeps,
   events: TurnEvents,
-): Promise<void> {
+): Promise<boolean> {
   let shown: StreamingMessage | null = null;
   let asked: ChatMessage | undefined = request.retryOf;
   try {
@@ -86,7 +91,7 @@ export async function runTurn(
       {
         ...request,
         unanswered: unanswered.texts,
-        calls: [...unanswered.calls, ...(request.calls ?? [])],
+        calls: callsToSend(request.calls ?? [], unanswered.calls),
       },
       thread,
       deps,
@@ -105,8 +110,10 @@ export async function runTurn(
       ...(reply.stopped ? { stopped: true } : {}),
     });
     await changes.carryOut(reply.actions);
+    return true;
   } catch (error) {
     await failed(error, { shown, asked }, deps.store, request.t);
+    return false;
   } finally {
     shown?.dispose();
   }

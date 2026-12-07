@@ -445,7 +445,7 @@ def test_a_level_after_school_with_no_course_left_is_refused_whole_so_the_class_
         country="SK", class_name="Undergraduate", course="!!! ;;; ???"
     )
 
-    assert details_of(answer) == NO_COURSE
+    assert details_of(answer, frozenset()) == NO_COURSE
     assert details_in(form_answer("SK", "Undergraduate", course="!!!"), NEW) is None
 
 

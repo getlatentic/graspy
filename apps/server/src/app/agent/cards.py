@@ -92,11 +92,16 @@ class Choice(Wire):
         return "\n".join([self.question, *options])
 
 
+# A language tag (BCP 47) is at most this long in practice; a name, as the app's config bounds it.
+MAX_LANGUAGE_CODE = 35
+MAX_LANGUAGE_NAME = 80
+
+
 class LanguageOption(Wire):
     """A language the form offers: the code that is saved and the English name that is shown."""
 
-    code: str
-    name: str
+    code: str = Field(min_length=1, max_length=MAX_LANGUAGE_CODE)
+    name: str = Field(min_length=1, max_length=MAX_LANGUAGE_NAME)
 
 
 class AboutYou(Wire):

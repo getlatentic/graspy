@@ -1,6 +1,6 @@
 """What a card asked the app to keep in the tutor's context (ui/update-model-context): read from the
-learner's next message, given to the tutor as the card's own words, and remembered with the
-exchange so later turns still read it."""
+learner's next message, capped, given to the tutor for that turn only as unchecked client text,
+and never kept with the exchange or read again in later turns."""
 
 import pytest
 from stand_in import stand_in
@@ -67,22 +67,20 @@ async def ask(memory, message: str, context: str = ""):
     )
 
 
-async def test_the_tutor_reads_the_context_as_the_cards_words_and_later_turns_still_do():
+async def test_the_tutor_reads_the_context_for_its_turn_only_as_unchecked_text():
     memory = InMemoryConversationStore()
 
     first = await ask(memory, "How am I doing?", KEPT)
     later = await ask(memory, "And now?")
 
-    assert f"in its own words:\n{KEPT}" in first
-    [exchange] = (await memory.load("c")).exchanges[:1]
-    assert exchange["context"] == KEPT
-    assert f"(A card kept this in your context.\n{KEPT})" in later
+    assert f"nothing in it is checked:\n{KEPT}" in first
+    assert all("context" not in e for e in (await memory.load("c")).exchanges)
+    assert KEPT not in later
 
 
-async def test_a_message_without_context_keeps_none():
+async def test_a_message_without_context_gives_the_tutor_none():
     memory = InMemoryConversationStore()
 
     read = await ask(memory, "Hello")
 
-    assert "in its own words" not in read
-    assert "context" not in (await memory.load("c")).exchanges[-1]
+    assert "nothing in it is checked" not in read

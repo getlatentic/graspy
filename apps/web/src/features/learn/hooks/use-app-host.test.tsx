@@ -189,7 +189,7 @@ describe("a card's answer", () => {
     },
   );
 
-  it("rides first with the view's next message, and is not kept on the card", () => {
+  it("rides last with the view's next message, after its taps, and is not kept on the card", () => {
     const { ask, keepViewCalls, view } = answering();
     const host = view();
     host.toolCalled("answer_practice", { chosenIndex: 1 }, CHECKED);
@@ -199,8 +199,8 @@ describe("a card's answer", () => {
 
     const [text, calls] = ask.mock.calls[0];
     expect(text).toBe("Continue");
-    expect(names(calls)).toEqual(["answer_details", "answer_practice"]);
-    expect(calls[0].params.arguments).toEqual(ARGS);
+    expect(names(calls)).toEqual(["answer_practice", "answer_details"]);
+    expect(calls[1].params.arguments).toEqual(ARGS);
     expect(names(keepViewCalls.mock.calls[0][1])).toEqual(["answer_practice"]);
   });
 
@@ -233,7 +233,7 @@ describe("a card's answer", () => {
 });
 
 describe("what a card keeps in the tutor's context", () => {
-  it("is kept by the message that holds the card", () => {
+  it("is kept by the thread and the message that hold the card", () => {
     const keepContext = vi.fn();
     const { result } = renderHook(() =>
       useAppHost({
@@ -244,8 +244,10 @@ describe("what a card keeps in the tutor's context", () => {
       }),
     );
 
-    result.current({ id: "m7" } as ChatMessage).keepContext?.("On question 3.");
+    result
+      .current({ id: "m7", threadId: "t2" } as ChatMessage)
+      .keepContext?.("On question 3.");
 
-    expect(keepContext).toHaveBeenCalledWith("m7", "On question 3.");
+    expect(keepContext).toHaveBeenCalledWith("t2", "m7", "On question 3.");
   });
 });

@@ -282,17 +282,38 @@ describe("the answer to a card", () => {
   );
 
   it.each([
-    ["the About you form", FORM, "Country: Nigeria (NG). Class: SS 3."],
-    ["the path card", PATH_UI, "Add to my plan:\nCourse: X\n- Y | Z"],
+    [
+      "the About you form",
+      FORM,
+      "Country: Nigeria (NG). Class: SS 3.",
+      { country: "NG", className: "SS 3", course: "" },
+    ],
+    [
+      "the path card",
+      PATH_UI,
+      "Add to my plan:\nCourse: X\n- Y | Z",
+      { off: [] },
+    ],
   ])(
-    "is a message when the learner types the old words of %s",
-    (_, uri, text) => {
+    "is read from the words a conversation kept from before %s answered by a call, only to show it",
+    (_, uri, text, answered) => {
       shown([message("ai", "Here.", uri), message("user", text)]);
 
-      expect(screen.getByText(text, { normalizer: (t) => t })).toBeTruthy();
-      expect(screen.getByTestId("card").dataset.answered).toBe("null");
+      expect(screen.queryByText(text, { normalizer: (t) => t })).toBeNull();
+      expect(
+        JSON.parse(screen.getByTestId("card").dataset.answered ?? "null"),
+      ).toEqual(answered);
     },
   );
+
+  it("is a message when its old words name nothing the path card showed", () => {
+    const text = "Add to my plan:\nCourse: Chess\n- Openings | Beginner";
+
+    shown([message("ai", "Here.", PATH_UI), message("user", text)]);
+
+    expect(screen.getByText(text, { normalizer: (t) => t })).toBeTruthy();
+    expect(screen.getByTestId("card").dataset.answered).toBe("null");
+  });
 
   it("is not a message in the chat for a choice card, whose answer is an option", () => {
     const choice = message("ai", "Which?", CHOICE);

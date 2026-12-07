@@ -9,10 +9,10 @@ from pydantic import Field
 
 from ..app_tool import AppTool, tool_error
 from ..caller import Caller
-from ..config.languages import MAX_NAME
+from ..config.languages import LESSON_LANGUAGES, MAX_NAME
 from ..education.catalogue import countries, country_name
 from ..wire import Wire
-from .cards import LanguageOption
+from .cards import MAX_LANGUAGE_CODE, LanguageOption
 from .course import clean_course
 from .details import AFTER_SCHOOL, class_named
 from .form_language import confirmed_language
@@ -25,7 +25,7 @@ MAX_COURSE_TYPED = 200
 NOT_A_COUNTRY = "That country is not one the app has."
 NOT_A_CLASS = "That class is not one of {country}'s."
 NO_COURSE = "Say what you study in a few words."
-NOT_A_LANGUAGE = "That language is not one the form offered."
+NOT_A_LANGUAGE = "Choose a language the form offers."
 
 
 class DetailsAnswer(Wire):
@@ -39,7 +39,7 @@ class DetailsAnswer(Wire):
     # The language option chosen; none from a form that offered none.
     language: LanguageOption | None = None
     # The code of the language the card started on, which says whether the learner changed it.
-    started_on: str | None = Field(default=None, max_length=MAX_NAME)
+    started_on: str | None = Field(default=None, max_length=MAX_LANGUAGE_CODE)
 
 
 class DetailsAnswered(Wire):
@@ -52,9 +52,17 @@ class DetailsAnswered(Wire):
     language: str | None = None
 
 
-def details_of(answer: DetailsAnswer) -> SetDetails | str:
+def offered_without_context(answer: DetailsAnswer) -> frozenset[str]:
+    """The codes a form can offer whoever it was shown to: the languages lessons can be asked in,
+    and the one it says it started on. The turn checks against what the learner's own form offered."""
+    started = {answer.started_on} if answer.started_on else set()
+    return frozenset({language.code for language in LESSON_LANGUAGES} | started)
+
+
+def details_of(answer: DetailsAnswer, offered: frozenset[str]) -> SetDetails | str:
     """The details an answer makes, or why it makes none. A level after school needs a course, so
-    the learner never loses their class to a course with nothing left of it."""
+    the learner never loses their class to a course with nothing left of it. The language must be
+    one of the `offered` codes."""
     code = answer.country.upper()
     if code not in countries():
         return NOT_A_COUNTRY
@@ -66,7 +74,7 @@ def details_of(answer: DetailsAnswer) -> SetDetails | str:
         return NO_COURSE
     chosen = (
         confirmed_language(answer.language, answer.started_on)
-        if answer.language
+        if answer.language and answer.language.code in offered
         else None
     )
     if answer.language and chosen is None:
@@ -106,7 +114,7 @@ def described(saved: SetDetails) -> str:
 
 async def answer_details(answer: DetailsAnswer, _caller: Caller) -> dict:
     """Nothing is kept here: the app saves the details from the turn the answer starts."""
-    saved = details_of(answer)
+    saved = details_of(answer, offered_without_context(answer))
     if isinstance(saved, str):
         return tool_error(saved)
     return {
@@ -115,16 +123,11 @@ async def answer_details(answer: DetailsAnswer, _caller: Caller) -> dict:
     }
 
 
-def _told(answer: DetailsAnswer) -> str:
-    saved = details_of(answer)
-    return saved if isinstance(saved, str) else described(saved)
-
-
 DETAILS_TOOL = AppTool(
     ANSWER_DETAILS,
     "The learner's answer on the About you form: their country, class, course after school and "
     "the language of their course, checked against the catalogue.",
     DetailsAnswer,
     answer_details,
-    told=_told,
+    answers_card=True,
 )

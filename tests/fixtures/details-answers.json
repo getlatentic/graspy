@@ -2,16 +2,40 @@
   "tool": "answer_details",
   "answers": [
     {
-      "arguments": { "country": "NG", "className": "SS 3", "course": "" },
-      "answered": { "country": "NG", "className": "SS 3", "course": "" }
+      "arguments": {
+        "country": "NG",
+        "className": "SS 3",
+        "course": ""
+      },
+      "answered": {
+        "country": "NG",
+        "className": "SS 3",
+        "course": ""
+      }
     },
     {
-      "arguments": { "country": "SK", "className": "Grade 7", "course": "" },
-      "answered": { "country": "SK", "className": "Grade 7", "course": "" }
+      "arguments": {
+        "country": "SK",
+        "className": "Grade 7",
+        "course": ""
+      },
+      "answered": {
+        "country": "SK",
+        "className": "Grade 7",
+        "course": ""
+      }
     },
     {
-      "arguments": { "country": "NG", "className": "Undergraduate", "course": "Law" },
-      "answered": { "country": "NG", "className": "Undergraduate", "course": "Law" }
+      "arguments": {
+        "country": "NG",
+        "className": "Undergraduate",
+        "course": "Law"
+      },
+      "answered": {
+        "country": "NG",
+        "className": "Undergraduate",
+        "course": "Law"
+      }
     },
     {
       "arguments": {
@@ -30,41 +54,90 @@
         "country": "NG",
         "className": "SS 3",
         "course": "",
-        "language": { "code": "yo", "name": "Yoruba" },
+        "language": {
+          "code": "yo",
+          "name": "Yoruba"
+        },
         "startedOn": "yo"
       },
-      "answered": { "country": "NG", "className": "SS 3", "course": "", "language": "yo" }
+      "answered": {
+        "country": "NG",
+        "className": "SS 3",
+        "course": "",
+        "language": "yo"
+      }
     },
     {
       "arguments": {
         "country": "GB",
         "className": "Undergraduate",
         "course": "Law",
-        "language": { "code": "es", "name": "Spanish" },
+        "language": {
+          "code": "es",
+          "name": "Spanish"
+        },
         "startedOn": "es"
       },
-      "answered": { "country": "GB", "className": "Undergraduate", "course": "Law", "language": "es" }
+      "answered": {
+        "country": "GB",
+        "className": "Undergraduate",
+        "course": "Law",
+        "language": "es"
+      }
     },
     {
       "arguments": {
         "country": "NG",
         "className": "SS 3",
         "course": "",
-        "language": { "code": "ha", "name": "Hausa" },
+        "language": {
+          "code": "ha",
+          "name": "Hausa"
+        },
         "startedOn": "yo"
       },
-      "answered": { "country": "NG", "className": "SS 3", "course": "", "language": "ha" }
+      "answered": {
+        "country": "NG",
+        "className": "SS 3",
+        "course": "",
+        "language": "ha"
+      }
     }
   ],
   "refused": [
-    { "country": "ZZ", "className": "SS 3", "course": "" },
-    { "country": "NG", "className": "Grade 7", "course": "" },
-    { "country": "NG", "className": "Undergraduate", "course": "   " },
+    {
+      "country": "ZZ",
+      "className": "SS 3",
+      "course": ""
+    },
+    {
+      "country": "NG",
+      "className": "Grade 7",
+      "course": ""
+    },
+    {
+      "country": "NG",
+      "className": "Undergraduate",
+      "course": "   "
+    },
     {
       "country": "NG",
       "className": "SS 3",
       "course": "",
-      "language": { "code": "xx", "name": "Yoruba" }
+      "language": {
+        "code": "xx",
+        "name": "Yoruba"
+      }
+    },
+    {
+      "country": "NG",
+      "className": "SS 3",
+      "course": "",
+      "language": {
+        "code": "es",
+        "name": "Spanish"
+      },
+      "startedOn": "en"
     }
   ]
 }

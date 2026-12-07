@@ -477,7 +477,7 @@ describe("a turn whose answer changes the plan", () => {
     ["path", PATH_ANSWER, () => PATH_CALL],
     ["form", "Continue", () => DETAILS_CALL],
   ])(
-    "sends a %s answer whose turn failed again with the next message, before its own calls",
+    "sends a %s answer whose turn failed again with the next message, after its taps",
     async (_, text, call) => {
       const sent: TutorTurn[] = [];
       let attempt = 0;
@@ -493,11 +493,29 @@ describe("a turn whose answer changes the plan", () => {
       await turn.run("Hello?", undefined, { calls: [tap] });
 
       expect(sent[0].unanswered).toEqual([text]);
-      expect(sent[0].appCalls).toEqual([call(), tap]);
+      expect(sent[0].appCalls).toEqual([tap, call()]);
       const hello = turn.shown().find((m) => m.content === "Hello?");
       expect(hello?.metadata?.appCalls).toEqual([tap]);
     },
   );
+
+  it("sends the message's own answer last, after a failed turn's answer, so it is the newest", async () => {
+    const sent: TutorTurn[] = [];
+    let attempt = 0;
+    const turn = turnWith(async (asked) => {
+      attempt += 1;
+      if (attempt === 1) throw new ApiError("Failed", 0);
+      sent.push(asked);
+      return { ...REPLY, cards: [] };
+    });
+    const tap = appCall("answer_practice", { chosenIndex: 1 });
+    const again = appCall("answer_details", { country: "SK", className: "Grade 8" });
+
+    await turn.run("Continue", undefined, { calls: [DETAILS_CALL] });
+    await turn.run("Continue", undefined, { calls: [again, tap] });
+
+    expect(sent[0].appCalls).toEqual([tap, DETAILS_CALL, again]);
+  });
 
   it("tells the tutor what the cards keep in its context, with this message only", async () => {
     const sent: TutorTurn[] = [];

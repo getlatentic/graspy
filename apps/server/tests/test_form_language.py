@@ -88,8 +88,10 @@ def test_a_code_and_name_that_disagree_save_nothing():
     assert answer("tlh", "Klingon") is None
 
 
-def test_a_language_the_app_knows_is_taken_though_lessons_cannot_be_asked_in_it():
-    saved = answer("es", "Spanish", started_on="es")
+def test_a_language_the_learners_form_started_on_is_taken_though_lessons_cannot_be_asked_in_it():
+    context = NEW.model_copy(update={"form_language": "Spanish"})
+
+    saved = answer("es", "Spanish", started_on="es", context=context)
 
     assert (saved.language, saved.language_code, saved.language_changed) == (
         "Spanish",
@@ -99,13 +101,26 @@ def test_a_language_the_app_knows_is_taken_though_lessons_cannot_be_asked_in_it(
 
 
 def test_a_language_of_the_learners_own_plan_is_taken_under_its_own_name():
-    saved = answer("tamil", "Tamil", started_on="tamil")
+    context = NEW.model_copy(update={"plan_language": "Tamil"})
+
+    saved = answer("tamil", "Tamil", started_on="en", context=context)
 
     assert (saved.language, saved.language_code, saved.language_changed) == (
         "Tamil",
         "tamil",
-        False,
+        True,
     )
+
+
+@pytest.mark.parametrize(
+    ("code", "name", "started"),
+    [("es", "Spanish", "es"), ("es", "Spanish", None), ("tamil", "Tamil", "tamil")],
+    ids=["known-claims-it-started-there", "known", "own-name-not-in-plan"],
+)
+def test_a_crafted_call_naming_a_language_the_learners_form_never_offered_saves_nothing(
+    code, name, started
+):
+    assert answer(code, name, started_on=started) is None
 
 
 @pytest.mark.parametrize(

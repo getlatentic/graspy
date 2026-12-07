@@ -10,7 +10,12 @@ from collections.abc import Callable
 from pydantic import BaseModel, ConfigDict
 
 from ..education.catalogue import code_named, countries, country_name, of_country
-from ..education.stage import FormStage, form_stage, school_stage
+from ..education.stage import (
+    AFTER_SCHOOL_PREFIXES,
+    FormStage,
+    form_stage,
+    school_stage,
+)
 from .context import LearnerContext
 from .course import clean_course
 from .refusal import refusal
@@ -108,8 +113,9 @@ def set_details_tool(
         course: str | None = None,
     ) -> dict | Outcome:
         """Save the learner's class, country and course once they have been shown
-        the form and told you them in words instead. It only fills in what is
-        not kept yet. Use it only for what
+        the form and told you them in words instead, or the course of a learner
+        whose kept class is Undergraduate or Graduate with no course yet. It only
+        fills in what is not kept yet. Use it only for what
         the learner said about themselves, never for a guess or for someone else;
         leave out what they did not say. A class of Undergraduate or Graduate needs
         the course they study. Then say in a few words what you saved.
@@ -120,7 +126,7 @@ def set_details_tool(
             course: What an undergraduate or graduate studies, e.g. "Accounting".
         """
         if kept(context):
-            return refusal(DETAILS_KEPT)
+            return course_for_kept_class(context, one_line(course), messages)
         if not form_shown and context.forms_due:
             return refusal(FORM_FIRST)
         return saved_from_words(
@@ -132,6 +138,46 @@ def set_details_tool(
         )
 
     return set_details
+
+
+def _kept_level_without_course(context: LearnerContext) -> str | None:
+    """The level after school a learner's kept class is, when it was kept with no course."""
+    grade = (context.grade_level or "").strip()
+    for level, prefix in zip(AFTER_SCHOOL, AFTER_SCHOOL_PREFIXES, strict=True):
+        student = prefix.rstrip(", ")
+        if grade in (level, student):
+            return level
+        rest = grade.removeprefix(student).lstrip(", ").removeprefix("studying")
+        if grade.startswith(f"{student},") and not clean_course(rest):
+            return level
+    return None
+
+
+def course_for_kept_class(
+    context: LearnerContext, course: str, messages: tuple[str, ...]
+) -> dict | Outcome:
+    """A learner whose kept class is a level after school with no course yet may say what they
+    study: the course is saved with the class and country already kept. Anything else is kept as
+    it is."""
+    level = _kept_level_without_course(context)
+    studies = clean_course(course)
+    if not (
+        level and context.country_code and studies and phrase_said(course, messages)
+    ):
+        return refusal(DETAILS_KEPT)
+    saved = SetDetails(
+        class_name=level,
+        country=country_name(context.country_code),
+        course=studies,
+        country_code=context.country_code,
+    )
+    return Outcome(
+        told={
+            "done": f"The app is saving that they study {studies}. Say so in a few words, and "
+            "carry on with what they came to learn."
+        },
+        actions=(saved,),
+    )
 
 
 def class_named(country_code: str, name: str) -> str | None:

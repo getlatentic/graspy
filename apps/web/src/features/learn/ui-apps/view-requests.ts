@@ -5,7 +5,7 @@ import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/client";
 export const MAX_MESSAGE = 2000;
 /** What a view keeps in the tutor's context, which the server takes up to this
  * (apps/server/src/app/agent/model_context.py MAX_CONTEXT). */
-export const MAX_CONTEXT = 4000;
+export const MAX_CONTEXT = 1000;
 
 /** What one view may ask of the host in a window: a message for each of the learner's presses, and
  * the context as often as a view that updates it on each change needs. */
