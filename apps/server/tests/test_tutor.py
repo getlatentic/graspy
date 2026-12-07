@@ -557,18 +557,24 @@ async def test_practice_and_passages_are_aimed_at_the_learners_stage():
     assert "a passage is 60 to 120 words" in told
 
 
-# The tutor's instructions exactly as they were before it knew the stage.
+def test_the_tutor_names_the_language_on_every_code_fence():
+    assert "opening line names the" in " ".join(TutorTurn.instructions.split())
+    assert "```python" in TutorTurn.instructions
+
+
+# The tutor's instructions for a learner whose stage is unknown, kept as a file
+# so a change to them shows in review.
 WITHOUT_STAGE = (
     Path(__file__).parent / "tutor_instructions_without_stage.txt"
 ).read_text()
 
 
-def test_the_tutor_without_a_stage_is_word_for_word_the_tutor_before_stages():
+def test_the_tutor_without_a_stage_is_word_for_word_the_snapshot():
     assert TutorTurn.instructions == WITHOUT_STAGE
 
 
 @pytest.mark.parametrize("grade_level", ["JSS 1", "Standard", None])
-async def test_a_class_the_catalogue_cannot_place_meets_the_tutor_as_before(
+async def test_a_class_the_catalogue_cannot_place_meets_the_snapshot_tutor(
     grade_level,
 ):
     lm = await turn_for(grade_level)

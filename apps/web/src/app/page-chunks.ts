@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { highlighterLoading } from "@/components/code-block/use-highlighted-code";
 
 // Kept off the landing page; prefetched in the app so they open offline.
 const pages = {
@@ -72,6 +73,8 @@ function recordReload(now: number): void {
 // offline (the browser's offline page would show), nor right after a reload.
 export function recoverFromStaleChunk(event: Event, now = Date.now()): boolean {
   if (backgroundDownloads > 0) return false;
+  // A code block that cannot fetch its highlighter stays plain: no reload mid-reply.
+  if (highlighterLoading()) return false;
   if (!navigator.onLine || reloadedRecently(now)) return false;
   recordReload(now);
   event.preventDefault();

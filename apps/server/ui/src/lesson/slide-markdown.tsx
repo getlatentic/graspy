@@ -1,11 +1,14 @@
 import { Children, isValidElement, useMemo, type ReactNode } from "react";
 import type { Components } from "react-markdown";
+import { CodeBlock } from "@/shared/code-block/code-block";
+import { fenceLanguage } from "@/shared/code-block/fence-language";
 import { Markdown } from "@/shared/markdown";
 
 const CODE_BLOCK =
   "overflow-x-auto rounded-control bg-raised p-4 font-mono text-sm leading-6";
 
-// A fenced block is a `pre` holding one `code`, set plainly. Only code inside a sentence is a pill.
+// A fenced block is a `pre` holding one `code`. It is set as monospace text, in
+// token colours when the fence names a language. Only code inside a sentence is a pill.
 function FencedCode({ children }: { children?: ReactNode }) {
   const fence = Children.toArray(children)[0];
   if (!isValidElement<{ className?: string; children?: ReactNode }>(fence)) {
@@ -15,18 +18,28 @@ function FencedCode({ children }: { children?: ReactNode }) {
       </pre>
     );
   }
-  const language = fence.props.className ?? "";
+  const className = fence.props.className ?? "";
   // These are drawn by the `code` component below, each in its own box.
   if (
-    language.includes("language-tikz") ||
-    language.includes("language-math")
+    className.includes("language-tikz") ||
+    className.includes("language-math")
   ) {
     return <>{children}</>;
   }
+  const code = fence.props.children;
+  if (typeof code !== "string") {
+    return (
+      <pre dir="ltr" className={CODE_BLOCK}>
+        <code>{code}</code>
+      </pre>
+    );
+  }
   return (
-    <pre dir="ltr" className={CODE_BLOCK}>
-      <code>{fence.props.children}</code>
-    </pre>
+    <CodeBlock
+      code={code}
+      language={fenceLanguage(className)}
+      className={CODE_BLOCK}
+    />
   );
 }
 

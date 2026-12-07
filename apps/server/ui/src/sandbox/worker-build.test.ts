@@ -51,7 +51,7 @@ describe("the sandbox worker's build", () => {
       hashed.map((name) => `/${name}`).sort(),
     );
     for (const name of hashed)
-      expect(listed[`/${name}`]).toBe(
+      expect(listed[`/${name}`], name).toBe(
         createHash("sha256").update(files.get(name)!).digest("base64"),
       );
   });

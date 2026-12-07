@@ -26,7 +26,8 @@ PRIMARY_2 = "Primary 2 (Primary), Nigeria, age 7"
 PRIMARY_5 = "Primary 5 (Primary), Nigeria, age 10"
 JSS_1 = "JSS 1 (Junior Secondary School), Nigeria, age 12"
 SS_2 = "SS 2 (Senior Secondary School), Nigeria, age 16"
-# Each lesson call's system prompt exactly as it was before stages.
+# Each lesson call's system prompt for a class with no stage, kept as a file so a
+# change to it shows in review.
 WITHOUT_STAGE = json.loads(
     (Path(__file__).parent / "lesson_prompts_without_stage.json").read_text()
 )
@@ -312,7 +313,7 @@ async def test_the_plan_each_slide_and_the_practice_are_told_the_stage_and_age(
 
 
 @pytest.mark.parametrize("grade", [GRADE, "Standard", "Primary 2"])
-async def test_a_class_the_catalogue_cannot_place_is_asked_word_for_word_as_before(
+async def test_a_class_the_catalogue_cannot_place_is_asked_word_for_word_as_the_snapshot(
     grade,
 ):
     """Measured: even inputs saying the stage was not known took local
@@ -325,6 +326,14 @@ async def test_a_class_the_catalogue_cannot_place_is_asked_word_for_word_as_befo
         *[WITHOUT_STAGE["GenerateSlide"]] * MIN_SLIDES,
         WITHOUT_STAGE["GeneratePracticeQuestion"],
     ]
+
+
+def test_a_slide_and_a_practice_question_are_told_to_name_the_language_on_every_code_fence():
+    for call in ("GenerateSlide", "GeneratePracticeQuestion"):
+        told = " ".join(WITHOUT_STAGE[call].split())
+
+        assert "fenced Markdown block whose opening line names the language" in told
+        assert "Never open a fence with no name." in told
 
 
 async def test_a_placed_class_is_asked_with_the_stage_added_to_the_same_prompt():
