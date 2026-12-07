@@ -48,6 +48,7 @@ describe("scopeContext", () => {
 
     expect(scopeContext(asked, general).language).toBe("Hausa");
     expect(scopeContext(curriculum, general).language).toBe("Yoruba");
+    expect(scopeContext(asked, general).planLanguage).toBe("Yoruba");
   });
 
   it("says a plan is empty only when it has no subjects", () => {
@@ -78,6 +79,7 @@ describe("scopeContext", () => {
     expect(scopeContext(curriculum, topicScope)).toEqual({
       country: "Nigeria",
       language: "Yoruba",
+      planLanguage: "Yoruba",
       gradeLevel: "JSS 1",
       planId: "plan-1",
       subject: "Mathematics",

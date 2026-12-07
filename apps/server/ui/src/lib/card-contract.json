@@ -148,7 +148,7 @@
         "totalTopics": 2,
         "country": "Nigeria",
         "language": "English",
-        "planLanguage": null,
+        "planLanguage": "English",
         "gradeLevel": "Undergraduate",
         "buildsOn": [
           "Limits"

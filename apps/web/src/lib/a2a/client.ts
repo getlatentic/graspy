@@ -110,6 +110,8 @@ export interface LearnerContext {
   /** The learner's plan has no subjects yet, as one made for the try link's chat. */
   emptyPlan?: boolean;
   language?: string;
+  /** The plan's own language, which a lesson made before languages could be asked for is in. */
+  planLanguage?: string;
   gradeLevel?: string;
   subject?: string;
   subjectSlug?: string;

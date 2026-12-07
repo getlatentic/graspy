@@ -156,6 +156,10 @@ class LearnerContext(BaseModel):
     # The language their lessons are written in, as the app keeps it for the plan: the one they asked
     # the tutor for, else the plan's own, whatever it is.
     language: Annotated[str | None, BeforeValidator(cleaned_language)] = None
+    # The plan's own language, which a lesson kept before a language could be asked for is in.
+    plan_language: Annotated[str | None, BeforeValidator(cleaned_language)] = Field(
+        default=None, alias="planLanguage"
+    )
     grade_level: Short | None = Field(default=None, alias="gradeLevel")
     # Sent by an app whose learner's plan has no subjects yet.
     empty_plan: bool = Field(default=False, alias="emptyPlan")

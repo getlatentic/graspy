@@ -229,18 +229,26 @@ async def test_a_lesson_kept_for_a_plan_in_spanish_opens_for_spanish_and_not_for
     assert [r.language for r in server.state.service.requests] == ["Yoruba"]
 
 
+IN_ENGLISH_PLAN = {**TARGET, "planLanguage": "English"}
+IN_ENGLISH_PLAN_YORUBA = {**YORUBA_TARGET, "planLanguage": "English"}
+
+
 async def test_a_legacy_lesson_is_not_served_for_another_language_and_opens_again_on_switching_back(
     server,
 ):
     await keep_on_record(server, LESSON)
 
     async with connected(server) as client:
-        await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        await client.call_tool("give_lesson", {"target": IN_ENGLISH_PLAN_YORUBA})
     await finish_making(server)
     async with connected(server) as client:
-        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
-        back = await client.call_tool("give_lesson", {"target": TARGET})
-        asked_again = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        yoruba = await client.call_tool(
+            "give_lesson", {"target": IN_ENGLISH_PLAN_YORUBA}
+        )
+        back = await client.call_tool("give_lesson", {"target": IN_ENGLISH_PLAN})
+        asked_again = await client.call_tool(
+            "give_lesson", {"target": IN_ENGLISH_PLAN_YORUBA}
+        )
 
     assert yoruba.structured_content["lesson"]["language"] == "Yoruba"
     assert yoruba.structured_content["lessonId"] != "lesson-1"
@@ -251,6 +259,47 @@ async def test_a_legacy_lesson_is_not_served_for_another_language_and_opens_agai
         == yoruba.structured_content["lessonId"]
     )
     assert [r.language for r in server.state.service.requests] == ["Yoruba"]
+
+
+async def test_a_legacy_lesson_opens_for_any_language_when_the_plans_language_is_not_known(
+    server,
+):
+    """A card from before the plan's language was sent: never make a second lesson for want of it."""
+    await keep_on_record(server, LESSON)
+
+    async with connected(server) as client:
+        yoruba = await client.call_tool("give_lesson", {"target": YORUBA_TARGET})
+        english = await client.call_tool("give_lesson", {"target": TARGET})
+
+    assert yoruba.structured_content["lessonId"] == "lesson-1"
+    assert english.structured_content["lessonId"] == "lesson-1"
+    assert server.state.service.requests == []
+
+
+async def test_a_legacy_lesson_of_a_yoruba_plan_opens_for_the_start_card_and_the_app_alike(
+    server,
+):
+    from test_lesson_start import ADDED, PLANNED
+
+    from app.agent.lesson_start import target_for
+
+    await keep_on_record(server, LESSON)
+    context = PLANNED.model_copy(
+        update={"language": "Yoruba", "plan_language": "Yoruba"}
+    )
+    card_target = target_for(context, ADDED.paths[0], 0)
+    kept = card_target.ref()
+    await server.state.keeping.learners.change(
+        DEVICE, LessonKept(topic=kept, lesson_id="lesson-1")
+    )
+
+    async with connected(server) as client:
+        opened = await client.call_tool(
+            "give_lesson", {"target": card_target.model_dump(by_alias=True)}
+        )
+
+    assert opened.structured_content["lessonId"] == "lesson-1"
+    assert server.state.service.requests == []
 
 
 async def test_watching_a_lesson_in_another_language_files_nothing(server):

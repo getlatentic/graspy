@@ -192,7 +192,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "start_lesson",
         lambda turn: start_lesson_tool(
-            turn.context, turn.added, turn.workshop, turn.language, turn.message
+            turn.context, turn.added, turn.workshop, turn.language
         ),
         ui=START_UI,
         listed=False,

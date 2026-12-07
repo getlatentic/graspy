@@ -55,8 +55,8 @@ describe("the lesson copies", () => {
     expect(copied).toHaveLength(2);
     expect(copied).toEqual(
       expect.arrayContaining([
-        { ...FRACTIONS, lessonId: "lesson-1" },
-        { ...DECIMALS, lessonId: null },
+        { ...FRACTIONS, lessonId: "lesson-1", languageKey: "en" },
+        { ...DECIMALS, lessonId: null, languageKey: "en" },
       ]),
     );
     for (const read of reads) expect(read).not.toHaveBeenCalled();
@@ -66,10 +66,10 @@ describe("the lesson copies", () => {
     const { keepLessonCopy, lessonCopy } = await fresh();
     await keepLessonCopy(FRACTIONS, CARD, "lesson-1", "English");
 
-    expect(await lessonCopy(FRACTIONS, "English")).toEqual(CARD);
-    expect(await lessonCopy(FRACTIONS, "en")).toEqual(CARD);
-    expect(await lessonCopy(FRACTIONS, "English (Nigeria)")).toEqual(CARD);
-    expect(await lessonCopy(FRACTIONS, "Yoruba")).toBeNull();
+    expect(await lessonCopy(FRACTIONS, "English", "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "en", "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "English (Nigeria)", "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "Yoruba", "English")).toBeNull();
   });
 
   it("keep a copy for each language, and one never replaces another", async () => {
@@ -79,17 +79,17 @@ describe("the lesson copies", () => {
     await keepLessonCopy(FRACTIONS, english, "en-1", "English");
     await keepLessonCopy(FRACTIONS, yoruba, "yo-1", "Yoruba");
 
-    expect(await lessonCopy(FRACTIONS, "English")).toEqual(english);
-    expect(await lessonCopy(FRACTIONS, "Yoruba")).toEqual(yoruba);
+    expect(await lessonCopy(FRACTIONS, "English", "English")).toEqual(english);
+    expect(await lessonCopy(FRACTIONS, "Yoruba", "English")).toEqual(yoruba);
   });
 
   it("keep a copy in a language lessons cannot be asked in under its own name", async () => {
     const { keepLessonCopy, lessonCopy } = await fresh();
     await keepLessonCopy(FRACTIONS, CARD, "es-1", "Spanish");
 
-    expect(await lessonCopy(FRACTIONS, "spanish")).toEqual(CARD);
-    expect(await lessonCopy(FRACTIONS, "English")).toBeNull();
-    expect(await lessonCopy(FRACTIONS, "Arabic")).toBeNull();
+    expect(await lessonCopy(FRACTIONS, "spanish", "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "English", "English")).toBeNull();
+    expect(await lessonCopy(FRACTIONS, "Arabic", "English")).toBeNull();
   });
 
   it("list each language's copy, and drop all of a topic's together", async () => {
@@ -101,7 +101,9 @@ describe("the lesson copies", () => {
     expect(await copiedLessons()).toHaveLength(3);
     await dropLessonCopies([FRACTIONS]);
 
-    expect(await copiedLessons()).toEqual([{ ...DECIMALS, lessonId: "en-2" }]);
+    expect(await copiedLessons()).toEqual([
+      { ...DECIMALS, lessonId: "en-2", languageKey: "en" },
+    ]);
   });
 
   it("keep a bounded number of languages for a topic", async () => {
@@ -115,7 +117,7 @@ describe("the lesson copies", () => {
     expect(kept.map((copy) => copy.lessonId)).toContain("l-9");
   });
 
-  it("made before copies named a language are served for any", async () => {
+  it("made before copies named a language are served for the plan's own language only", async () => {
     const earlier = new IDBFactory();
     await new Promise<void>((resolve, reject) => {
       const open = earlier.open("graspy-db", 11);
@@ -137,10 +139,12 @@ describe("the lesson copies", () => {
     vi.stubGlobal("indexedDB", earlier);
     const { copiedLessons, lessonCopy } = await fresh();
 
-    expect(await lessonCopy(FRACTIONS, "Yoruba")).toEqual(CARD);
-    expect(await lessonCopy(FRACTIONS, "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "Yoruba", "English")).toBeNull();
+    expect(await lessonCopy(FRACTIONS, "English", "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "Yoruba", "Yoruba")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "English", "Yoruba")).toBeNull();
     expect(await copiedLessons()).toEqual([
-      { ...FRACTIONS, lessonId: "old-1" },
+      { ...FRACTIONS, lessonId: "old-1", languageKey: "" },
     ]);
   });
 
@@ -148,14 +152,14 @@ describe("the lesson copies", () => {
     const { keepLessonCopy, lessonCopy } = await fresh();
     await keepLessonCopy(FRACTIONS, CARD, "lesson-1", "Yoruba");
 
-    expect(await lessonCopy(FRACTIONS, "Yoruba")).toEqual(CARD);
-    expect(await lessonCopy(FRACTIONS, "English")).toBeNull();
+    expect(await lessonCopy(FRACTIONS, "Yoruba", "English")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "English", "English")).toBeNull();
   });
 
   it("serve the copy of a language lessons cannot be written in as English", async () => {
     const { keepLessonCopy, lessonCopy } = await fresh();
     await keepLessonCopy(FRACTIONS, CARD, "lesson-1", "English");
 
-    expect(await lessonCopy(FRACTIONS, "en")).toEqual(CARD);
+    expect(await lessonCopy(FRACTIONS, "en", "English")).toEqual(CARD);
   });
 });

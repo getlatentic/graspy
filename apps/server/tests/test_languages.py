@@ -7,6 +7,7 @@ from app.config.languages import (
     GENERATION_LANGUAGE,
     TRANSLATED_LANGUAGES,
     generation_language_for,
+    language_key,
     lesson_language_named,
     needs_translation,
     same_language,
@@ -90,3 +91,16 @@ def test_two_writings_of_a_language_are_one(a, b):
 def test_two_languages_lessons_cannot_be_asked_in_are_two_and_neither_is_english():
     assert not same_language("Spanish", "English")
     assert not same_language("Spanish", "Arabic")
+
+
+@pytest.mark.parametrize(
+    "written", ["es", "Spanish", "spanish", "Spanish (Mexico)", "Español", "es-MX"]
+)
+def test_every_writing_of_a_language_lessons_cannot_be_asked_in_is_one_key(written):
+    assert language_key(written) == "es"
+    assert same_language(written, "Spanish")
+
+
+def test_an_unlisted_language_is_filed_by_its_own_name_without_its_region():
+    assert language_key("Fula (Nigeria)") == "fula"
+    assert not same_language("Fula", "Spanish")

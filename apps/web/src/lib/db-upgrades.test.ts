@@ -464,8 +464,8 @@ describe("version 10: lesson copies indexed by the lesson each holds", () => {
     const db = await storage();
 
     expect(await db.copiedLessons()).toEqual([
-      { ...ref(1), lessonId: "lesson-1" },
-      { ...ref(2), lessonId: null },
+      { ...ref(1), lessonId: "lesson-1", languageKey: "" },
+      { ...ref(2), lessonId: null, languageKey: "" },
     ]);
   });
 });

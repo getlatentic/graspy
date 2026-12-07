@@ -4,6 +4,7 @@ import type { CurriculumData } from "@/lib/curriculum-record";
 import {
   copiedLessons,
   dropLessonCopies,
+  isCopyIn,
   keepLessonCopy,
   lessonCopy,
   type CopiedLesson,
@@ -73,7 +74,7 @@ export async function openLessonOrCopy(
     return card;
   } catch (error) {
     const copy = isUnreachable(error)
-      ? await lessonCopy(target, target.language)
+      ? await lessonCopy(target, target.language, planOf(target))
       : null;
     if (copy) return copy;
     throw error;
@@ -89,12 +90,14 @@ export async function lessonToolOrCopy(
     return await callAppTool(name, args);
   } catch (error) {
     const copy = isUnreachable(error)
-      ? await lessonCopy(target, target.language)
+      ? await lessonCopy(target, target.language, planOf(target))
       : null;
     if (copy) return copy.toolResult;
     throw error;
   }
 }
+
+const planOf = (target: LessonTarget) => target.planLanguage ?? target.language;
 
 const sameTopic = (a: TopicRef, b: TopicRef) =>
   a.planId === b.planId &&
@@ -109,14 +112,21 @@ const topicKey = (ref: TopicRef) =>
 // nothing making it: it answers the same until the learner opens the topic, so this tab does not ask again.
 const gone = new Map<string, string | null>();
 
-function needsCopy(mark: TopicMark, copied: CopiedLesson[]): boolean {
+function needsCopy(
+  mark: TopicMark,
+  target: LessonTarget,
+  copied: CopiedLesson[],
+): boolean {
   // A mark made on this device names no lesson to compare: the copy was kept as the lesson opened here,
   // and the server's record names the lesson once read.
   if (mark.lessonId === ON_THIS_DEVICE) return false;
   const lessonId = mark.lessonId ?? null;
   if (gone.get(topicKey(mark)) === lessonId) return false;
   return !copied.some(
-    (copy) => sameTopic(copy, mark) && copy.lessonId === lessonId,
+    (copy) =>
+      sameTopic(copy, mark) &&
+      copy.lessonId === lessonId &&
+      isCopyIn(copy, target.language, planOf(target)),
   );
 }
 
@@ -140,10 +150,10 @@ async function copyAll(plan: CurriculumData, ready: TopicMark[]) {
     copied.filter((copy) => !wanted.some((mark) => sameTopic(mark, copy))),
   );
   for (const mark of wanted) {
-    if (!needsCopy(mark, copied)) continue;
     const subject = plan.subjects.find((s) => s.slug === mark.subjectSlug);
     const target = subject && lessonTarget(plan, subject, mark.topicIndex);
     if (!target || target.topic !== mark.topic) continue;
+    if (!needsCopy(mark, target, copied)) continue;
     await copyOne(target, mark.lessonId ?? null);
   }
 }

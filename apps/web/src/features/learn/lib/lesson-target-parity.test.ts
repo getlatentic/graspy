@@ -51,12 +51,40 @@ describe("the lesson the tutor makes for a topic the learner chose", () => {
     );
 
     expect(target).not.toBeNull();
-    // The plan's own language is for the server to read a kept lesson by, and the start card names none.
-    expect({ buildsOn: [], ...target, planLanguage: null }).toEqual(
-      made.target,
-    );
+    expect({ buildsOn: [], ...target }).toEqual(made.target);
     expect(made.openPath).toBe(
       `/app/learn/${outcome.subject.slug}/lesson/${made.target.topicIndex}`,
     );
   });
+
+  it.each(contract.targetsInLanguages)(
+    "is named alike for a plan in $language that asked for $lessonLanguage",
+    ({ language, lessonLanguage, target: written }) => {
+      const added = reply.actions.find((action) => action.type === "add_paths");
+      if (added?.type !== "add_paths") throw new Error("not in contract");
+      const before: CurriculumData = {
+        ...buildCurriculum({
+          country: "Nigeria",
+          language,
+          gradeLevel: "Undergraduate",
+          subjects: [],
+          topics: {},
+          nextSubjectSlug: "",
+        }),
+        planId: "plan-1",
+        ...(lessonLanguage ? { lessonLanguage } : {}),
+      };
+
+      const { curriculum, outcomes } = withPaths(before, added.paths);
+      const outcome = outcomes[0];
+      if (outcome.status !== "added") throw new Error(outcome.status);
+      const target = lessonTarget(
+        curriculum,
+        outcome.subject,
+        written.topicIndex,
+      );
+
+      expect({ buildsOn: [], ...target }).toEqual(written);
+    },
+  );
 });

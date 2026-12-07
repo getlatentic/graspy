@@ -25,6 +25,27 @@ export const LESSON_LANGUAGES: readonly LessonLanguage[] = [
   },
 ];
 
+/** Languages a plan or profile can name that lessons cannot be asked in, so each is told apart from
+ * English when filed (lesson-language.test.ts holds this list to the server's). */
+export const OTHER_LANGUAGES: readonly LessonLanguage[] = [
+  { code: "es", name: "Spanish", aliases: ["Español"] },
+  { code: "fr", name: "French", aliases: ["Français"] },
+  { code: "ar", name: "Arabic", aliases: ["العربية"] },
+  { code: "pt", name: "Portuguese", aliases: ["Português"] },
+  { code: "de", name: "German", aliases: ["Deutsch"] },
+  { code: "it", name: "Italian", aliases: ["Italiano"] },
+  { code: "zh", name: "Chinese", aliases: ["Mandarin", "中文"] },
+  { code: "hi", name: "Hindi", aliases: [] },
+  { code: "sw", name: "Swahili", aliases: ["Kiswahili"] },
+  { code: "am", name: "Amharic", aliases: [] },
+  { code: "ru", name: "Russian", aliases: [] },
+  { code: "ja", name: "Japanese", aliases: [] },
+  { code: "ko", name: "Korean", aliases: [] },
+  { code: "tr", name: "Turkish", aliases: [] },
+  { code: "nl", name: "Dutch", aliases: [] },
+];
+const KNOWN_LANGUAGES = [...LESSON_LANGUAGES, ...OTHER_LANGUAGES];
+
 export const DEFAULT_LESSON_LANGUAGE = "English";
 const LONGEST_NAME = 80;
 const REGION = /\s*\(.*\)\s*$|[-_][a-z]{2,4}$/;
@@ -38,11 +59,14 @@ const plain = (text: string) =>
     .filter(Boolean)
     .join(" ");
 
-function languageNamed(text: unknown): LessonLanguage | null {
+function languageNamed(
+  text: unknown,
+  pool: readonly LessonLanguage[],
+): LessonLanguage | null {
   if (typeof text !== "string" || text.length > LONGEST_NAME) return null;
   const wanted = plain(text);
   for (const candidate of [wanted, plain(wanted.replace(REGION, ""))]) {
-    const found = LESSON_LANGUAGES.find(
+    const found = pool.find(
       (language) =>
         language.code === candidate ||
         [language.name, ...language.aliases].some(
@@ -66,12 +90,12 @@ function cleaned(text: unknown): string | null {
 
 /** The English name of a language lessons can be asked in, as anyone writes it; null for another. */
 export const supportedLessonLanguage = (text: unknown): string | null =>
-  languageNamed(text)?.name ?? null;
+  languageNamed(text, LESSON_LANGUAGES)?.name ?? null;
 
-/** What a language is filed under: its code when lessons can be asked in it, else its name in plain
- * lower case, so two writings of one language share it and Spanish is never English. */
+/** What a language is filed under: its code when this app knows it, else its name in plain lower
+ * case, so two writings of one language share it and Spanish is never English. */
 export const lessonLanguageKey = (text: unknown): string =>
-  languageNamed(text)?.code ?? (plain(cleaned(text) ?? "") || "en");
+  languageNamed(text, KNOWN_LANGUAGES)?.code ?? (plain(cleaned(text) ?? "") || "en");
 
 /** The language the plan itself is written for: what its lessons were written in before a learner
  * could ask for another. */

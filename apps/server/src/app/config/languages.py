@@ -43,6 +43,28 @@ LESSON_LANGUAGES = (
 )
 
 
+# Languages a plan can be written for, which lessons cannot be asked in: known only so that "es",
+# "Spanish" and "Spanish (Mexico)" are filed as one language. The web keeps the same list.
+OTHER_LANGUAGES = (
+    LessonLanguage("es", "Spanish", ("Español",)),
+    LessonLanguage("fr", "French", ("Français",)),
+    LessonLanguage("ar", "Arabic", ("العربية",)),
+    LessonLanguage("pt", "Portuguese", ("Português",)),
+    LessonLanguage("de", "German", ("Deutsch",)),
+    LessonLanguage("it", "Italian", ("Italiano",)),
+    LessonLanguage("zh", "Chinese", ("Mandarin", "中文")),
+    LessonLanguage("hi", "Hindi"),
+    LessonLanguage("sw", "Swahili", ("Kiswahili",)),
+    LessonLanguage("am", "Amharic"),
+    LessonLanguage("ru", "Russian"),
+    LessonLanguage("ja", "Japanese"),
+    LessonLanguage("ko", "Korean"),
+    LessonLanguage("tr", "Turkish"),
+    LessonLanguage("nl", "Dutch"),
+)
+KNOWN_LANGUAGES = (*LESSON_LANGUAGES, *OTHER_LANGUAGES)
+
+
 def unaccented(text: str) -> str:
     """The text in lower case without accents or extra spaces, so that Yorùbá is Yoruba."""
     plain = unicodedata.normalize("NFKD", text)
@@ -57,18 +79,27 @@ def _matches(language: LessonLanguage, wanted: str) -> bool:
     }
 
 
-def lesson_language_named(text: str | None) -> LessonLanguage | None:
-    """The language a name, a code or a learner's words stand for, whatever the case, accents or
-    region ("English", "en", "English (Nigeria)", "yorùbá"); None for a language lessons cannot be
-    written in, and for anything that is not a short name."""
+def _named(text: object, pool: tuple[LessonLanguage, ...]) -> LessonLanguage | None:
     if not isinstance(text, str) or len(text) > MAX_NAME:
         return None
     wanted = unaccented(text)
     for candidate in (wanted, REGION.sub("", wanted).strip()):
-        for language in LESSON_LANGUAGES:
+        for language in pool:
             if _matches(language, candidate):
                 return language
     return None
+
+
+def lesson_language_named(text: str | None) -> LessonLanguage | None:
+    """The language a name, a code or a learner's words stand for, whatever the case, accents or
+    region ("English", "en", "English (Nigeria)", "yorùbá"); None for a language lessons cannot be
+    written in, and for anything that is not a short name."""
+    return _named(text, LESSON_LANGUAGES)
+
+
+def known_language_named(text: object) -> LessonLanguage | None:
+    """Any language this app knows by name, whether or not lessons can be asked in it."""
+    return _named(text, KNOWN_LANGUAGES)
 
 
 def canonical_language(text: str | None) -> str | None:
@@ -92,10 +123,10 @@ def cleaned_language(text: object) -> str | None:
 def language_key(text: str | None) -> str:
     """What one language is called wherever lessons are filed by it: its code when lessons can be
     written in it, else its name folded to plain lower case. Without one it is English."""
-    found = lesson_language_named(text)
+    found = _named(text, KNOWN_LANGUAGES)
     if found:
         return found.code
-    return unaccented(cleaned_language(text) or "") or "en"
+    return REGION.sub("", unaccented(cleaned_language(text) or "")).strip() or "en"
 
 
 def same_language(a: str | None, b: str | None) -> bool:

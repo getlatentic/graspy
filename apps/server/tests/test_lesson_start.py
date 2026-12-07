@@ -68,7 +68,7 @@ class Pauses:
 async def start(shop, pauses=None, added=ADDED, **arguments):
     """The tool as the model calls it: what it reads and the card it makes."""
     tool = lesson_start.start_lesson_tool(
-        PLANNED, added, shop, LanguageNow(), "", pauses or Pauses()
+        PLANNED, added, shop, LanguageNow(), pauses or Pauses()
     )
     return await tool(**arguments), None
 
@@ -174,35 +174,68 @@ async def test_the_lesson_is_made_before_the_card_to_open_it_is_shown():
     assert "is made" in result.told["done"]
 
 
-async def test_a_lesson_is_not_started_before_the_language_asked_for_in_the_message_is_saved():
+async def test_a_lesson_is_not_started_in_a_turn_where_set_language_did_not_save_a_language():
     tool = lesson_start.start_lesson_tool(
         PLANNED,
         ADDED,
         workshop(making=ScriptedMaking("ready")),
-        LanguageNow(),
-        "Teach me in Yoruba",
+        LanguageNow(unsettled=True),
         Pauses(),
     )
 
     told = await tool(topic="Limits")
 
-    assert "set_language first" in told["error"]
+    assert "not settled" in told["error"]
 
 
-async def test_a_lesson_is_started_once_the_language_is_saved_in_that_language():
-    now = LanguageNow(asked="Yoruba")
+async def test_a_lesson_is_started_in_the_language_set_in_the_turn():
     tool = lesson_start.start_lesson_tool(
         PLANNED,
         ADDED,
         workshop(making=ScriptedMaking("ready")),
-        now,
-        "Teach me in Yoruba",
+        LanguageNow(asked="Yoruba"),
         Pauses(),
     )
 
     result = await tool(topic="Limits")
 
     assert only_card(result).tool_result.structured_content.target.language == "Yoruba"
+
+
+async def test_a_lesson_is_started_in_the_saved_language_when_set_language_was_not_called():
+    tool = lesson_start.start_lesson_tool(
+        PLANNED.model_copy(update={"language": "Hausa"}),
+        ADDED,
+        workshop(making=ScriptedMaking("ready")),
+        LanguageNow(),
+        Pauses(),
+    )
+
+    result = await tool(topic="Limits")
+
+    assert only_card(result).tool_result.structured_content.target.language == "Hausa"
+
+
+@pytest.mark.parametrize(
+    ("language", "plan_language"),
+    [
+        ("English", "English"),
+        ("Yoruba", "Yoruba"),
+        ("Spanish", "Spanish"),
+        ("Yoruba", "Spanish"),
+        ("Spanish", None),
+    ],
+)
+def test_the_target_names_the_plans_own_language_as_the_app_does(
+    language, plan_language
+):
+    context = PLANNED.model_copy(
+        update={"language": language, "plan_language": plan_language}
+    )
+
+    target = target_for(context, ADDED.paths[0], 0)
+
+    assert (target.language, target.plan_language) == (language, plan_language)
 
 
 async def test_a_lesson_that_is_ready_at_once_is_not_waited_for():

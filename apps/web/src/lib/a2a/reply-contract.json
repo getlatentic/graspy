@@ -473,7 +473,7 @@
               "totalTopics": 2,
               "country": "Nigeria",
               "language": "English",
-              "planLanguage": null,
+              "planLanguage": "English",
               "gradeLevel": "Undergraduate",
               "buildsOn": [
                 "Limits"
@@ -663,6 +663,178 @@
         "Pidgin",
         "Naija Pidgin"
       ]
+    }
+  ],
+  "otherLanguages": [
+    {
+      "code": "es",
+      "name": "Spanish",
+      "aliases": [
+        "Español"
+      ]
+    },
+    {
+      "code": "fr",
+      "name": "French",
+      "aliases": [
+        "Français"
+      ]
+    },
+    {
+      "code": "ar",
+      "name": "Arabic",
+      "aliases": [
+        "العربية"
+      ]
+    },
+    {
+      "code": "pt",
+      "name": "Portuguese",
+      "aliases": [
+        "Português"
+      ]
+    },
+    {
+      "code": "de",
+      "name": "German",
+      "aliases": [
+        "Deutsch"
+      ]
+    },
+    {
+      "code": "it",
+      "name": "Italian",
+      "aliases": [
+        "Italiano"
+      ]
+    },
+    {
+      "code": "zh",
+      "name": "Chinese",
+      "aliases": [
+        "Mandarin",
+        "中文"
+      ]
+    },
+    {
+      "code": "hi",
+      "name": "Hindi",
+      "aliases": []
+    },
+    {
+      "code": "sw",
+      "name": "Swahili",
+      "aliases": [
+        "Kiswahili"
+      ]
+    },
+    {
+      "code": "am",
+      "name": "Amharic",
+      "aliases": []
+    },
+    {
+      "code": "ru",
+      "name": "Russian",
+      "aliases": []
+    },
+    {
+      "code": "ja",
+      "name": "Japanese",
+      "aliases": []
+    },
+    {
+      "code": "ko",
+      "name": "Korean",
+      "aliases": []
+    },
+    {
+      "code": "tr",
+      "name": "Turkish",
+      "aliases": []
+    },
+    {
+      "code": "nl",
+      "name": "Dutch",
+      "aliases": []
+    }
+  ],
+  "targetsInLanguages": [
+    {
+      "language": "Yoruba",
+      "lessonLanguage": null,
+      "target": {
+        "planId": "plan-1",
+        "subjectSlug": "real-analysis",
+        "topicIndex": 1,
+        "topic": "Sequences",
+        "subject": "Real analysis",
+        "totalTopics": 2,
+        "country": "Nigeria",
+        "language": "Yoruba",
+        "planLanguage": "Yoruba",
+        "gradeLevel": "Undergraduate",
+        "buildsOn": [
+          "Limits"
+        ]
+      }
+    },
+    {
+      "language": "Spanish",
+      "lessonLanguage": null,
+      "target": {
+        "planId": "plan-1",
+        "subjectSlug": "real-analysis",
+        "topicIndex": 1,
+        "topic": "Sequences",
+        "subject": "Real analysis",
+        "totalTopics": 2,
+        "country": "Nigeria",
+        "language": "Spanish",
+        "planLanguage": "Spanish",
+        "gradeLevel": "Undergraduate",
+        "buildsOn": [
+          "Limits"
+        ]
+      }
+    },
+    {
+      "language": "Spanish",
+      "lessonLanguage": "Yoruba",
+      "target": {
+        "planId": "plan-1",
+        "subjectSlug": "real-analysis",
+        "topicIndex": 1,
+        "topic": "Sequences",
+        "subject": "Real analysis",
+        "totalTopics": 2,
+        "country": "Nigeria",
+        "language": "Yoruba",
+        "planLanguage": "Spanish",
+        "gradeLevel": "Undergraduate",
+        "buildsOn": [
+          "Limits"
+        ]
+      }
+    },
+    {
+      "language": "English",
+      "lessonLanguage": "Hausa",
+      "target": {
+        "planId": "plan-1",
+        "subjectSlug": "real-analysis",
+        "topicIndex": 1,
+        "topic": "Sequences",
+        "subject": "Real analysis",
+        "totalTopics": 2,
+        "country": "Nigeria",
+        "language": "Hausa",
+        "planLanguage": "English",
+        "gradeLevel": "Undergraduate",
+        "buildsOn": [
+          "Limits"
+        ]
+      }
     }
   ]
 }

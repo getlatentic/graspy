@@ -103,3 +103,31 @@ def test_merged_plans_keep_a_language_only_the_device_has():
 
     assert merged.lesson_language() == "Yoruba"
     assert [s.slug for s in merged.subjects] == ["mathematics", "english"]
+
+
+def test_a_plan_keeps_its_own_language_as_the_one_asked_for_back():
+    spanish = Plan.model_validate(
+        {
+            "planId": "p",
+            "updatedAt": 1,
+            "language": "Spanish",
+            "subjects": [],
+            "lessonLanguage": "Spanish",
+        }
+    )
+
+    assert spanish.lesson_language() == "Spanish"
+
+
+def test_a_plan_drops_a_language_that_is_neither_supported_nor_its_own():
+    other = Plan.model_validate(
+        {
+            "planId": "p",
+            "updatedAt": 1,
+            "language": "Spanish",
+            "subjects": [],
+            "lessonLanguage": "French",
+        }
+    )
+
+    assert other.lesson_language() is None

@@ -339,7 +339,9 @@ describe("the copies", () => {
     await copyReadyLessons(PLAN, [ready(FRACTIONS)]);
     await copyReadyLessons(PLAN, [ready(FRACTIONS)]);
 
-    expect(await copiedLessons()).toEqual([ready(FRACTIONS)]);
+    expect(await copiedLessons()).toEqual([
+      { ...ready(FRACTIONS), languageKey: "en" },
+    ]);
     expect(graspy.called).toHaveLength(1);
   });
 
@@ -370,7 +372,9 @@ describe("the copies", () => {
 
     await copyReadyLessons(PLAN, [ready(NUMBER_SYSTEMS), ready(FRACTIONS)]);
 
-    expect(await copiedLessons()).toEqual([ready(FRACTIONS)]);
+    expect(await copiedLessons()).toEqual([
+      { ...ready(FRACTIONS), languageKey: "en" },
+    ]);
     expect(console.warn).toHaveBeenCalledOnce();
   });
 
@@ -381,7 +385,9 @@ describe("the copies", () => {
 
     await copyReadyLessons(PLAN, [ready(NUMBER_SYSTEMS), ready(FRACTIONS)]);
 
-    expect(await copiedLessons()).toEqual([ready(FRACTIONS)]);
+    expect(await copiedLessons()).toEqual([
+      { ...ready(FRACTIONS), languageKey: "en" },
+    ]);
     expect(console.warn).toHaveBeenCalledOnce();
   });
 
@@ -427,7 +433,9 @@ describe("the copies", () => {
 
     await copyReadyLessons(PLAN, [ready(FRACTIONS)]);
 
-    expect(await copiedLessons()).toEqual([ready(FRACTIONS)]);
+    expect(await copiedLessons()).toEqual([
+      { ...ready(FRACTIONS), languageKey: "en" },
+    ]);
   });
 
   it("ask once more for a copy kept before copies named their lesson", async () => {
@@ -475,6 +483,44 @@ describe("the copies", () => {
     expect(graspy.called).toEqual(["lesson_progress"]);
   });
 
+  it("ask again once the lesson is wanted in another language than the copy kept", async () => {
+    const { copyReadyLessons } = await fresh();
+    await copyReadyLessons(PLAN, [ready(FRACTIONS)]);
+    graspy.called = [];
+
+    await copyReadyLessons({ ...PLAN, lessonLanguage: "Yoruba" }, [
+      ready(FRACTIONS),
+    ]);
+
+    expect(graspy.called).toEqual(["lesson_progress"]);
+  });
+
+  it("take a copy kept before copies named a language as the plan's own language, and no other", async () => {
+    const { copyReadyLessons, LESSON_COPY_STORE, openDB, promisify } =
+      await fresh();
+    const db = await openDB();
+    await promisify(
+      db
+        .transaction(LESSON_COPY_STORE, "readwrite")
+        .objectStore(LESSON_COPY_STORE)
+        .put({
+          ...FRACTIONS,
+          card: card("ready"),
+          savedAt: 1,
+          lessonId: "lesson-1",
+          languageKey: "",
+        }),
+    );
+
+    await copyReadyLessons(PLAN, [ready(FRACTIONS)]);
+    expect(graspy.called).toEqual([]);
+
+    await copyReadyLessons({ ...PLAN, lessonLanguage: "Yoruba" }, [
+      ready(FRACTIONS),
+    ]);
+    expect(graspy.called).toEqual(["lesson_progress"]);
+  });
+
   it("ask again for a lesson the server no longer had once the record names a new one", async () => {
     const { copyReadyLessons } = await fresh();
     graspy.answers.lesson_progress = result("failed", false);
@@ -506,7 +552,9 @@ describe("the copies", () => {
     await copyReadyLessons(PLAN, [ready(FRACTIONS, "on-this-device")]);
 
     expect(graspy.called).toEqual([]);
-    expect(await copiedLessons()).toEqual([ready(FRACTIONS)]);
+    expect(await copiedLessons()).toEqual([
+      { ...ready(FRACTIONS), languageKey: "en" },
+    ]);
   });
 
   it("keep only a lesson the server has whole", async () => {
@@ -602,7 +650,9 @@ describe("the copies and the language the lessons are written in", () => {
 
     await copyReadyLessons(IN_YORUBA, [ready(FRACTIONS)]);
 
-    expect(await copiedLessons()).toEqual([ready(FRACTIONS)]);
+    expect(await copiedLessons()).toEqual([
+      { ...ready(FRACTIONS), languageKey: "yo" },
+    ]);
     expect(graspy.called).toEqual(["lesson_progress"]);
   });
 

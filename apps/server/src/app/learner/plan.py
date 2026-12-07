@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from pydantic import ConfigDict, Field, model_validator
 
-from ..config.languages import canonical_language
+from ..config.languages import canonical_language, cleaned_language, same_language
 from ..wire import Wire
 from .record import Id, PlanMerged
 
@@ -36,10 +36,15 @@ class Plan(Wire):
 
     @model_validator(mode="after")
     def _a_language_lessons_can_be_written_in(self) -> Plan:
-        """The language the learner asked their lessons in, kept only as a name this app can write:
-        what a device or a stored plan holds in its place is dropped, so it reaches no prompt."""
+        """The language the learner asked their lessons in, kept only as a name this app can write or
+        the plan's own language, which they may ask for back: what a device or a stored plan holds in
+        its place is dropped, so it reaches no prompt."""
         if self.model_extra and "lessonLanguage" in self.model_extra:
-            kept = canonical_language(self.model_extra["lessonLanguage"])
+            asked = self.model_extra["lessonLanguage"]
+            own = cleaned_language(self.language)
+            kept = canonical_language(asked) or (
+                cleaned_language(asked) if own and same_language(asked, own) else None
+            )
             if kept:
                 self.model_extra["lessonLanguage"] = kept
             else:

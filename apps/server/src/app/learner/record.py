@@ -69,18 +69,18 @@ class TopicMark(TopicRef):
     learnt_at: int | None = None
 
     def lesson_in(self, language: str | None, plan_language: str | None) -> str | None:
-        """The lesson kept for the language. One kept before lessons named their language (on the
-        mark alone, or in the unknown slot) was written in the plan's language of the time, so it
-        is this language's only when that is the one asked for, English when the plan names none."""
-        wanted = language_key(language)
-        found = self.lessons.get(wanted)
+        """The lesson kept for the language. One kept before lessons named their language (in the
+        unknown slot, or the open one among none filed) was written in the plan's own language, so
+        it is this language's when that is the one asked for, or when the plan's is not known: a
+        second lesson is never made because the plan's language was missing."""
+        filed = self.filed_lessons()
+        found = filed.get(language_key(language))
         if found:
             return found
-        legacy = self.lessons.get(UNKNOWN_LANGUAGE) or (
-            None if self.lessons else self.lesson_id
-        )
-        planned = language_key(plan_language)
-        return legacy if wanted == planned else None
+        legacy = filed.get(UNKNOWN_LANGUAGE)
+        if not plan_language or language_key(plan_language) == language_key(language):
+            return legacy
+        return None
 
     def with_lesson(self, lesson_id: str, language: str | None) -> TopicMark:
         """The mark with the lesson open on the topic now, and filed under its language without
@@ -89,9 +89,12 @@ class TopicMark(TopicRef):
         key = UNKNOWN_LANGUAGE if language is None else language_key(language)
         lessons.pop(key, None)
         lessons[key] = lesson_id
-        while len(lessons) > MAX_LANGUAGES:
-            del lessons[next(iter(lessons))]
-        return self.model_copy(update={"lesson_id": lesson_id, "lessons": lessons})
+        return self.model_copy(
+            update={
+                "lesson_id": lesson_id,
+                "lessons": _newest_languages(lessons, {lesson_id}),
+            }
+        )
 
     def filed_lessons(self) -> dict[Key, Id]:
         """The lessons by language, with one kept before lessons named theirs in the unknown slot."""
@@ -284,8 +287,16 @@ def _marked(record: LearnerRecord, ref: TopicRef, marked: TopicMark) -> LearnerR
     return record.model_copy(update={"topics": [*others, marked][-MAX_TOPICS:]})
 
 
-def _newest_languages(lessons: dict[Key, Id]) -> dict[Key, Id]:
-    return dict(list(lessons.items())[-MAX_LANGUAGES:])
+def _newest_languages(lessons: dict[Key, Id], open_lesson: set[Id]) -> dict[Key, Id]:
+    """The newest MAX_LANGUAGES, never letting go the unknown slot or the lesson open now."""
+    surplus = len(lessons) - MAX_LANGUAGES
+    for key in list(lessons):
+        if surplus <= 0:
+            break
+        if key != UNKNOWN_LANGUAGE and lessons[key] not in open_lesson:
+            del lessons[key]
+            surplus -= 1
+    return lessons
 
 
 def _taken_in(
@@ -294,15 +305,17 @@ def _taken_in(
     """Under what the record already has, which wins."""
     for mark in topics:
         existing = record.mark(mark)
+        opened = (existing and existing.lesson_id) or mark.lesson_id
         record = _with_mark(
             record,
             mark,
-            lesson_id=(existing and existing.lesson_id) or mark.lesson_id,
+            lesson_id=opened,
             lessons=_newest_languages(
                 {
                     **mark.filed_lessons(),
                     **(existing.filed_lessons() if existing else {}),
-                }
+                },
+                {opened} if opened else set(),
             ),
             learnt_at=(existing and existing.learnt_at) or mark.learnt_at,
         )

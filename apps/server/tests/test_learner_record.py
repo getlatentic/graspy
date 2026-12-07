@@ -265,19 +265,43 @@ def test_a_language_lessons_cannot_be_asked_in_is_kept_by_its_name():
 
 def test_a_lesson_kept_before_languages_were_named_is_the_plans_language_and_not_lost():
     [legacy] = after(LessonKept(topic=FRACTIONS, lesson_id="old-1")).topics
-    assert legacy.lesson_in("English", None) == "old-1"
+    assert legacy.lesson_in("English", "English") == "old-1"
     assert legacy.lesson_in("Spanish", "Spanish") == "old-1"
-    assert legacy.lesson_in("Yoruba", None) is None
     assert legacy.lesson_in("Yoruba", "English") is None
+    assert legacy.lesson_in("Yoruba", "Spanish") is None
 
     [mark] = after(
         LessonKept(topic=FRACTIONS, lesson_id="old-1"),
         LessonKept(topic=FRACTIONS, lesson_id="yo-1", language="Yoruba"),
     ).topics
-    assert mark.lesson_in("Yoruba", None) == "yo-1"
-    assert mark.lesson_in("English", None) == "old-1"
-    assert mark.lesson_in("Hausa", None) is None
+    assert mark.lesson_in("Yoruba", "English") == "yo-1"
+    assert mark.lesson_in("English", "English") == "old-1"
+    assert mark.lesson_in("Hausa", "English") is None
     assert mark.lesson_ids() == {"old-1", "yo-1"}
+
+
+def test_a_lesson_kept_before_languages_were_named_opens_when_the_plans_language_is_not_known():
+    [legacy] = after(LessonKept(topic=FRACTIONS, lesson_id="old-1")).topics
+
+    assert legacy.lesson_in("Yoruba", None) == "old-1"
+    assert legacy.lesson_in("English", "") == "old-1"
+
+
+def test_a_lesson_filed_by_language_is_never_taken_for_another_when_the_plan_is_unknown():
+    [mark] = after(
+        LessonKept(topic=FRACTIONS, lesson_id="en-1", language="English")
+    ).topics
+
+    assert mark.lesson_in("Yoruba", None) is None
+
+
+def test_the_open_lesson_is_found_for_its_language_even_when_it_is_not_filed():
+    mark = TopicMark(
+        **FRACTIONS.model_dump(), lesson_id="open-1", lessons={"yo": "yo-1"}
+    )
+
+    assert mark.lesson_in("English", "English") == "open-1"
+    assert mark.lesson_in("Yoruba", "English") == "yo-1"
 
 
 def test_an_account_lesson_of_unknown_language_is_not_lost_to_a_devices_lessons_by_language():
@@ -294,8 +318,8 @@ def test_an_account_lesson_of_unknown_language_is_not_lost_to_a_devices_lessons_
 
     [mark] = record.topics
     assert mark.lesson_id == "L0"
-    assert mark.lesson_in("English", None) == "L0"
-    assert mark.lesson_in("Yoruba", None) == "L1"
+    assert mark.lesson_in("English", "English") == "L0"
+    assert mark.lesson_in("Yoruba", "English") == "L1"
     assert mark.lesson_ids() == {"L0", "L1"}
 
 
@@ -309,3 +333,16 @@ def test_the_languages_kept_on_a_topic_are_bounded():
 
     assert len(mark.lessons) == MAX_LANGUAGES
     assert mark.lesson_id == f"l{MAX_LANGUAGES + 4}"
+
+
+def test_the_bound_never_lets_go_the_unknown_slot_or_the_open_lesson():
+    kept = [LessonKept(topic=FRACTIONS, lesson_id="old")] + [
+        LessonKept(topic=FRACTIONS, lesson_id=f"l{n}", language=f"Language {n}")
+        for n in range(MAX_LANGUAGES + 5)
+    ]
+
+    [mark] = after(*kept).topics
+
+    assert mark.lessons[""] == "old"
+    assert mark.lessons["language " + str(MAX_LANGUAGES + 4)] == mark.lesson_id
+    assert len(mark.lessons) == MAX_LANGUAGES

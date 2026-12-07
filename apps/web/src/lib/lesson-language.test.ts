@@ -4,6 +4,7 @@ import type { CurriculumData } from "./curriculum-record";
 import {
   keepingLessonLanguage,
   LESSON_LANGUAGES,
+  OTHER_LANGUAGES,
   lessonLanguageKey,
   lessonLanguageOf,
   planLanguageOf,
@@ -64,6 +65,18 @@ describe("a plan made again", () => {
 describe("the languages a lesson can be written in", () => {
   it("are the server's", () => {
     expect(LESSON_LANGUAGES).toEqual(contract.lessonLanguages);
+  });
+
+  it("and the others a plan can name are the server's", () => {
+    expect(OTHER_LANGUAGES).toEqual(contract.otherLanguages);
+  });
+
+  it.each([
+    ["es", "Spanish", "Spanish (Mexico)"],
+    ["ar", "Arabic", "العربية"],
+  ])("file %s, %s and %s as one", (code, name, written) => {
+    expect(lessonLanguageKey(code)).toBe(lessonLanguageKey(name));
+    expect(lessonLanguageKey(written)).toBe(lessonLanguageKey(name));
   });
 
   it.each([

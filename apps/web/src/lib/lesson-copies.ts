@@ -15,6 +15,7 @@ import { lessonLanguageKey } from "@/lib/lesson-language";
 /** A copy and the record's id for the lesson it holds; null when not known. */
 export interface CopiedLesson extends TopicRef {
   lessonId: string | null;
+  languageKey: string;
 }
 
 interface LessonCopy extends TopicRef {
@@ -78,11 +79,23 @@ export async function keepLessonCopy(
   await trim(store, ref, keyOf(ref, languageKey));
 }
 
+/** Whether a copy is of the lesson in this language: one kept before copies named their language
+ * is in the plan's own, as lessons were written in it alone. */
+export const isCopyIn = (
+  copy: Pick<CopiedLesson, "languageKey">,
+  language: string,
+  planLanguage: string,
+): boolean =>
+  copy.languageKey === lessonLanguageKey(language) ||
+  (copy.languageKey === ANY_LANGUAGE &&
+    lessonLanguageKey(language) === lessonLanguageKey(planLanguage));
+
 /** The copy of the topic's lesson in the language asked for. A copy in another language is not
  * served in its place: the learner would be shown a lesson they did not ask for. */
 export async function lessonCopy(
   ref: TopicRef,
   language: string,
+  planLanguage: string,
 ): Promise<TutorCard | null> {
   const db = await openDB();
   const store = db
@@ -91,7 +104,10 @@ export async function lessonCopy(
   const get = (languageKey: string) =>
     promisify<LessonCopy | undefined>(store.get(keyOf(ref, languageKey)));
   const copy =
-    (await get(lessonLanguageKey(language))) ?? (await get(ANY_LANGUAGE));
+    (await get(lessonLanguageKey(language))) ??
+    (isCopyIn({ languageKey: ANY_LANGUAGE }, language, planLanguage)
+      ? await get(ANY_LANGUAGE)
+      : undefined);
   return copy?.card ?? null;
 }
 
@@ -120,7 +136,7 @@ export async function copiedLessons(): Promise<CopiedLesson[]> {
     lessonIds(store.index(BY_LESSON)),
   ]);
   return keys.map((key) => {
-    const [planId, subjectSlug, topicIndex, topic] = key as [
+    const [planId, subjectSlug, topicIndex, topic, languageKey] = key as [
       string,
       string,
       number,
@@ -128,7 +144,7 @@ export async function copiedLessons(): Promise<CopiedLesson[]> {
       string,
     ];
     const lessonId = ids.get(JSON.stringify(key)) ?? null;
-    return { planId, subjectSlug, topicIndex, topic, lessonId };
+    return { planId, subjectSlug, topicIndex, topic, lessonId, languageKey };
   });
 }
 
