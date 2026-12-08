@@ -13,6 +13,7 @@ from app.agent.cards import SubjectsCard
 from app.agent.context import LearnerContext
 from app.agent.memory import Exchange, InMemoryConversationStore
 from app.agent.reply import SetDetails
+from app.agent.subject_intent import goal_said_earlier
 from app.agent.subject_offer import (
     ALREADY_SHOWN,
     CLASS_SAVED_NOW,
@@ -119,6 +120,41 @@ def test_a_form_answer_a_question_about_what_there_is_or_no_goal_gets_the_card(m
     _, cards = offered(message=message)
 
     assert [type(c) for c in cards] == [SubjectsCard]
+
+
+def test_a_goal_said_before_the_form_was_answered_gets_no_card():
+    said_first = SAVED.model_copy(update={"goal_said_earlier": "teach me fractions"})
+    lister = FakeSubjects()
+
+    told, cards = offered(said_first, FORM_ANSWER, lister)
+
+    assert "teach me fractions" in told["error"]
+    assert "change_subjects" in told["error"]
+    assert cards == []
+    assert lister.asked == []
+
+
+@pytest.mark.parametrize(
+    ("earlier", "said"),
+    [
+        ("Teach me how to order fractions. I am in JSS 1 in Nigeria.", True),
+        ("I want to learn Rust", True),
+        ("I want to learn how to code", True),
+        ("Help me understand photosynthesis", True),
+        ("help me with algebra", True),
+        ("Can you help me?", False),
+        ("help me with my homework", False),
+        ("Can you help me with this question?", False),
+        ("help me with it", False),
+        ("Can you teach me how this works?", False),
+        ("show me how it works", False),
+        ("hello", False),
+        ("What can I learn?", False),
+        ("I want to learn something new", False),
+    ],
+)
+def test_a_goal_said_before_the_form_is_read_from_the_conversation(earlier, said):
+    assert bool(goal_said_earlier([Exchange(message=earlier, answer="ok")])) is said
 
 
 def test_a_learner_who_was_shown_the_card_and_ignored_it_is_not_shown_it_again():

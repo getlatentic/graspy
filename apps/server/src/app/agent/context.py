@@ -33,7 +33,9 @@ logger = logging.getLogger(__name__)
 METADATA_KEY = "learner"
 # Fields of the context the server fills in: the lesson from the learner's record, the edge's
 # country from the request, and whether the About you form may be shown from the conversation.
-SERVER_FIELDS = frozenset({"lesson", "edgeCountry", "formsDue", "subjectsDue"})
+SERVER_FIELDS = frozenset(
+    {"lesson", "edgeCountry", "formsDue", "subjectsDue", "goalSaidEarlier"}
+)
 GENERAL_CONVERSATION = (
     "This conversation is not about one topic: the learner may ask about anything."
 )
@@ -176,6 +178,8 @@ class LearnerContext(BaseModel):
     forms_due: bool = Field(default=True, alias="formsDue")
     # Whether the subjects card has not been shown in this conversation (subject_intent.subjects_due).
     subjects_due: bool = Field(default=True, alias="subjectsDue")
+    # What the learner last said they want to learn earlier in this conversation, or "" (subject_intent).
+    goal_said_earlier: str = Field(default="", alias="goalSaidEarlier")
 
     @classmethod
     def from_metadata(cls, metadata: Mapping[str, Any] | None) -> LearnerContext:

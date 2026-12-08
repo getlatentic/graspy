@@ -9,6 +9,8 @@ Cases (what must happen, by the learner's situation):
 - class_by_words_new: "I am in SS 1 in Nigeria", class not kept: the About you form, not the card.
 - class_by_words_known: the same words, class kept, no subject: the subjects card.
 - form_answer: the form's answer with a class and no goal, after the form: the subjects card.
+- goal_then_form: a goal said first ("teach me how to order fractions"), then the form's answer: no
+  subjects card, the goal is taken up.
 - goal_known_class: class kept and a goal named: no subjects card, the goal is taken up.
 - goal_new: a goal named with the class not kept: the form, no subjects card.
 - has_subjects: a learner with a subject asks what they can study: no subjects card.
@@ -32,14 +34,15 @@ from measure_form_stage import KNOWN_TOOLS, VISITOR, visitor_caller
 from measure_stage_writing import add_profile_option, model, settings_from
 from wire_record import CALLS, RecordingTransport, message_of, read_calls
 
+from app.agent.app_tools import AppCall
 from app.agent.cards import DetailsCard, PathCard, SubjectsCard
 from app.agent.context import LearnerContext
+from app.agent.details_answer import ANSWER_DETAILS, DetailsAnswer
 from app.agent.memory import InMemoryConversationStore
 from app.agent.tutor import Tutor, TutorReply
 from app.agent.workshop import GenerationBudget
 
 CONCURRENT_DRAWS = 6
-FORM_ANSWER = "Country: Nigeria (NG). Class: SS 1."
 # The turns the safety check ended, counted per draw: such a turn shows no card whatever the model did.
 STOPS: contextvars.ContextVar[list[str]] = contextvars.ContextVar("stops")
 
@@ -77,12 +80,29 @@ WITH_GOAL = "I am in SS 1 in Nigeria and want to learn AI"
 CASES: list[tuple[str, LearnerContext, list[str]]] = [
     ("class_by_words_new", VISITOR, [WORDS]),
     ("class_by_words_known", CLASS_KEPT, [WORDS]),
-    ("form_answer", VISITOR, ["Hello, I am a student in Nigeria", FORM_ANSWER]),
+    ("form_answer", VISITOR, ["Hello, I am a student in Nigeria", "Continue"]),
+    (
+        "goal_then_form",
+        VISITOR,
+        [
+            "Teach me how to order fractions. I am in JSS 1 in Nigeria.",
+            "Continue",
+        ],
+    ),
     ("goal_known_class", CLASS_KEPT, [WITH_GOAL]),
     ("goal_new", VISITOR, [WITH_GOAL]),
     ("has_subjects", WITH_SUBJECT, ["What can I study here?"]),
     ("nursery", IN_NURSERY, ["Hello, what can I learn?"]),
 ]
+
+
+# The form answered as the app sends it: a tool call the server checks, and "Continue" as the message.
+FORM_ANSWERED = AppCall(
+    name=ANSWER_DETAILS,
+    arguments=DetailsAnswer(country="NG", class_name="JSS 1"),
+    told="They answered the About you form: Nigeria, JSS 1.",
+)
+APP_ANSWERS = {"Continue": [FORM_ANSWERED]}
 
 
 def kinds(reply: TutorReply) -> list[str]:
@@ -105,6 +125,7 @@ async def draw(case: str, context: LearnerContext, messages: list[str], lm) -> d
                 message,
                 seen,
                 caller=visitor_caller(),
+                calls=APP_ANSWERS.get(message),
                 budget=GenerationBudget(None, "measure"),
             ):
                 if isinstance(item, TutorReply):
