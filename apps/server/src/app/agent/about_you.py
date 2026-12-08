@@ -29,6 +29,8 @@ from .details import (
     classes_of,
     kept,
     name_for_form,
+    needs_country,
+    one_line,
     preselected,
     stages_of,
 )
@@ -44,6 +46,11 @@ FORM_TOLD = (
     "line and nothing else with it: no course, subject or lesson offered, never that anything "
     "is ready, and never the form's questions again. The app gives you their answer with their "
     "next message."
+)
+# What the model reads when the form could not start on what it passed.
+UNPLACED_TOLD = (
+    "{unplaced}, so the form starts on {country} with no class ticked, for the learner to "
+    "choose theirs."
 )
 # The line of a form the model did not ask for.
 DEFAULT_LINE = "First, tell me a little about you."
@@ -110,6 +117,16 @@ def form_for(
     )
 
 
+def told_of(form: AboutYou, named: Named) -> dict:
+    """What the model reads of the form it asked for, and of what it passed that the catalogue
+    could not place."""
+    if not named.unplaced:
+        return {"done": FORM_TOLD}
+    country = country_name(form.country) if form.country else "no country"
+    unplaced = UNPLACED_TOLD.format(unplaced=named.unplaced, country=country)
+    return {"done": FORM_TOLD, "not_placed": unplaced}
+
+
 def form_card(
     context: LearnerContext, named: Named = NOTHING_NAMED, asks_course: bool = True
 ) -> DetailsCard:
@@ -129,28 +146,37 @@ ASKED_ENOUGH = (
     "and save them with set_details"
 )
 
+COUNTRY_OF_CLASS = (
+    "{class_name} came with no country, and the form starts on its country. Call ask_about_you "
+    "again with the country whose schools use the class name {class_name}, by its English name, "
+    "the likelier one if several do: the learner confirms or changes it"
+)
+
 
 def ask_about_you_tool(
     context: LearnerContext, typed: tuple[str, ...] = ()
 ) -> Callable[..., dict | Outcome]:
+    country_asked = False
+
     def ask_about_you(
-        country: str | None = None,
         class_name: str | None = None,
+        country: str | None = None,
         stage: str | None = None,
         goal_stated: bool | None = None,
     ) -> dict | Outcome:
         """Ask the learner their country and class on one short form shown below
         your answer. Use it when their class is not given and what they want needs
-        it, such as a school subject or a course. Pass only what the learner said
-        about themselves, never about someone else. The form starts on the country
-        and class they said, else on the country their connection suggests, for
+        it, such as a school subject or a course. Pass what the learner said about
+        themselves, never about someone else, and for a class named with no country,
+        the country that class name belongs to. The form starts on the country
+        and class you pass, else on the country their connection suggests, for
         them to confirm with one tap, so never ask their country or class in words,
         and never their age. The app gives you their answer with their next
         message and saves it.
 
         Args:
-            country: The country they named, by its English name, e.g. "Nigeria", never an abbreviation. Leave out if they did not.
-            class_name: The class they named, as they said it, e.g. "JSS 2". Leave out if they did not.
+            class_name: The class they named, as they said it, e.g. "JSS 2", also one whose level they ask for, as in "explain it at Grade 5 level". Leave out if they did not.
+            country: Their country by its English name, e.g. "Nigeria", never an abbreviation: the one they named, else the one their class name comes from, which you always pass with a class (for "I'm in SHS 2": class_name "SHS 2", country "Ghana"); for a class name of several countries, the likelier one. Leave out only if they named neither.
             stage: The stage of school they named, one of early_years, primary, high_school (the years between primary school and university) or university (college). Leave out if they did not, and for "student" alone.
             goal_stated: true when they already said what they want to learn, such as "re-learn Rust and build a database" or "AI"; the form then does not ask a learner past school what they study. Leave out when they named nothing to learn, as in "I'm a student".
         """
@@ -158,9 +184,17 @@ def ask_about_you_tool(
             return refusal(DETAILS_KEPT)
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
+        nonlocal country_asked
+        # The form starts on the plan's country whatever is passed, so none is asked for then.
+        if needs_country(class_name, country) and not (
+            country_asked or context.country_code
+        ):
+            country_asked = True
+            return refusal(COUNTRY_OF_CLASS.format(class_name=one_line(class_name)))
         named = name_for_form(class_name, country, typed, stage)
         card = form_card(context, named, asks_course=goal_stated is not True)
-        return Outcome(told={"done": FORM_TOLD}, card=card)
+        told = told_of(card.tool_result.structured_content, named)
+        return Outcome(told=told, card=card)
 
     return ask_about_you
 

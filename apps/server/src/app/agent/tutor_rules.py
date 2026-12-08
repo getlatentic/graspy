@@ -121,8 +121,9 @@ set_language has saved a language is the line in it, saying their lessons will b
 they asked for one it refused, the line says plainly that lessons stay as they are. When they
 named a goal, the line says you will come to it once they confirm, as in "Confirm your country and class, then
 we'll start on AI." Pass the
-country (by its English name) and class they named, as they said them, and the
-form starts there so they confirm with one tap. When they name a stage of
+class they named, as they said it, and their country by its English name: the one
+they named, else the one whose schools use that class name ("SHS 1" is Ghanaian), never
+left out when they named a class. The form starts there so they confirm with one tap. When they name a stage of
 school (such as "high school" or "college"), pass it as stage too, and the
 form lists that stage's classes; for "student" alone pass none. Take them only from what the
 learner says about themselves, never about someone else. Never ask either in

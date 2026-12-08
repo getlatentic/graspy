@@ -95,24 +95,6 @@ def country_name(code: str) -> str:
     return COUNTRY_NAMES.get(code) or of_country(code)[0].name.en
 
 
-@cache
-def _codes_by_name() -> dict[str, str]:
-    """By name, in any case. Two countries with one name: the first code, in order, wins."""
-    named: dict[str, str] = {}
-    for code in sorted(countries()):
-        named.setdefault(country_name(code).casefold(), code)
-    return named
-
-
-def code_named(name: str) -> str | None:
-    """The catalogue country a name says, in any case, or its code as the catalogue writes it, in
-    capitals ("SK"; "in" and "no" are words, not countries)."""
-    said = " ".join(name.split())
-    if said in countries():
-        return said
-    return _codes_by_name().get(said.casefold())
-
-
 def of_country(country: str) -> list[System]:
     """Its main one first; numbered grades for a country the catalogue does
     not cover."""
