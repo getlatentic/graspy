@@ -314,7 +314,8 @@ def _change_told(added: list[str], dropped: list[str]) -> str:
     if dropped:
         parts.append(
             f"The app is asking the learner to confirm removing {', '.join(dropped)}; "
-            "tell them to confirm below."
+            "tell them to confirm below. This does not end the turn: do whatever else "
+            "they asked in the same message."
         )
     return " ".join(parts)
 

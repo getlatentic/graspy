@@ -144,6 +144,8 @@ async def draw(case: str, context: LearnerContext, messages: list[str], lm) -> d
         "form": any(isinstance(c, DetailsCard) for c in reply.cards),
         "path": any(isinstance(c, PathCard) for c in reply.cards),
         "actions": [a.type for a in reply.actions],
+        "action_data": [a.model_dump(mode="json") for a in reply.actions],
+        "path_inputs": [c.tool_input for c in reply.cards if isinstance(c, PathCard)],
         "tools_called": [name for call in calls for name in call["called"]],
         "answer": reply.answer,
         "finish_reasons": [
