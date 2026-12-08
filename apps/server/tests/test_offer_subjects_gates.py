@@ -140,6 +140,8 @@ def test_a_goal_said_before_the_form_was_answered_gets_no_card():
         ("Teach me how to order fractions. I am in JSS 1 in Nigeria.", True),
         ("I want to learn Rust", True),
         ("I want to learn how to code", True),
+        ("Can you teach me how this works?", False),
+        ("show me how it works", False),
         ("hello", False),
         ("What can I learn?", False),
         ("I want to learn something new", False),

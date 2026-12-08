@@ -11,10 +11,10 @@ from .cards import SUBJECTS_DESCRIPTION
 from .memory import Exchange
 
 # "I want to learn AI", "teach me fractions", "I am studying law": a goal is said. "Learn something"
-# and "learn more" name none; "teach me how to order fractions" names one.
+# and "learn more" name none; "teach me how to order fractions" names one, "show me how this works" none.
 _NAMES_A_GOAL = re.compile(
     r"\b(?:learn(?:ing)?|stud(?:y|ying)|teach\s+me|show\s+me|course\s+(?:in|on))\b"
-    r"(?!\s*(?:something|anything|new|more|what|which)\b)\W*\w",
+    r"(?!\s*(?:something|anything|new|more|what|which|how(?!\s+to\b))\b)\W*\w",
     re.IGNORECASE,
 )
 # "What can I learn?", "which subjects are there", "what do you teach": a question about the list.
