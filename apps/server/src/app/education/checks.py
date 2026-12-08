@@ -75,6 +75,17 @@ def _trust_problems(system: System) -> list[str]:
     return problems
 
 
+def _name_problems(system: System) -> list[str]:
+    """A class name or alias that names two levels (spaced or not, in any case) cannot say which
+    class a learner is in."""
+    named: dict[str, set[str]] = {}
+    for level in system.levels:
+        for name in (level.name.en, *level.aliases):
+            named.setdefault("".join(name.split()).casefold(), set()).add(level.id)
+    shared = sorted(name for name, levels in named.items() if len(levels) > 1)
+    return [f"Names given to more than one level: {shared}."] if shared else []
+
+
 def problems(system: System) -> list[str]:
     """Empty when the system may be served."""
     found = []
@@ -85,5 +96,6 @@ def problems(system: System) -> list[str]:
         *_order_problems(system),
         *_id_problems(system),
         *_stage_order_problems(system),
+        *_name_problems(system),
         *_trust_problems(system),
     ]

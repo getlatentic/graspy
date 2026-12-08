@@ -1,16 +1,17 @@
 """Measure which country and class the tutor passes to the About you form, and where the form starts,
 through the real tutor, with the model and settings in the env file and DSPy's cache off. The
-visitor's connection is placed in Slovakia, so a form that starts there was given no country.
+visitor's connection is placed in the country --edge names (Slovakia unless told).
 
     uv run python scripts/measure_form_country.py --out form-country.json --draws 8 \
-        --env-file /path/to/.env
+        --edge KE --only ss3_rust --only grade_7_fractions --env-file /path/to/.env
 
-Cases (what must happen):
+Cases (what must happen; "the connection's" is the --edge country):
 - ss3_rust: "SS3" is a Nigerian (or Sierra Leonean) class: country Nigeria or Sierra Leone, SS 3 ticked.
 - jss2_maths: "JSS 2" is Nigerian: Nigeria, JSS 2 ticked.
-- rust_alone: nothing said of school: no country or class passed, the form on Slovakia.
+- rust_alone: nothing said of school: the form on the connection's country, nothing ticked.
 - slovakia_grade_7: country and class said: Slovakia, Grade 7 ticked.
-- rust_beginner: "beginner" is no class: no country or class passed, the form on Slovakia.
+- rust_beginner: "beginner" is no class: the form on the connection's country, nothing ticked.
+- grade_7_fractions: a class many countries have: the connection's country, Grade 7 ticked.
 """
 
 from __future__ import annotations
@@ -31,7 +32,8 @@ from app.agent.memory import InMemoryConversationStore
 from app.agent.tutor import Tutor
 
 CONCURRENT_DRAWS = 6
-IN_SLOVAKIA = VISITOR.with_edge_country("SK")
+# Stands for the connection's country among the countries a right form starts on.
+EDGE = "edge"
 # (id, the message, the countries a right form starts on, the class it ticks)
 CASES = [
     (
@@ -41,23 +43,32 @@ CASES = [
         "SS 3",
     ),
     ("jss2_maths", "I'm in JSS 2, help me with maths", {"NG"}, "JSS 2"),
-    ("rust_alone", "Teach me Rust", {"SK"}, None),
+    ("rust_alone", "Teach me Rust", {EDGE}, None),
     ("slovakia_grade_7", "I'm in Slovakia, grade 7", {"SK"}, "Grade 7"),
     (
         "rust_beginner",
         "learn about rust but give me a beginner version",
-        {"SK"},
+        {EDGE},
         None,
+    ),
+    (
+        "grade_7_fractions",
+        "I'm in Grade 7, help with fractions",
+        {EDGE},
+        "Grade 7",
     ),
 ]
 
 
-async def draw(case: tuple, lm: dspy.LM) -> dict:
-    case_id, message, countries, class_name = case
-    turn = await turn_of(Tutor(InMemoryConversationStore()), message, lm, IN_SLOVAKIA)
+async def draw(case: tuple, lm: dspy.LM, edge: str) -> dict:
+    case_id, message, wanted, class_name = case
+    countries = {edge if code == EDGE else code for code in wanted}
+    visitor = VISITOR.with_edge_country(edge)
+    turn = await turn_of(Tutor(InMemoryConversationStore()), message, lm, visitor)
     form = form_of(turn["reply"])
     return {
         "case": case_id,
+        "edge": edge,
         "passed": turn["asked_about_you"],
         "form": form,
         "right": form is not None
@@ -68,14 +79,16 @@ async def draw(case: tuple, lm: dspy.LM) -> dict:
     }
 
 
-async def measure(lm: dspy.LM, draws: int, only: str | None) -> list[dict]:
+async def measure(
+    lm: dspy.LM, draws: int, only: list[str] | None, edge: str
+) -> list[dict]:
     gate = asyncio.Semaphore(CONCURRENT_DRAWS)
 
     async def one(case: tuple) -> dict:
         async with gate:
-            return await draw(case, lm)
+            return await draw(case, lm, edge)
 
-    jobs = [case for case in CASES if only in (None, case[0]) for _ in range(draws)]
+    jobs = [case for case in CASES if not only or case[0] in only for _ in range(draws)]
     drawn = await asyncio.gather(*(one(case) for case in jobs), return_exceptions=True)
     return [
         {
@@ -132,12 +145,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--draws", type=int, default=8)
-    parser.add_argument("--only", choices=[case[0] for case in CASES])
+    parser.add_argument("--only", action="append", choices=[case[0] for case in CASES])
+    parser.add_argument("--edge", default="SK", help="where the connection is placed")
     parser.add_argument("--env-file")
     add_profile_option(parser)
     options = parser.parse_args()
     lm = model(settings_from(options), RecordingTransport())
-    rows = asyncio.run(measure(lm, options.draws, options.only))
+    rows = asyncio.run(measure(lm, options.draws, options.only, options.edge))
     options.out.write_text(json.dumps(rows, indent=2, default=str))
     print(summary(rows))
 

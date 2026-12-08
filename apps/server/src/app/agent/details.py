@@ -7,9 +7,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from pydantic import BaseModel, ConfigDict
-
 from ..education.catalogue import countries, country_name, of_country
+from ..education.class_names import bare, school_class
 from ..education.country_names import code_named
 from ..education.stage import FormStage, form_stage, school_stage
 from .context import LearnerContext
@@ -136,22 +135,12 @@ def set_details_tool(
     return set_details
 
 
-def _bare(name: str) -> str:
-    """A class name as class names are compared: no spaces, any case ("SS3" is "SS 3")."""
-    return "".join(name.split()).casefold()
-
-
 def class_named(country_code: str, name: str) -> str | None:
     """The name of the class the country's catalogue has for what the learner said (its name or an
     alias, in any case, spaced or not), or a level after school; None for anything else."""
-    wanted = _bare(name)
-    for after in AFTER_SCHOOL:
-        if _bare(after) == wanted:
-            return after
-    for level in of_country(country_code)[0].levels:
-        if wanted in {_bare(level.name.en), *(_bare(a) for a in level.aliases)}:
-            return level.name.en
-    return None
+    wanted = bare(name)
+    after = next((level for level in AFTER_SCHOOL if bare(level) == wanted), None)
+    return after or school_class(country_code, name)
 
 
 DETAILS_SAVED = (
@@ -190,76 +179,6 @@ def preselected(context: LearnerContext, named: str | None = None) -> str | None
             if code in countries()
         ),
         None,
-    )
-
-
-class Named(BaseModel):
-    """What the learner's words name in the catalogue, for the form to start on. `class_said` is
-    whether a message of theirs holds the class, which is what lets the form tick it. `unplaced`
-    says, for the model, what it passed that the catalogue could not place."""
-
-    model_config = ConfigDict(frozen=True)
-
-    country_code: str | None = None
-    class_name: str | None = None
-    class_said: bool = False
-    stage: FormStage | None = None
-    unplaced: str = ""
-
-
-NOTHING_NAMED = Named()
-
-
-def needs_country(class_name: str | None, country: str | None) -> bool:
-    """Whether the model passed a school class with no country. A level after school is every
-    country's, so it needs none."""
-    class_text = one_line(class_name)
-    after_school = {level.casefold() for level in AFTER_SCHOOL}
-    return (
-        bool(class_text)
-        and not one_line(country)
-        and class_text.casefold() not in after_school
-    )
-
-
-def _placed(
-    class_text: str, country_text: str, typed: tuple[str, ...]
-) -> tuple[str | None, str | None, str]:
-    """The country and class the model passed, as the catalogue names them, and what it could not
-    place. A country the model chose for a class it does not have is dropped, unless the learner's
-    own words name it."""
-    if not country_text:
-        unplaced = needs_country(class_text, country_text)
-        return None, None, f"{class_text} came with no country" if unplaced else ""
-    code = code_named(country_text)
-    if code is None:
-        return None, None, f"The app has no country named {country_text}"
-    if not class_text:
-        return code, None, ""
-    named = class_named(code, class_text)
-    if named is not None:
-        return code, named, ""
-    kept_code = code if country_said(code, typed) else None
-    return kept_code, None, f"{class_text} is not a class of {country_name(code)}"
-
-
-def name_for_form(
-    class_name: str | None,
-    country: str | None,
-    typed: tuple[str, ...],
-    stage: str | None = None,
-) -> Named:
-    """The country, class and stage the model passed, resolved against the catalogue and held against
-    what the learner typed: a class is ticked only when a message of theirs holds it."""
-    class_text = one_line(class_name)
-    code, named, unplaced = _placed(class_text, one_line(country), typed)
-    return Named(
-        country_code=code,
-        class_name=named,
-        class_said=named is not None
-        and (phrase_said(class_text, typed) or phrase_said(named, typed)),
-        stage=stage_named(stage),
-        unplaced=unplaced,
     )
 
 

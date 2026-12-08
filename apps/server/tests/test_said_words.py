@@ -5,7 +5,7 @@ import pytest
 
 from app.agent.about_you import form_for
 from app.agent.context import LearnerContext
-from app.agent.details import name_for_form
+from app.agent.form_start import name_for_form
 from app.agent.said_words import class_in, countries_in, said_together
 
 NEW = LearnerContext(emptyPlan=True)
@@ -14,7 +14,7 @@ SAID = "I am in SS 1 in Nigeria and want to learn AI"
 
 
 def formed(context, country=None, class_name=None, typed=(SAID,)):
-    return form_for(context, name_for_form(class_name, country, typed))
+    return form_for(context, name_for_form(class_name, country, typed, None, context))
 
 
 def test_the_country_the_learner_named_wins_over_the_connection_and_the_device():
@@ -68,11 +68,12 @@ def test_a_class_nigeria_does_not_have_is_not_ticked(klass, typed):
     assert (form.country, form.class_name) == ("NG", None)
 
 
-def test_no_class_is_ticked_when_the_model_resolved_no_country():
-    assert formed(EDGE, None, "Grade 7", ("Grade 7",)).class_name is None
+def test_a_class_with_no_country_resolved_is_ticked_only_where_the_connection_has_it():
+    assert formed(EDGE, None, "Grade 7", ("Grade 7",)).class_name == "Grade 7"
+    assert formed(EDGE, None, "SS 3", ("SS 3",)).class_name is None
     assert formed(NEW, None, "Grade 7", ("Grade 7",)).class_name is None
     form = formed(EDGE, "Kenyan", "Grade 7", ("Kenyan, Grade 7",))
-    assert (form.country, form.class_name) == ("SK", None)
+    assert (form.country, form.class_name) == ("SK", "Grade 7")
 
 
 def test_a_country_the_model_names_but_the_learner_did_not_starts_the_form_with_no_class():

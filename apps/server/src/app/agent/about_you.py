@@ -24,17 +24,14 @@ from .context import LearnerContext
 from .details import (
     AFTER_SCHOOL,
     DETAILS_KEPT,
-    NOTHING_NAMED,
-    Named,
     classes_of,
     kept,
-    name_for_form,
-    needs_country,
     one_line,
     preselected,
     stages_of,
 )
 from .details_answer import DetailsAnswer, described, details_of
+from .form_start import NOTHING_NAMED, Named, asks_country, name_for_form
 from .memory import Exchange
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
@@ -47,10 +44,10 @@ FORM_TOLD = (
     "is ready, and never the form's questions again. The app gives you their answer with their "
     "next message."
 )
-# What the model reads when the form could not start on what it passed.
+# What the model reads when the form does not start on what it passed.
 UNPLACED_TOLD = (
-    "{unplaced}, so the form starts on {country} with no class ticked, for the learner to "
-    "choose theirs."
+    "{unplaced}, so the form starts on {country} with {ticked}, for the learner to confirm or "
+    "change."
 )
 # The line of a form the model did not ask for.
 DEFAULT_LINE = "First, tell me a little about you."
@@ -95,8 +92,9 @@ def _stage_to_show(
 def form_for(
     context: LearnerContext, named: Named = NOTHING_NAMED, asks_course: bool = True
 ) -> AboutYou:
-    """The form, starting on the country the learner named, for them to confirm, and ticking the
-    class they named when a message of theirs holds it and the country is where the form starts. It narrows the classes to the stage they named."""
+    """The form, starting on the country `named` places, for them to confirm, and ticking the
+    class they named when a message of theirs holds it and the country is where the form starts.
+    It narrows the classes to the stage they named."""
     lists, counts, list_of = _class_lists()
     start = preselected(context, named.country_code)
     ticked = (
@@ -123,7 +121,10 @@ def told_of(form: AboutYou, named: Named) -> dict:
     if not named.unplaced:
         return {"done": FORM_TOLD}
     country = country_name(form.country) if form.country else "no country"
-    unplaced = UNPLACED_TOLD.format(unplaced=named.unplaced, country=country)
+    ticked = f"{form.class_name} ticked" if form.class_name else "no class ticked"
+    unplaced = UNPLACED_TOLD.format(
+        unplaced=named.unplaced, country=country, ticked=ticked
+    )
     return {"done": FORM_TOLD, "not_placed": unplaced}
 
 
@@ -185,13 +186,10 @@ def ask_about_you_tool(
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
         nonlocal country_asked
-        # The form starts on the plan's country whatever is passed, so none is asked for then.
-        if needs_country(class_name, country) and not (
-            country_asked or context.country_code
-        ):
+        if asks_country(context, class_name, country) and not country_asked:
             country_asked = True
             return refusal(COUNTRY_OF_CLASS.format(class_name=one_line(class_name)))
-        named = name_for_form(class_name, country, typed, stage)
+        named = name_for_form(class_name, country, typed, stage, context)
         card = form_card(context, named, asks_course=goal_stated is not True)
         told = told_of(card.tool_result.structured_content, named)
         return Outcome(told=told, card=card)

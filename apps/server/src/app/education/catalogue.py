@@ -4,6 +4,7 @@ A file that fails its checks is logged and left out, never served."""
 from __future__ import annotations
 
 import logging
+import re
 from functools import cache
 from pathlib import Path
 
@@ -89,10 +90,18 @@ def countries() -> frozenset[str]:
 # Where the main system's own name is a part of the country.
 COUNTRY_NAMES = {"GB": "United Kingdom"}
 
+# What a system's name may add after the country's, such as "(8-4-4)".
+QUALIFIER = re.compile(r"\s*\(.*\)\s*$")
+
+
+def without_qualifier(name: str) -> str:
+    return QUALIFIER.sub("", name)
+
 
 def country_name(code: str) -> str:
-    """The country's English name as the catalogue writes it, or its code where it has none."""
-    return COUNTRY_NAMES.get(code) or of_country(code)[0].name.en
+    """The country's English name, from its main system's name without a qualifier ("Kenya", not
+    "Kenya (Competency-Based Education)"), or its code where it has none."""
+    return COUNTRY_NAMES.get(code) or without_qualifier(of_country(code)[0].name.en)
 
 
 def of_country(country: str) -> list[System]:
