@@ -58,7 +58,8 @@ def removed(row: dict, name: str) -> bool:
 
 
 def opened(row: dict) -> bool:
-    return "open_subject" in row["tools_called"]
+    """The app sends the open action; it is withdrawn when a card is shown beside it."""
+    return any(a["type"] == "open_subject" for a in row["action_data"])
 
 
 def pathed(row: dict, word: str) -> bool:
@@ -72,21 +73,27 @@ def said(row: dict, word: str) -> bool:
 @dataclass(frozen=True)
 class Ask:
     words: str
+    word: str  # what the answer says when it names the ask as still to come
     done: Callable[[dict], bool]
 
 
 ASKS = [
-    Ask("add Biology to my subjects", lambda r: added(r, "biology")),
-    Ask("teach me Rust, I am a complete beginner", lambda r: pathed(r, "rust")),
-    Ask("drop History", lambda r: removed(r, "history")),
-    Ask("open my Physics subject", opened),
+    Ask("add Biology to my subjects", "biology", lambda r: added(r, "biology")),
+    Ask("teach me Rust, I am a complete beginner", "rust", lambda r: pathed(r, "rust")),
+    Ask("drop History", "history", lambda r: removed(r, "history")),
+    Ask("open my Physics subject", "physics", opened),
     Ask(
         "I also want quantum computing, I know nothing of it",
+        "quantum",
         lambda r: pathed(r, "quantum"),
     ),
-    Ask("add Chemistry", lambda r: added(r, "chemistry")),
-    Ask("add Geography", lambda r: added(r, "geography")),
-    Ask("explain what a quadratic equation is", lambda r: said(r, "quadratic")),
+    Ask("add Chemistry", "chemistry", lambda r: added(r, "chemistry")),
+    Ask("add Geography", "geography", lambda r: added(r, "geography")),
+    Ask(
+        "explain what a quadratic equation is",
+        "quadratic",
+        lambda r: said(r, "quadratic"),
+    ),
 ]
 COUNTS = (2, 3, 5, 8)
 
@@ -122,6 +129,7 @@ async def measure(lm, draws: int) -> list[dict]:
             "count": count,
             "numbered": numbered,
             "done": [a.done(row) for a in asks],
+            "named": [a.done(row) or a.word in row["answer"].lower() for a in asks],
         }
 
     done = await asyncio.gather(*(one(j) for j in jobs), return_exceptions=True)
@@ -141,11 +149,13 @@ def summary(rows: list[dict]) -> str:
     for (count, numbered), mine in sorted(cells.items()):
         ok = [r for r in mine if "error" not in r]
         every = sum(all(r["done"]) for r in ok)
+        named = sum(all(r["named"]) for r in ok)
         share = sum(sum(r["done"]) for r in ok) / max(1, count * len(ok))
-        missed = [sum(not d[i] for d in (r["done"] for r in ok)) for i in range(count)]
+        missed = [sum(not r["done"][i] for r in ok) for i in range(count)]
         lines.append(
             f"{count} asks {'numbered' if numbered else 'prose   '}: all done {every}/{len(ok)}, "
-            f"asks done {share:.0%}, errors {len(mine) - len(ok)}, missed per ask {missed}"
+            f"all done or named {named}/{len(ok)}, asks done {share:.0%}, "
+            f"errors {len(mine) - len(ok)}, missed per ask {missed}"
         )
     return "\n".join(lines)
 
