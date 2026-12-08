@@ -55,6 +55,12 @@ NAMED_GOAL = (
     "The learner named what they want to learn, so no card of subjects is shown. Carry on with it: "
     "a school subject taught at their grade is change_subjects, any other goal propose_path"
 )
+SAID_EARLIER = (
+    "The learner said earlier what they want to learn: {goal!r}. Take it up now, without asking "
+    "what they want to learn or which subject. A topic of a school subject taught at their grade "
+    "is that subject (ordering fractions is Mathematics): change_subjects, then answer it. Any "
+    "other goal is propose_path"
+)
 ALREADY_SHOWN = (
     "The learner was shown the subjects of their class earlier in this conversation. Answer what "
     "they said in words, and never show the subjects again"
@@ -94,11 +100,14 @@ async def _refused_for(
 
 def _refused_for_message(context: LearnerContext, message: str) -> dict | None:
     """A question about what there is to learn is always answered with the card. Otherwise a message
-    that names a goal, or a card already shown, has none."""
+    that names a goal, a goal said earlier in the conversation (before the form was answered, say),
+    or a card already shown, has none."""
     if asks_what_to_learn(message):
         return None
     if names_a_goal(message):
         return refusal(NAMED_GOAL)
+    if context.goal_said_earlier:
+        return refusal(SAID_EARLIER.format(goal=context.goal_said_earlier))
     if not context.subjects_due:
         return refusal(ALREADY_SHOWN)
     return None

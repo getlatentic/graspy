@@ -57,7 +57,7 @@ from .streaming import (
     ToolActivity,
     ToolFinished,
 )
-from .subject_intent import subjects_due
+from .subject_intent import goal_said_earlier, subjects_due
 from .summary import recalled
 from .toolkit import Turn, TurnOutputs, tools_for
 from .transcript import render
@@ -171,6 +171,7 @@ class Tutor:
                     form_refused(calls or [], context, form_answer),
                 ),
                 "subjects_due": subjects_due(list(earlier.exchanges)),
+                "goal_said_earlier": goal_said_earlier(list(earlier.exchanges)),
             }
         )
         history = list(earlier.exchanges)
