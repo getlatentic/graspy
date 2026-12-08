@@ -35,7 +35,7 @@ def test_a_country_the_plan_holds_is_never_overridden_and_takes_no_class_with_it
 
 def test_a_country_the_catalogue_does_not_have_is_dropped_and_the_guess_stands():
     assert formed(EDGE, "Narnia", typed=("Narnia",)).country == "SK"
-    assert formed(EDGE, "  ").country == "SK"
+    assert formed(EDGE, "  ", typed=("teach me AI",)).country == "SK"
     assert formed(NEW, "Narnia", typed=("Narnia",)).country is None
 
 
@@ -73,7 +73,7 @@ def test_a_class_with_no_country_resolved_is_ticked_only_where_the_connection_ha
     assert formed(EDGE, None, "SS 3", ("SS 3",)).class_name is None
     assert formed(NEW, None, "Grade 7", ("Grade 7",)).class_name is None
     form = formed(EDGE, "Kenyan", "Grade 7", ("Kenyan, Grade 7",))
-    assert (form.country, form.class_name) == ("SK", "Grade 7")
+    assert (form.country, form.class_name) == ("KE", "Grade 7")
 
 
 def test_a_country_the_model_names_but_the_learner_did_not_starts_the_form_with_no_class():

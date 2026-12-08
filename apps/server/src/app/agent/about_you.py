@@ -186,7 +186,7 @@ def ask_about_you_tool(
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
         nonlocal country_asked
-        if asks_country(context, class_name, country) and not country_asked:
+        if asks_country(context, class_name, country, typed) and not country_asked:
             country_asked = True
             return refusal(COUNTRY_OF_CLASS.format(class_name=one_line(class_name)))
         named = name_for_form(class_name, country, typed, stage, context)

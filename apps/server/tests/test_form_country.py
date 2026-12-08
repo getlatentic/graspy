@@ -115,6 +115,82 @@ def test_a_class_the_connections_country_lacks_is_sent_back_and_the_models_count
     assert set(told) == {"done"}
 
 
+@pytest.mark.parametrize(
+    ("message", "country", "start"),
+    [
+        ("I live in Ghana, I'm in Grade 7", None, ("GH", None)),
+        ("I live in Ghana, I'm in Grade 7", "Nigeria", ("GH", None)),
+        ("I live in Canada, I'm in Grade 7", None, ("CA", "Grade 7")),
+        ("I live in South Africa, I'm in Grade 7", "Nigeria", ("ZA", "Grade 7")),
+    ],
+)
+def test_the_one_country_the_learners_words_name_wins_whatever_the_model_passed(
+    message, country, start
+):
+    tool, outputs = tool_in(IN_KENYA, message)
+
+    told = tool(class_name="Grade 7", country=country)
+
+    [card] = outputs.cards
+    form = card.tool_result.structured_content
+    assert (form.country, form.class_name) == start
+    assert "error" not in told
+
+
+def test_the_model_is_told_when_the_learners_words_name_another_country():
+    told, _ = ask(
+        IN_KENYA,
+        "I live in South Africa, I'm in Grade 7",
+        class_name="Grade 7",
+        country="Nigeria",
+    )
+
+    assert told["not_placed"] == (
+        "Their own words name South Africa, so the form starts on South Africa with Grade 7 "
+        "ticked, for the learner to confirm or change."
+    )
+
+
+def test_a_class_with_no_country_is_not_sent_back_when_the_learners_words_name_one():
+    tool, outputs = tool_in(IN_KENYA, "I'm in SS 3 in Ghana")
+
+    told = tool(class_name="SS 3")
+
+    [card] = outputs.cards
+    assert card.tool_result.structured_content.country == "GH"
+    assert "error" not in told
+
+
+def test_words_naming_several_countries_fix_none_and_the_connection_places_the_class():
+    _told, form = ask(
+        IN_KENYA,
+        "I moved from Ghana to Nigeria, I'm in Grade 7",
+        class_name="Grade 7",
+    )
+
+    assert (form.country, form.class_name) == ("KE", "Grade 7")
+
+
+def test_a_country_capitalised_in_passing_is_only_pre_filled():
+    _told, form = ask(
+        IN_KENYA, "Teach me about Japan, I'm in Grade 7", class_name="Grade 7"
+    )
+
+    assert (form.country, form.class_name) == ("JP", "Junior High Year 1")
+
+
+def test_an_unknown_plan_country_is_no_plan_country():
+    unknown = LearnerContext(emptyPlan=True, countryCode="ZZ", edgeCountry="KE")
+    tool, outputs = tool_in(unknown, GRADE_7)
+
+    told = tool(class_name="Grade 7")
+
+    [card] = outputs.cards
+    form = card.tool_result.structured_content
+    assert (form.country, form.class_name) == ("KE", "Grade 7")
+    assert "error" not in told
+
+
 def test_a_country_the_learner_named_wins_over_the_connection():
     told, form = ask(
         IN_KENYA,

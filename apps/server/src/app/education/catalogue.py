@@ -87,8 +87,9 @@ def countries() -> frozenset[str]:
     return frozenset(system.country for system in systems().values())
 
 
-# Where the main system's own name is a part of the country.
-COUNTRY_NAMES = {"GB": "United Kingdom"}
+# Where the main system's name is not the country's: a part of it, or a name with a qualifier that
+# says which of the country's systems it is.
+COUNTRY_NAMES = {"GB": "United Kingdom", "CA": "Canada", "KE": "Kenya"}
 
 # What a system's name may add after the country's, such as "(8-4-4)".
 QUALIFIER = re.compile(r"\s*\(.*\)\s*$")
@@ -99,9 +100,8 @@ def without_qualifier(name: str) -> str:
 
 
 def country_name(code: str) -> str:
-    """The country's English name, from its main system's name without a qualifier ("Kenya", not
-    "Kenya (Competency-Based Education)"), or its code where it has none."""
-    return COUNTRY_NAMES.get(code) or without_qualifier(of_country(code)[0].name.en)
+    """The country's English name as the catalogue writes it, or its code where it has none."""
+    return COUNTRY_NAMES.get(code) or of_country(code)[0].name.en
 
 
 def of_country(country: str) -> list[System]:

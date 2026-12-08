@@ -1,7 +1,8 @@
 """Where the About you form starts, from the class and country the model passed, held against the
 catalogue and what the learner typed.
 
-The plan's country is never overridden. Else a country the learner named in their own words wins.
+The plan's country is never overridden. Else a country the learner named in their own words wins:
+the model's when they name it, else the only one they name.
 Else the learner's home, the country the connection (or the device) suggests, wins when its schools
 have the class: a class name many countries use (Grade 7, Year 9) is far likelier to be the
 learner's own country's than the model's guess, which never sees the connection. Only then does the
@@ -18,7 +19,7 @@ from ..education.country_names import code_named
 from ..education.stage import FormStage
 from .context import LearnerContext
 from .details import class_named, one_line, preselected, stage_named
-from .said_words import country_said, phrase_said
+from .said_words import countries_in, country_said, phrase_said
 
 NO_CONTEXT = LearnerContext()
 
@@ -51,12 +52,31 @@ def needs_country(class_name: str | None, country: str | None) -> bool:
     )
 
 
+def _fixed_country(
+    context: LearnerContext, country_text: str, typed: tuple[str, ...]
+) -> str | None:
+    """The country the form starts on whatever the class: the plan's, else one the learner's own
+    words name: the model's when they name it, else the only one they name. Words naming several
+    countries fix none."""
+    if context.country_code in countries():
+        return context.country_code
+    code = code_named(country_text) if country_text else None
+    if code and country_said(code, typed):
+        return code
+    named = set().union(*(countries_in(message) for message in typed))
+    return next(iter(named)) if len(named) == 1 else None
+
+
 def asks_country(
-    context: LearnerContext, class_name: str | None, country: str | None
+    context: LearnerContext,
+    class_name: str | None,
+    country: str | None,
+    typed: tuple[str, ...],
 ) -> bool:
     """Whether the model is sent back for the country of the class it passed: only when neither the
-    plan nor the learner's home can place the class, so its guess is the one thing left."""
-    if context.country_code or not needs_country(class_name, country):
+    plan, the learner's words nor their home can place the class, so its guess is the one thing
+    left."""
+    if not needs_country(class_name, country) or _fixed_country(context, "", typed):
         return False
     home = preselected(context)
     return not (home and class_named(home, one_line(class_name)))
@@ -93,11 +113,13 @@ def _placed(
 ) -> Placed:
     """The country and class the form starts on, as the catalogue names them, and what of the
     model's choice it could not place."""
-    if context.country_code in countries():
-        return _in_country(context.country_code, class_text)
     code = code_named(country_text) if country_text else None
-    if code and country_said(code, typed):
-        return _in_country(code, class_text)
+    if fixed := _fixed_country(context, country_text, typed):
+        start, named, unplaced = _in_country(fixed, class_text)
+        overruled = code is not None and code != fixed
+        if not unplaced and overruled and fixed != context.country_code:
+            unplaced = f"Their own words name {country_name(fixed)}"
+        return start, named, unplaced
     home = preselected(context)
     if home and class_text and (named := class_named(home, class_text)):
         overruled = code is not None and code != home

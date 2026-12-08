@@ -258,7 +258,9 @@ def test_a_country_the_catalogue_lacks_opens_the_form_on_the_guess():
 
 @pytest.mark.parametrize("sent", [None, "", "   "])
 def test_null_or_blank_starts_the_form_on_the_guess(sent):
-    _, outputs = run("ask_about_you", country=sent, class_name=sent)
+    _, outputs = run(
+        "ask_about_you", messages=("teach me AI",), country=sent, class_name=sent
+    )
 
     form = form_of(outputs)
     assert (form.country, form.class_name) == (None, None)
