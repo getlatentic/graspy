@@ -92,7 +92,7 @@ fun PlanOnboarding(
             }
             if (notKept) ProblemNote(words.generating.failed)
         }
-        val canNext = if (step == SetupStep.PROFILE) values.complete else choices.chosen.isNotEmpty() && !choices.loading && !choices.failed
+        val canNext = if (step == SetupStep.PROFILE) values.listsSubjects else choices.chosen.isNotEmpty() && !choices.loading && !choices.failed
         val last = step == SetupStep.SUBJECTS || voiceOnly
         Footer(
             words,

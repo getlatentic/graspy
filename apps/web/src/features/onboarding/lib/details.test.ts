@@ -5,6 +5,7 @@ import {
   detailsChanged,
   detailsComplete,
   detailsOf,
+  readyForSubjects,
   detailsSave,
   learnerDetails,
   learnsByVoiceAlone,
@@ -57,13 +58,21 @@ describe("the learner's details", () => {
     });
   });
 
-  it("are complete only with a class, or a course after school", () => {
+  it("are complete with a class, or a level after school alone", () => {
     expect(detailsComplete(school)).toBe(true);
     expect(detailsComplete({ ...school, school: null })).toBe(false);
     expect(detailsComplete({ ...school, level: "graduate", course: "" })).toBe(
-      false,
+      true,
     );
     expect(detailsComplete({ ...school, country: "" })).toBe(false);
+  });
+
+  it("list subjects for a new plan only with a course after school", () => {
+    const graduate = { ...school, system: "", school: null, level: "graduate" };
+
+    expect(readyForSubjects(school)).toBe(true);
+    expect(readyForSubjects({ ...graduate, course: "" })).toBe(false);
+    expect(readyForSubjects({ ...graduate, course: "Law" })).toBe(true);
   });
 
   it("fill the form as they were saved, and see no change in them", () => {

@@ -4,6 +4,7 @@ import {
   afterSchoolDescriptor,
   COURSE_MAX,
   levelComplete,
+  listsSubjects,
   levelLabel,
   ON_MY_OWN,
   schoolDescriptor,
@@ -78,11 +79,19 @@ describe("the learner's level", () => {
     [learner({ system: "NG", level: "jss-1", levelNames: JSS_1.name }), true],
     [learner({ system: "NG", level: "jss-1" }), false],
     [learner({ level: "undergraduate", course: "Law" }), true],
-    [learner({ level: "graduate", course: "  " }), false],
+    [learner({ level: "graduate", course: "  " }), true],
     [learner({ level: ON_MY_OWN }), false],
     [learner({}), false],
   ])("knows when a level is answered: %o", (value, complete) => {
     expect(levelComplete(value)).toBe(complete);
+  });
+
+  it.each([
+    [learner({ system: "NG", level: "jss-1", levelNames: JSS_1.name }), true],
+    [learner({ level: "undergraduate", course: "Law" }), true],
+    [learner({ level: "graduate", course: "  " }), false],
+  ])("lists subjects after school only with a course: %o", (value, lists) => {
+    expect(listsSubjects(value)).toBe(lists);
   });
 
   it("names a class in the learner's language, or in English", () => {

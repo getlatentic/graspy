@@ -107,16 +107,24 @@ def test_what_the_learner_never_said_is_refused(arguments):
     assert outputs.actions == []
 
 
-def test_an_undergraduate_with_no_course_is_told_to_ask_in_words():
+@pytest.mark.parametrize(
+    ("said", "class_name"),
+    [
+        ("I'm a graduate in Nigeria", "Graduate"),
+        ("I am an undergraduate in Nigeria", "Undergraduate"),
+    ],
+)
+def test_a_level_after_school_said_with_no_course_is_saved_alone(said, class_name):
     told, outputs = run(
-        "set_details",
-        messages=("I am an undergraduate in Nigeria",),
-        country="Nigeria",
-        class_name="Undergraduate",
+        "set_details", messages=(said,), country="Nigeria", class_name=class_name
     )
 
-    assert "what they study" in told["error"]
-    assert outputs.actions == []
+    assert "study" not in told["done"]
+    assert outputs.actions == [
+        SetDetails(
+            class_name=class_name, country="Nigeria", course="", country_code="NG"
+        )
+    ]
 
 
 def test_nothing_passed_is_refused():
@@ -393,14 +401,3 @@ def test_the_form_first_gate_names_the_form_only_while_one_is_due():
 
     assert "ask_about_you" in asked["error"]
     assert saved.actions == [SS_1]
-
-
-def test_an_undergraduate_in_words_is_told_to_resend_class_country_and_course_together():
-    told, _ = run(
-        "set_details",
-        messages=("I am an undergraduate in Nigeria",),
-        country="Nigeria",
-        class_name="Undergraduate",
-    )
-
-    assert "class, country and course together" in told["error"]

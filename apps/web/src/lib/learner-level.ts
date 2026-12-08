@@ -28,10 +28,16 @@ export interface LearnerLevel {
 export const isAfterSchool = (level: string): level is AfterSchool =>
   (AFTER_SCHOOL as readonly string[]).includes(level);
 
+/** A level after school is complete alone: a learner who came with a goal of their own has no
+ * course. */
 export function levelComplete(level: LearnerLevel): boolean {
-  if (isAfterSchool(level.level)) return level.course.trim().length > 0;
+  if (isAfterSchool(level.level)) return true;
   return Boolean(level.system && level.level && level.levelNames);
 }
+
+/** Whether subjects can be listed for the level: after school they follow the course. */
+export const listsSubjects = (level: LearnerLevel): boolean =>
+  !isAfterSchool(level.level) || level.course.trim().length > 0;
 
 /** "JSS 1 (Junior Secondary School), Nigeria, age 12", as the server reads it. */
 export function schoolDescriptor(

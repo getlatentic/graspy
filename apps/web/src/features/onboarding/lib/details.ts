@@ -2,6 +2,7 @@ import {
   afterSchoolDescriptor,
   isAfterSchool,
   levelComplete,
+  listsSubjects,
 } from "@/lib/learner-level";
 import type { LearnerDetails, UserProfile } from "@/lib/user-storage";
 import type { DetailsSchema } from "../schemas/onboarding-schema";
@@ -34,6 +35,10 @@ export function learnerDetails(details: DetailsSchema): LearnerDetails {
 export const detailsComplete = (details: DetailsSchema): boolean =>
   Boolean(details.country && details.language) &&
   levelComplete(learnerDetails(details));
+
+/** Whether the details are enough to list subjects for a new plan: after school, with a course. */
+export const readyForSubjects = (details: DetailsSchema): boolean =>
+  detailsComplete(details) && listsSubjects(learnerDetails(details));
 
 export function detailsOf(profile: UserProfile): DetailsSchema {
   return {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { readStart } from "@/lib/start-intent";
-import { detailsComplete, learnerDetails } from "../lib/details";
+import { learnerDetails, readyForSubjects } from "../lib/details";
 import { seededSelection } from "../lib/subject-selection";
 import type { OnboardingSchema } from "../schemas/onboarding-schema";
 import { useSubjects } from "./use-subjects";
@@ -20,7 +20,7 @@ export function useSubjectChoices(
 
   const refetch = useCallback(() => {
     const details = getValues();
-    if (!detailsComplete(details)) return;
+    if (!readyForSubjects(details)) return;
     fetchSubjects({
       country: details.country,
       language: details.language,

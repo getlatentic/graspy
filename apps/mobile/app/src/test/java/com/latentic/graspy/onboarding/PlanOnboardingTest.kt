@@ -30,12 +30,13 @@ class PlanOnboardingTest {
     }
 
     @Test
-    fun `a level after school needs a course, which names it`() {
+    fun `a level after school is complete alone, and lists subjects only with a course, which names it`() {
         val form = DetailsForm("NG", "en", "NG", "undergraduate")
-        assertFalse(form.complete)
+        assertTrue(form.complete)
+        assertFalse(form.listsSubjects)
 
         val withCourse = form.copy(course = " Accounting ")
-        assertTrue(withCourse.complete)
+        assertTrue(withCourse.listsSubjects)
         assertEquals("Undergraduate student, studying Accounting", withCourse.details().gradeLevel)
         assertEquals("", withCourse.details().system)
     }
@@ -43,6 +44,15 @@ class PlanOnboardingTest {
     @Test
     fun `a level after school with no course is written as the web writes it`() {
         assertEquals("Graduate student", afterSchoolDescriptor("graduate", "  "))
+    }
+
+    @Test
+    fun `a new plan for a level after school with no course opens on the details, to add what they study`() {
+        val setup = PlanSetupViewModel { _, _, _, _ -> error("No subjects are listed without a course") }
+
+        setup.begin(replanFor = DetailsForm("NG", "en", "", "graduate").details())
+
+        assertEquals(SetupStep.PROFILE, setup.step.value)
     }
 
     @Test

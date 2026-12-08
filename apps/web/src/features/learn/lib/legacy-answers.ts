@@ -25,8 +25,13 @@ interface FormShown {
 }
 
 /** Whether the form `card` showed offered this answer: its country, a class of that country, a
- * course after school, and a language it listed. */
-function offeredOn(answer: AnsweredMeta, card: ChatMessage): boolean {
+ * course after school, and the language the message named, when it named one, among those it
+ * listed. */
+function offeredOn(
+  answer: AnsweredMeta,
+  language: string | undefined,
+  card: ChatMessage,
+): boolean {
   const form = card.metadata?.card?.toolResult.structuredContent as
     FormShown | undefined;
   const country = String(answer.country);
@@ -37,13 +42,14 @@ function offeredOn(answer: AnsweredMeta, card: ChatMessage): boolean {
   if (after ? answer.course === "" : !classes.includes(className)) return false;
   const languages = form.languages ?? [];
   return (
-    answer.language === undefined ||
-    languages.some((offered) => offered.code === answer.language)
+    language === undefined ||
+    languages.some((offered) => offered.code === language)
   );
 }
 
 /** The form's answer a message kept from before the form answered by a call wrote, read only when
- * the form `card` it answers offered it, so words a learner typed that look like one stay theirs. */
+ * the form `card` it answers offered it, so words a learner typed that look like one stay theirs.
+ * The form no longer shows a language, so the one such a message named is only checked. */
 export function legacyFormAnswerOf(
   message: ChatMessage,
   card: ChatMessage,
@@ -55,9 +61,8 @@ export function legacyFormAnswerOf(
     country: found.code,
     className: found.className,
     course: found.course ?? "",
-    ...(found.language ? { language: found.language } : {}),
   };
-  return offeredOn(answer, card) ? answer : null;
+  return offeredOn(answer, found.language, card) ? answer : null;
 }
 
 const PATH_HEAD = "Add to my plan:";

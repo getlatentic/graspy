@@ -62,8 +62,20 @@ def test_a_learner_with_no_goal_stated_is_asked_what_they_study(arguments):
     assert form_from(**arguments).asks_course is True
 
 
-def test_the_form_the_app_adds_itself_asks_what_they_study():
+def test_the_form_card_asks_what_they_study_unless_told_otherwise():
     assert form_card(NEW).tool_result.structured_content.asks_course is True
+
+
+@pytest.mark.parametrize(
+    ("message", "asks_course"),
+    [(RUST, False), ("Hi, I'm a university student", True)],
+)
+async def test_the_form_the_server_adds_follows_the_same_rule(message, asks_course):
+    reply = await reply_to(NEW, FakePlanner(), [], message)
+
+    [card] = reply.cards
+    assert isinstance(card, DetailsCard)
+    assert card.tool_result.structured_content.asks_course is asks_course
 
 
 def test_the_form_asks_no_language():

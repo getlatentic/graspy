@@ -44,8 +44,8 @@ VOICE_ONLY = (
     "subjects or lessons"
 )
 AFTER_SCHOOL_COURSE = (
-    "This learner is past school, so they have no school subjects. Ask what they study in words, "
-    "and take up the course with propose_path"
+    "This learner is past school, so they have no school subjects. Ask what they want to learn in "
+    "words, and take it up with propose_path"
 )
 HAS_SUBJECTS = (
     "The learner already has subjects. Offer a subject with open_subject, a school subject they "

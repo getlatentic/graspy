@@ -29,9 +29,14 @@ data class LearnerDetails(
     val course: String,
     val gradeLevel: String,
 ) {
+    /** A level after school is complete alone: a learner who came with a goal of their own has no course. */
     val complete: Boolean
         get() = country.isNotBlank() && language.isNotBlank() &&
-            if (isAfterSchool(level)) course.isNotBlank() else system.isNotBlank() && level.isNotBlank() && levelNames != null
+            (isAfterSchool(level) || system.isNotBlank() && level.isNotBlank() && levelNames != null)
+
+    /** Whether subjects can be listed for a new plan: after school they follow the course. */
+    val listsSubjects: Boolean
+        get() = complete && (!isAfterSchool(level) || course.isNotBlank())
 
     /** The server and the model read English names; the codes bring the details back. */
     fun request(subjects: List<String>) = CurriculumRequest(countryName(country), languageName(language), gradeLevel, subjects)

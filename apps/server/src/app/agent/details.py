@@ -111,13 +111,14 @@ def set_details_tool(
         the form and told you them in words instead. It only fills in what is
         not kept yet. Use it only for what
         the learner said about themselves, never for a guess or for someone else;
-        leave out what they did not say. A class of Undergraduate or Graduate needs
-        the course they study. Then say in a few words what you saved.
+        leave out what they did not say. A class of Undergraduate or Graduate takes
+        the course they study when they said it, and is saved alone when they did
+        not. Then say in a few words what you saved.
 
         Args:
             class_name: Their class as they named it, e.g. "JSS 2", "Grade 5" or "Undergraduate".
             country: Their country by its English name, e.g. "Nigeria", never an abbreviation.
-            course: What an undergraduate or graduate studies, e.g. "Accounting".
+            course: What an undergraduate or graduate said they study, e.g. "Accounting". Leave out if they did not.
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
@@ -288,7 +289,8 @@ def saved_from_words(
 ) -> dict | Outcome:
     """What the learner said in words, once the form has been shown and their words answer it, saved
     as the app keeps it. Each of the country, class and course must be in one of their messages; a
-    country not named is the one the form started on. A refusal says what to do next."""
+    country not named is the one the form started on. A level after school with no course that can
+    be read is saved alone. A refusal says what to do next."""
     if not (class_name or country or course):
         return refusal("Say which class, country or course the learner told you")
     code, why = _country_for(context, country, class_name, messages)
@@ -301,11 +303,6 @@ def saved_from_words(
     if why:
         return refusal(f"{why}. {_step_after(why, context)}")
     studies = clean_course(course)
-    if named in AFTER_SCHOOL and not studies:
-        return refusal(
-            "Ask what they study, then call set_details again with the class, "
-            "country and course together"
-        )
     saved = SetDetails(
         class_name=named or "",
         country=country_name(code or ""),
