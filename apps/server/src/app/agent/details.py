@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from pydantic import BaseModel, ConfigDict
-
-from ..education.catalogue import code_named, countries, country_name, of_country
+from ..education.catalogue import countries, country_name, of_country
+from ..education.class_names import bare, school_class
+from ..education.country_names import code_named
 from ..education.stage import FormStage, form_stage, school_stage
 from .context import LearnerContext
 from .course import clean_course
@@ -137,15 +137,10 @@ def set_details_tool(
 
 def class_named(country_code: str, name: str) -> str | None:
     """The name of the class the country's catalogue has for what the learner said (its name or an
-    alias, in any case), or a level after school; None for anything else."""
-    wanted = " ".join(name.split()).casefold()
-    for after in AFTER_SCHOOL:
-        if after.casefold() == wanted:
-            return after
-    for level in of_country(country_code)[0].levels:
-        if wanted in {level.name.en.casefold(), *(a.casefold() for a in level.aliases)}:
-            return level.name.en
-    return None
+    alias, in any case, spaced or not), or a level after school; None for anything else."""
+    wanted = bare(name)
+    after = next((level for level in AFTER_SCHOOL if bare(level) == wanted), None)
+    return after or school_class(country_code, name)
 
 
 DETAILS_SAVED = (
@@ -184,40 +179,6 @@ def preselected(context: LearnerContext, named: str | None = None) -> str | None
             if code in countries()
         ),
         None,
-    )
-
-
-class Named(BaseModel):
-    """What the learner's words name in the catalogue, for the form to start on. `class_said` is
-    whether a message of theirs holds the class, which is what lets the form tick it."""
-
-    model_config = ConfigDict(frozen=True)
-
-    country_code: str | None = None
-    class_name: str | None = None
-    class_said: bool = False
-    stage: FormStage | None = None
-
-
-NOTHING_NAMED = Named()
-
-
-def name_for_form(
-    class_name: str | None,
-    country: str | None,
-    typed: tuple[str, ...],
-    stage: str | None = None,
-) -> Named:
-    """The country, class and stage the model passed, resolved against the catalogue and held against
-    what the learner typed: a class is ticked only when a message of theirs holds it."""
-    class_text, country_text = one_line(class_name), one_line(country)
-    code = code_named(country_text) if country_text else None
-    named = class_named(code, class_text) if code and class_text else None
-    return Named(
-        country_code=code,
-        class_name=named,
-        class_said=named is not None and phrase_said(class_text, typed),
-        stage=stage_named(stage),
     )
 
 

@@ -39,7 +39,8 @@ from app.agent.toolkit import Turn, TurnOutputs, tools_for
 from app.agent.tutor import Tutor, TutorReply
 from app.caller import Caller
 from app.chatlog.conversations import LogConversationStore
-from app.education.catalogue import code_named, countries, country_name
+from app.education.catalogue import countries, country_name
+from app.education.country_names import code_named
 from app.local_d1 import LocalD1
 
 REPO = Path(__file__).resolve().parents[3]

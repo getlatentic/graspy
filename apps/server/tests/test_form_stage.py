@@ -6,7 +6,8 @@ from card_calls import form_answer
 from test_said_details import EDGE_SK, NEW, form_of, run
 
 from app.agent.about_you import _stage_to_show, details_in, form_for
-from app.agent.details import NOTHING_NAMED, classes_of, stage_named, stages_of
+from app.agent.details import classes_of, stage_named, stages_of
+from app.agent.form_start import NOTHING_NAMED
 from app.agent.reply import SetDetails
 from app.education.catalogue import countries
 from app.education.stage import FormStage

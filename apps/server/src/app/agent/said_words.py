@@ -2,8 +2,9 @@
 
 Text can show that the learner wrote a country and a class together; it cannot show that the
 class is theirs and not a cousin's. Saving from words checks that the resolved country is named in a
-message, by its English name or what its people are called, and that the class is in the same
-message; the form only starts on them for the learner to confirm. A bare code never counts: "IN" is a word."""
+message, by an English name of it or what its people are called, and that the class is in the same
+message; the form only starts on them for the learner to confirm. A bare code never counts: "IN" is
+a word."""
 
 from __future__ import annotations
 
@@ -11,37 +12,50 @@ import re
 from collections.abc import Iterable
 from functools import cache
 
-from ..education.catalogue import countries, country_name
+from ..education.country_names import (
+    names_in_words,
+    proper_names_in_words,
+    unaccented,
+)
 
 # What may follow a country's name to say what its people are called: Nigeria, Nigerian.
 DEMONYM_ENDINGS = ("n", "ese", "ish")
 
 
-@cache
-def _forms() -> tuple[re.Pattern[str], dict[str, str]]:
-    """Every way the catalogue's countries are named in words, longest first, so that a name inside
-    a longer one (Sudan in South Sudan) is never found on its own. A demonym that is also the start
-    of another country's name (Dominican, for Dominica and the Dominican Republic) names no one."""
-    names = {country_name(code).casefold(): code for code in sorted(countries())}
+def _demonyms(names: dict[str, str]) -> dict[str, str]:
+    """The catalogue's names, and what each one's people are called where that names no other
+    country: a demonym that is also the start of another country's name (Dominican, for Dominica
+    and the Dominican Republic) names no one."""
     named_by: dict[str, list[str]] = {name: [code] for name, code in names.items()}
     for name, code in names.items():
         for ending in DEMONYM_ENDINGS:
             form = name + ending
             if form not in names and not any(o.startswith(form) for o in names):
                 named_by.setdefault(form, []).append(code)
-    forms = {form: codes[0] for form, codes in named_by.items() if len(codes) == 1}
-    ordered = sorted(forms, key=len, reverse=True)
-    pattern = re.compile(
-        r"(?<!\w)(?:" + "|".join(map(re.escape, ordered)) + r")(?!\w)", re.IGNORECASE
-    )
-    return pattern, forms
+    return {form: codes[0] for form, codes in named_by.items() if len(codes) == 1}
+
+
+@cache
+def _forms() -> tuple[re.Pattern[str], dict[str, str], dict[str, str]]:
+    """One pattern for every way the catalogue's countries are named in words, longest first, so a
+    name inside a longer one (Sudan in South Sudan, Ireland in Northern Ireland) is never found on
+    its own. The catalogue's names and their demonyms match in any case; the other names only as
+    written, capitalised. None counts right after "New" (New England, New Mexico)."""
+    any_case = _demonyms(names_in_words())
+    proper = proper_names_in_words()
+    spelled = [(form, f"(?i:{re.escape(form)})") for form in any_case]
+    spelled += [(name, re.escape(name)) for name in proper]
+    ordered = sorted(spelled, key=lambda pair: len(pair[0]), reverse=True)
+    alternatives = "|".join(regex for _, regex in ordered)
+    pattern = re.compile(r"(?<!\w)(?i:(?<!new ))(?:" + alternatives + r")(?!\w)")
+    return pattern, any_case, proper
 
 
 def countries_in(message: str) -> set[str]:
     """The catalogue countries a message names."""
-    pattern, forms = _forms()
-    text = " ".join(message.split())
-    return {forms[found.group(0).casefold()] for found in pattern.finditer(text)}
+    pattern, any_case, proper = _forms()
+    found = (match.group(0) for match in pattern.finditer(unaccented(message)))
+    return {proper.get(name) or any_case[name.casefold()] for name in found}
 
 
 def class_in(text: str, message: str) -> bool:

@@ -101,9 +101,7 @@
       "name": {
         "en": "Grade 7"
       },
-      "aliases": [
-        "Junior Secondary"
-      ]
+      "aliases": []
     },
     {
       "id": "grade-8",
@@ -113,9 +111,7 @@
       "name": {
         "en": "Grade 8"
       },
-      "aliases": [
-        "Junior Secondary"
-      ]
+      "aliases": []
     },
     {
       "id": "grade-9",
@@ -125,9 +121,7 @@
       "name": {
         "en": "Grade 9"
       },
-      "aliases": [
-        "Junior Secondary"
-      ]
+      "aliases": []
     },
     {
       "id": "grade-10",

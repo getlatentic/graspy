@@ -194,7 +194,7 @@ def test_a_course_with_no_class_said_is_refused():
 
 REFUSED = [
     {"class_name": "JSS 2"},
-    {"country": "Kenya", "class_name": "Grade 7"},
+    {"country": "Narnia", "class_name": "Grade 7"},
 ]
 
 
@@ -258,7 +258,9 @@ def test_a_country_the_catalogue_lacks_opens_the_form_on_the_guess():
 
 @pytest.mark.parametrize("sent", [None, "", "   "])
 def test_null_or_blank_starts_the_form_on_the_guess(sent):
-    _, outputs = run("ask_about_you", country=sent, class_name=sent)
+    _, outputs = run(
+        "ask_about_you", messages=("teach me AI",), country=sent, class_name=sent
+    )
 
     form = form_of(outputs)
     assert (form.country, form.class_name) == (None, None)
@@ -289,9 +291,7 @@ def test_the_tool_schema_the_model_sees_names_the_country_and_class_it_takes():
         "goal_stated",
     }
     assert function["parameters"]["required"] == []
-    assert (
-        'country: The country they named, by its English name, e.g. "Nigeria"' in text
-    )
+    assert 'country: Their country by its English name, e.g. "Nigeria"' in text
     assert 'class_name: The class they named, as they said it, e.g. "JSS 2"' in text
     assert "stage: The stage of school they named, one of" in text
     assert "goal_stated: true when they already said what they want to learn" in text
