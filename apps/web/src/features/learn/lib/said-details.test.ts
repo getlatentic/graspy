@@ -125,8 +125,14 @@ describe("what a learner says of their school", () => {
     });
   });
 
-  it("needs the course for a level after school", async () => {
-    expect(await detailsSaid(said("Graduate"), KEPT, systemsOf)).toBeNull();
+  it("is the level alone after school when no course came, as for a learner with a goal of their own", async () => {
+    const result = await detailsSaid(said("Graduate"), KEPT, systemsOf);
+
+    expect(result?.details).toMatchObject({
+      level: "graduate",
+      course: "",
+      gradeLevel: "Graduate student",
+    });
   });
 
   it("keeps the class when only the same country is said, and drops it for another", async () => {
@@ -201,23 +207,12 @@ describe("the saved language of the details a learner's words make", () => {
     vi.stubGlobal("navigator", { language, languages: [language] });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("is the kept one, which an unchanged language never rewrites", async () => {
+  it("is the kept one, whatever the device's locale", async () => {
     device("yo-NG");
 
     const result = await detailsSaid(said("JSS 1", "Nigeria"), KEPT, systemsOf);
 
     expect(result?.details.language).toBe("en");
-  });
-
-  it("is the one the learner changed it to", async () => {
-    const result = await detailsSaid(
-      said("JSS 1", "Nigeria"),
-      KEPT,
-      systemsOf,
-      "ha",
-    );
-
-    expect(result?.details.language).toBe("ha");
   });
 
   it("is the device's locale for a learner who has saved none", async () => {
@@ -247,9 +242,8 @@ describe("the saved language of the details a learner's words make", () => {
   it("is kept for a country with no class named yet, in the same country", async () => {
     const result = await detailsSaid(
       said("", "Nigeria"),
-      { ...KEPT, language: "" },
+      { ...KEPT, language: "ha" },
       systemsOf,
-      "ha",
     );
 
     expect(result?.details.language).toBe("ha");

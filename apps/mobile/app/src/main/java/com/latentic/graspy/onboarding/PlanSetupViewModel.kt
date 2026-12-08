@@ -89,12 +89,15 @@ class PlanSetupViewModel(private val subjectsAt: SubjectsSource) : ViewModel() {
     /** The last try to keep such a plan stopped. */
     val notKept: StateFlow<Boolean> = notKeptShown.asStateFlow()
 
-    /** A learner replanning from their details goes straight to the subjects taught at [replanFor]. */
+    /**
+     * A learner replanning from their details goes straight to the subjects taught at [replanFor], unless those
+     * details cannot list any yet (a level after school with no course): then to the details, to add it.
+     */
     fun begin(replanFor: LearnerDetails?) {
         activeShown.value = true
         replanningShown.value = replanFor != null
         setupShown.value = null
-        if (replanFor == null) stepShown.value = SetupStep.PROFILE else toSubjects(replanFor)
+        if (replanFor?.listsSubjects == true) toSubjects(replanFor) else stepShown.value = SetupStep.PROFILE
     }
 
     fun toProfile() {

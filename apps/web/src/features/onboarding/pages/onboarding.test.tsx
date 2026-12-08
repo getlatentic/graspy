@@ -63,6 +63,27 @@ describe("Onboarding after a plan stopped", () => {
   });
 });
 
+describe("A new plan for changed details", () => {
+  const graduate = (course: string): DetailsSchema => ({
+    ...inClass("graduate", false),
+    system: "",
+    school: null,
+    course,
+  });
+
+  it("opens on the details for a level after school with no course, to add what they study", () => {
+    replanning(graduate(""));
+
+    expect(screen.getByText("onboarding.next")).toBeTruthy();
+  });
+
+  it("opens on the subjects for a level after school with its course", () => {
+    replanning(graduate("Law"));
+
+    expect(screen.getByText("onboarding.start")).toBeTruthy();
+  });
+});
+
 describe("Onboarding's ground", () => {
   it("is the form straight on the gradient: no picture, no card, the light palette pinned", () => {
     replanning(inClass("primary-2", false));

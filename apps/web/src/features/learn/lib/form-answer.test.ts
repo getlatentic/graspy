@@ -50,16 +50,22 @@ describe("the answer of the About you form", () => {
       [[ANSWER_DETAILS, { country: "Nigeria", className: "SS 3" }]],
     ],
     ["no class", [[ANSWER_DETAILS, { country: "NG", className: "" }]]],
-    [
-      "a language as text",
-      [[ANSWER_DETAILS, { country: "NG", className: "SS 3", language: "yo" }]],
-    ],
   ] as [string, [string, Record<string, unknown>][]][])(
     "is not read from a message with %s",
     (_, calls) => {
       expect(formAnswerOf(carrying(...calls))).toBeNull();
     },
   );
+
+  it("leaves out a language an older form sent", () => {
+    const older = { country: "NG", className: "SS 3", language: { code: "yo" } };
+
+    expect(formAnswerOf(carrying([ANSWER_DETAILS, older]))).toEqual({
+      country: "NG",
+      className: "SS 3",
+      course: "",
+    });
+  });
 
   it("is not read from the words, whatever they say", () => {
     const typed = {

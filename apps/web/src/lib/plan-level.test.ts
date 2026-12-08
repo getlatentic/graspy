@@ -63,6 +63,18 @@ describe("withRecoveredLevel", () => {
     expect(schoolSystems).not.toHaveBeenCalled();
   });
 
+  it("reads a level after school with no course back from the plan's class", async () => {
+    const details = await adopted("Undergraduate student", "JSS 1");
+
+    expect(details).toMatchObject({
+      system: "",
+      level: "undergraduate",
+      levelNames: null,
+      course: "",
+    });
+    expect(schoolSystems).not.toHaveBeenCalled();
+  });
+
   it("finds the country's class the plan was written for", async () => {
     const details = await adopted(JSS_3_GRADE, "JSS 1");
 

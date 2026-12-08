@@ -304,7 +304,9 @@ class AskedPlanner(FakePlanner):
         super().__init__()
         self.languages: list[str] = []
 
-    async def plan_path(self, country, language, grade_level, goal, revision=None):
+    async def plan_path(
+        self, country, language, grade_level, goal, revision=None, known=""
+    ):
         self.languages.append(language)
         return await super().plan_path(country, language, grade_level, goal)
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from mcp_client import connected, http_to, mcp_app
 
-from app.agent.details_answer import NO_COURSE, NOT_A_COUNTRY, NOT_A_LANGUAGE
+from app.agent.details_answer import NO_COURSE, NOT_A_COUNTRY
 from app.agent.path_answer import NOTHING_CHOSEN, PathAnswer
 
 FIXTURES = Path(__file__).parents[3] / "tests/fixtures"
@@ -33,8 +33,6 @@ async def test_both_are_offered_to_the_views_alone_with_the_fields_they_need(app
         "country",
         "className",
         "course",
-        "language",
-        "startedOn",
     }
     assert path.input_schema["required"] == ["courses"]
 
@@ -65,65 +63,27 @@ async def test_the_refusal_says_what_to_change(app):
         country = await client.call_tool("answer_details", DETAILS["refused"][0])
         course = await client.call_tool("answer_details", DETAILS["refused"][2])
 
-        language = await client.call_tool("answer_details", DETAILS["refused"][4])
-
     assert country.content[0].text == NOT_A_COUNTRY
     assert course.content[0].text == NO_COURSE
-    assert language.content[0].text == NOT_A_LANGUAGE
 
 
-def answer_in(code: str, name: str, started_on: str) -> dict:
-    return {
-        "country": "NG",
-        "className": "SS 3",
-        "language": {"code": code, "name": name},
-        "startedOn": started_on,
-    }
-
-
-@pytest.mark.parametrize(
-    ("learner", "arguments", "saved"),
-    [
-        # The plan's own language, which the form offers beside the lesson languages.
-        ({"planLanguage": "Spanish"}, answer_in("es", "Spanish", "en"), "es"),
-        # The device's locale, which lessons cannot be asked in, passed through as the start.
-        ({"formLanguage": "Swahili"}, answer_in("sw", "Swahili", "sw"), "sw"),
-        # The learner's saved language picked back after a language was asked for in the chat.
-        (
-            {"formLanguage": "Yoruba", "planLanguage": "French"},
-            answer_in("fr", "French", "yo"),
-            "fr",
-        ),
-    ],
-    ids=["plan-language", "device-locale", "saved-language-picked-back"],
-)
-async def test_a_language_the_learners_form_offered_is_taken_with_their_context(
-    app, learner, arguments, saved
-):
+async def test_a_language_from_an_older_form_is_not_part_of_the_answer(app):
     async with connected(app) as client:
         result = await client.call_tool(
-            "answer_details", arguments, meta={"learner": learner}
-        )
-
-    assert not result.is_error, result.content[0].text
-    assert result.structured_content["language"] == saved
-
-
-async def test_a_language_the_learners_form_never_offered_is_refused_with_their_context(
-    app,
-):
-    async with connected(app) as client:
-        crafted = await client.call_tool(
             "answer_details",
-            answer_in("de", "German", "en"),
-            meta={"learner": {"planLanguage": "Spanish"}},
-        )
-        without = await client.call_tool(
-            "answer_details", answer_in("es", "Spanish", "en")
+            {
+                "country": "NG",
+                "className": "SS 3",
+                "language": {"code": "yo", "name": "Yoruba"},
+            },
         )
 
-    assert crafted.is_error and crafted.content[0].text == NOT_A_LANGUAGE
-    assert without.is_error and without.content[0].text == NOT_A_LANGUAGE
+    assert not result.is_error
+    assert result.structured_content == {
+        "country": "NG",
+        "className": "SS 3",
+        "course": "",
+    }
 
 
 @pytest.mark.parametrize(
@@ -131,29 +91,10 @@ async def test_a_language_the_learners_form_never_offered_is_refused_with_their_
     [
         {"country": "Nigeria", "className": "SS 3"},
         {"country": "NG"},
-        {"country": "NG", "className": "SS 3", "language": "yo"},
         {"country": "NG", "className": "x" * 500},
-        {
-            "country": "NG",
-            "className": "SS 3",
-            "language": {"code": "y" * 40, "name": "Y"},
-        },
-        {
-            "country": "NG",
-            "className": "SS 3",
-            "language": {"code": "yo", "name": "Y" * 81},
-        },
-        {"country": "NG", "className": "SS 3", "startedOn": "s" * 40},
+        {"country": "NG", "className": "Undergraduate", "course": "x" * 201},
     ],
-    ids=[
-        "country-by-name",
-        "no-class",
-        "language-as-text",
-        "class-too-long",
-        "language-code-too-long",
-        "language-name-too-long",
-        "started-on-too-long",
-    ],
+    ids=["country-by-name", "no-class", "class-too-long", "course-too-long"],
 )
 async def test_arguments_of_the_wrong_shape_are_a_tool_error(app, arguments):
     async with connected(app) as client:

@@ -7,11 +7,12 @@ type PlanLevel = Required<
   Pick<PlanDetails, "system" | "level" | "levelNames" | "course">
 >;
 
-const AFTER_SCHOOL_GRADE = /^(Undergraduate|Graduate) student, studying (.+)$/;
+const AFTER_SCHOOL_GRADE =
+  /^(Undergraduate|Graduate) student(?:, studying (.+))?$/;
 
 /** Reads back what afterSchoolDescriptor wrote. */
 function afterSchoolLevel(gradeLevel: string): PlanLevel | null {
-  const [, who, course] = AFTER_SCHOOL_GRADE.exec(gradeLevel) ?? [];
+  const [, who, course = ""] = AFTER_SCHOOL_GRADE.exec(gradeLevel) ?? [];
   const level = who?.toLowerCase() ?? "";
   if (!isAfterSchool(level)) return null;
   return { system: "", level, levelNames: null, course };

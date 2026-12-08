@@ -31,11 +31,14 @@ def test_what_the_learner_said_becomes_an_action_for_the_app():
     ]
 
 
-def test_a_level_after_school_needs_its_course():
-    told, outputs = run("set_details", class_name="Undergraduate", country="Nigeria")
+def test_a_level_after_school_is_saved_alone_or_with_its_course():
+    _, outputs = run("set_details", class_name="Undergraduate", country="Nigeria")
 
-    assert "Nothing was done." in told["error"]
-    assert outputs.actions == []
+    assert outputs.actions == [
+        SetDetails(
+            class_name="Undergraduate", country="Nigeria", course="", country_code="NG"
+        )
+    ]
 
     _, outputs = run(
         "set_details",

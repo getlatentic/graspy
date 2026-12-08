@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 # What a learner says is missing or wrong in a path: a sentence or two.
 MAX_CHANGES = 300
+# How much of the goal a learner says they know: a tapped answer or a short phrase.
+MAX_KNOWN = 120
 # A path is one model call, and the longest a learner waits for all of them together.
 PLAN_SECONDS = 45
 
@@ -57,6 +59,10 @@ def clean_changes(text: object) -> str:
     return clean_title(text, MAX_CHANGES)
 
 
+def clean_known(text: object) -> str:
+    return clean_title(text, MAX_KNOWN)
+
+
 def course_block(earlier: str, goal: str) -> str:
     """The part of the path card last shown that is this goal's course: the only course there, else
     the one whose name and the goal contain one another; none when it cannot be told."""
@@ -81,6 +87,7 @@ async def _plan_one(
     context: LearnerContext,
     goal: str,
     revision: Revision | None,
+    known: str,
 ) -> PlannedPath | None:
     # Each course is revised from its own part of the card shown, never the whole of it.
     if revision is not None:
@@ -94,6 +101,7 @@ async def _plan_one(
                 context.grade_level or "",
                 goal,
                 revision,
+                known,
             ),
             PLAN_SECONDS,
         )
@@ -108,15 +116,17 @@ async def plan_courses(
     context: LearnerContext,
     goals: list[str],
     revision: Revision | None,
+    known: str = "",
 ) -> Planned:
-    """Every goal planned at once, each spending the generation budget first."""
+    """Every goal planned at once, each spending the generation budget first, starting where what
+    the learner says they know leaves off."""
     affordable: list[str] = []
     for goal in goals:
         if not await workshop.budget.spend():
             break
         affordable.append(goal)
     results = await asyncio.gather(
-        *(_plan_one(workshop, context, goal, revision) for goal in affordable)
+        *(_plan_one(workshop, context, goal, revision, known) for goal in affordable)
     )
     planned = [path for path in results if path is not None]
     failed = [g for g, path in zip(affordable, results) if path is None]

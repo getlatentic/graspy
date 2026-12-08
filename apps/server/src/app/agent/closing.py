@@ -9,17 +9,18 @@ import dspy
 
 from ..caller import Caller
 from ..learner.answers import PracticeAnswer
-from .about_you import DEFAULT_LINE, form_card, lacks_class
+from .about_you import DEFAULT_LINE, describe_answer, form_card, lacks_class
 from .answer_gate import verdicts_in
 from .app_tools import AppCall, describe_calls
 from .cards import Card, placed
 from .decision import withdraw_offers
-from .details_answer import ANSWER_DETAILS, described
+from .details_answer import ANSWER_DETAILS
 from .lesson_start import NOT_MADE, lacks_start, owed_start
 from .memory import Exchange
 from .model_context import describe_context
 from .path_answer import ANSWER_PATH, describe_added
 from .reply import AddPaths, SetDetails
+from .subject_intent import names_a_goal
 from .toolkit import Turn, TurnOutputs
 from .workshop import GenerationBudget, PathPlanner, SubjectLister, Workshop
 
@@ -54,8 +55,11 @@ async def owed(answered: Answered, turn: Turn) -> tuple[str, list[Card]]:
     if answered.stopped:
         return answer, cards
     if context.forms_due and lacks_class(context, cards, actions):
-        # The form is the whole of its turn: whatever else was accepted is withdrawn.
-        cards = [form_card(context)]
+        # The form is the whole of its turn: whatever else was accepted is withdrawn. Like the
+        # model's, it asks no course of a learner who said what they want to learn (read in English
+        # only, as `names_a_goal` reads it).
+        goal = any(names_a_goal(m) for m in turn.learner_messages())
+        cards = [form_card(context, asks_course=not goal)]
         withdraw_offers(actions, cards)
         return answer.strip() or DEFAULT_LINE, cards
     if turn.added and lacks_start(turn.added, cards):
@@ -97,7 +101,7 @@ def app_said(
     calls = calls or []
     told = [describe_calls(calls)] if any(call.told for call in calls) else []
     if form_answer:
-        told.append(described(form_answer))
+        told.append(describe_answer(form_answer))
     elif any(call.name == ANSWER_DETAILS for call in calls):
         told.append(FORM_NOT_TAKEN)
     if added:

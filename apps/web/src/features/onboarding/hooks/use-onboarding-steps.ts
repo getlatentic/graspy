@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { FieldPath, UseFormReturn } from "react-hook-form";
 import { DETAILS_PAGE } from "@/features/learn/lib/app-sections";
-import { detailsComplete } from "../lib/details";
+import { readyForSubjects } from "../lib/details";
 import { stepsFor, type StepKey } from "../lib/onboarding-steps";
 import type {
   DetailsSchema,
@@ -16,14 +16,17 @@ const STEP_FIELDS: Record<StepKey, FieldPath<OnboardingSchema>[]> = {
   subjects: ["selectedSubjects"],
 };
 
-/** A learner replanning goes back to the details they were changing. */
+/** A learner replanning goes back to the details they were changing, and starts on the subjects
+ * unless their details cannot list any yet (a level after school with no course). */
 export function useOnboardingSteps(
   form: UseFormReturn<OnboardingSchema>,
   replan: DetailsSchema | undefined,
   finish: (data: OnboardingSchema, subjects: GeneratedSubject[]) => void,
 ) {
   const navigate = useNavigate();
-  const [chosen, setIndex] = useState(replan ? 1 : 0);
+  const [chosen, setIndex] = useState(
+    replan && readyForSubjects(replan) ? 1 : 0,
+  );
   const values = form.watch();
   const steps = stepsFor(values);
   const index = Math.min(chosen, steps.length - 1);
@@ -50,7 +53,7 @@ export function useOnboardingSteps(
     subjects,
     canNext:
       step === "profile"
-        ? detailsComplete(values)
+        ? readyForSubjects(values)
         : values.selectedSubjects.length > 0 &&
           !subjects.loading &&
           !subjects.error,

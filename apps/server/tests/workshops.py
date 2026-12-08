@@ -24,6 +24,8 @@ class FakePlanner:
 
     def __init__(self, failing: tuple[str, ...] = ()) -> None:
         self.asked: list[tuple[str, Revision | None]] = []
+        # What the learner said they know of each goal, in the order asked.
+        self.known: list[str] = []
         self.failing = failing
 
     async def plan_path(
@@ -33,8 +35,10 @@ class FakePlanner:
         grade_level: str,
         goal: str,
         revision: Revision | None = None,
+        known: str = "",
     ) -> dict:
         self.asked.append((goal, revision))
+        self.known.append(known)
         if goal in self.failing:
             raise RuntimeError("the model is down")
         return {

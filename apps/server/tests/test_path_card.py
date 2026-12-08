@@ -59,7 +59,9 @@ async def test_the_planner_is_asked_for_the_learners_own_country_language_and_cl
     asked = []
 
     class Planner(FakePlanner):
-        async def plan_path(self, country, language, grade_level, goal, revision=None):
+        async def plan_path(
+            self, country, language, grade_level, goal, revision=None, known=""
+        ):
             asked.append((country, language, grade_level, goal))
             return await super().plan_path(country, language, grade_level, goal)
 
@@ -153,7 +155,9 @@ async def test_a_course_the_card_shown_does_not_name_is_planned_afresh_not_from_
 
 async def test_a_course_whose_plan_is_malformed_fails_alone():
     class Odd(FakePlanner):
-        async def plan_path(self, country, language, grade_level, goal, revision=None):
+        async def plan_path(
+            self, country, language, grade_level, goal, revision=None, known=""
+        ):
             if goal == "chess":
                 return {"subject": "Chess", "steps": [None]}
             return await super().plan_path(country, language, grade_level, goal)
@@ -294,7 +298,9 @@ def test_a_card_for_a_path_is_a_question_alone_in_its_turn():
 
 async def test_every_course_planned_is_shown_however_long_its_topics():
     class Wordy(FakePlanner):
-        async def plan_path(self, country, language, grade_level, goal, revision=None):
+        async def plan_path(
+            self, country, language, grade_level, goal, revision=None, known=""
+        ):
             return {
                 "subject": goal,
                 "steps": [

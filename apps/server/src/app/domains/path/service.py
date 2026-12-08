@@ -40,14 +40,16 @@ class LearningPathService:
         grade_level: str,
         goal: str,
         revision: Revision | None = None,
+        known: str = "",
     ) -> dict:
-        """The path to ``goal``; with a ``revision``, the path the learner saw, changed as they
-        asked."""
+        """The path to ``goal``, starting where what the learner ``known`` leaves off; with a
+        ``revision``, the path the learner saw, changed as they asked."""
         asked = {
             "country": country,
             "language": generation_language_for(language),
             "grade_level": grade_level,
             "goal": goal,
+            "known": known,
         }
         prediction = await (
             self.plan.acall(**asked)

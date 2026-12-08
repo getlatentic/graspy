@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 
 from ..education.route import ClassAsk
-from ..education.stage import AFTER_SCHOOL_PREFIXES
+from ..education.stage import is_after_school
 from ..learner.route import learns_by_voice
 from .cards import (
     ResultMeta,
@@ -44,8 +44,8 @@ VOICE_ONLY = (
     "subjects or lessons"
 )
 AFTER_SCHOOL_COURSE = (
-    "This learner is past school, so they have no school subjects. Ask what they study in words, "
-    "and take up the course with propose_path"
+    "This learner is past school, so they have no school subjects. Ask what they want to learn in "
+    "words, and take it up with propose_path"
 )
 HAS_SUBJECTS = (
     "The learner already has subjects. Offer a subject with open_subject, a school subject they "
@@ -69,7 +69,7 @@ SHOWN = (
 
 
 def _past_school(grade_level: str) -> bool:
-    return grade_level in AFTER_SCHOOL or grade_level.startswith(AFTER_SCHOOL_PREFIXES)
+    return grade_level in AFTER_SCHOOL or is_after_school(grade_level)
 
 
 async def _refused_for(

@@ -160,11 +160,6 @@ class LearnerContext(BaseModel):
     plan_language: Annotated[str | None, BeforeValidator(cleaned_language)] = Field(
         default=None, alias="planLanguage"
     )
-    # The language the form starts on, which the app works out: the one they asked for, else the
-    # one saved for a signed-in learner, else the device's.
-    form_language: Annotated[str | None, BeforeValidator(cleaned_language)] = Field(
-        default=None, alias="formLanguage"
-    )
     grade_level: Short | None = Field(default=None, alias="gradeLevel")
     # Sent by an app whose learner's plan has no subjects yet.
     empty_plan: bool = Field(default=False, alias="emptyPlan")

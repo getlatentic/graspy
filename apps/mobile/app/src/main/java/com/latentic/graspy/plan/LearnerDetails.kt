@@ -29,9 +29,14 @@ data class LearnerDetails(
     val course: String,
     val gradeLevel: String,
 ) {
+    /** A level after school is complete alone: a learner who came with a goal of their own has no course. */
     val complete: Boolean
         get() = country.isNotBlank() && language.isNotBlank() &&
-            if (isAfterSchool(level)) course.isNotBlank() else system.isNotBlank() && level.isNotBlank() && levelNames != null
+            (isAfterSchool(level) || system.isNotBlank() && level.isNotBlank() && levelNames != null)
+
+    /** Whether subjects can be listed for a new plan: after school they follow the course. */
+    val listsSubjects: Boolean
+        get() = complete && (!isAfterSchool(level) || course.isNotBlank())
 
     /** The server and the model read English names; the codes bring the details back. */
     fun request(subjects: List<String>) = CurriculumRequest(countryName(country), languageName(language), gradeLevel, subjects)
@@ -45,10 +50,11 @@ fun schoolDescriptor(system: SchoolSystem, level: SchoolLevel): String {
     return if (full.length <= LEVEL_MAX) full else "${level.name.en}, $where".take(LEVEL_MAX)
 }
 
-/** The course chooses the subjects: Accounting gets Auditing and Taxation. */
+/** The course chooses the subjects: Accounting gets Auditing and Taxation. A learner who came to the web chat with a goal of their own has none. */
 fun afterSchoolDescriptor(level: String, course: String): String {
     val who = if (level == "graduate") "Graduate student" else "Undergraduate student"
-    return "$who, studying ${course.trim()}"
+    val studies = course.trim()
+    return if (studies.isEmpty()) who else "$who, studying $studies"
 }
 
 /** A plan's details written from the learner's: English names for the server, codes to bring them back. */

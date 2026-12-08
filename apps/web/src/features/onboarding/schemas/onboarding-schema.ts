@@ -22,18 +22,21 @@ export const detailsSchema = z
       })
       .nullable(),
     course: z.string().max(COURSE_MAX),
-  })
-  .superRefine((data, ctx) => {
-    if (isAfterSchool(data.level) && !data.course.trim()) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["course"],
-        message: "onboarding.errors.course",
-      });
-    }
   });
 
-export const onboardingSchema = detailsSchema.and(
+// A new plan lists subjects, which after school follow the course; the details alone do not
+// need one.
+const withCourse = detailsSchema.superRefine((data, ctx) => {
+  if (isAfterSchool(data.level) && !data.course.trim()) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["course"],
+      message: "onboarding.errors.course",
+    });
+  }
+});
+
+export const onboardingSchema = withCourse.and(
   z.object({
     selectedSubjects: z.array(z.string()).min(1, "onboarding.errors.subjects"),
   }),

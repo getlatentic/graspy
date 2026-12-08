@@ -19,23 +19,9 @@ def calls_of(*requests: dict) -> list[AppCall]:
     return app_calls([{"data": {"appCalls": list(requests)}}])
 
 
-def details_arguments(
-    country: str,
-    class_name: str,
-    course: str = "",
-    language: tuple[str, str] | None = None,
-    started_on: str | None = None,
-) -> dict:
-    """What the form's view sends: the language as the option chosen, (code, name)."""
-    return {
-        "country": country,
-        "className": class_name,
-        "course": course,
-        **(
-            {"language": {"code": language[0], "name": language[1]}} if language else {}
-        ),
-        **({"startedOn": started_on} if started_on else {}),
-    }
+def details_arguments(country: str, class_name: str, course: str = "") -> dict:
+    """What the form's view sends."""
+    return {"country": country, "className": class_name, "course": course}
 
 
 def form_answer(country: str, class_name: str, **rest) -> list[AppCall]:

@@ -21,7 +21,7 @@ def test_a_saved_form_answer_is_told_as_saved():
 
     told = app_said(calls, details_in(calls, NEW), None)
 
-    assert told == "They answered the About you form: Slovakia, Grade 7."
+    assert told.startswith("They answered the About you form: Slovakia, Grade 7. ")
 
 
 def test_a_form_answer_the_turn_does_not_save_is_told_as_not_saved():
@@ -92,7 +92,7 @@ async def test_a_form_answer_the_turn_refuses_brings_the_form_back_to_answer():
         "c",
         Exchange(message="Hi", answer="About you", card=form_card(NEW).describe()),
     )
-    crafted = form_answer("NG", "SS 3", language=("de", "German"), started_on="en")
+    crafted = form_answer("NG", "Grade 7")
 
     reply = await reply_to(
         NEW, [DONE, say("That was not saved.")], "Continue", memory, calls=crafted

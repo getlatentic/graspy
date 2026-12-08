@@ -29,6 +29,8 @@ data class DetailsForm(
 
     val complete: Boolean get() = details().complete
 
+    val listsSubjects: Boolean get() = details().listsSubjects
+
     /**
      * Whether the class learns by voice alone, as the server says, as the web's learnsByVoiceAlone: the catalogue's
      * word for a class chosen from it, [now] for the class the learner already has; a level after school never does.

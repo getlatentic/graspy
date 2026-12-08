@@ -22,18 +22,15 @@ const app: Created = {
   callServerTool: vi.fn(),
 };
 
-/** The server as it answers a form it accepts: the answer as the form shows it, the language by
- * its code (agent/details_answer.py). */
+/** The server as it answers a form it accepts: the answer as the form shows it
+ * (agent/details_answer.py). */
 const accepted = async ({
-  arguments: { language, startedOn: _, ...answer },
+  arguments: answer,
 }: {
-  arguments: Record<string, unknown> & { language?: { code: string } };
+  arguments: Record<string, unknown>;
 }) => ({
   content: [{ type: "text", text: "They answered the About you form." }],
-  structuredContent: {
-    ...answer,
-    ...(language ? { language: language.code } : {}),
-  },
+  structuredContent: answer,
 });
 
 /** What the form sent the server, as the tool's arguments. */
@@ -300,6 +297,47 @@ describe("the About you form", () => {
     cleanup();
     open();
     expect(screen.getByLabelText("What do you study?")).toBeTruthy();
+  });
+
+  it("asks no course of a learner who already said what they want to learn, and sends the level alone", async () => {
+    open(card({ ...FORM, asksCourse: false }));
+
+    choose("Undergraduate");
+    expect(screen.queryByLabelText("What do you study?")).toBeNull();
+    expect(cont().disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+
+    expect(sent()).toEqual({
+      country: "SK",
+      className: "Undergraduate",
+      course: "",
+    });
+  });
+
+  it("asks the course of a form that names nothing of it, as one kept before it could", () => {
+    open(card({ ...FORM, asksCourse: true }));
+    choose("Graduate");
+    expect(screen.getByLabelText("What do you study?")).toBeTruthy();
+
+    cleanup();
+    open();
+    choose("Graduate");
+    expect(screen.getByLabelText("What do you study?")).toBeTruthy();
+  });
+
+  it("has no language field", () => {
+    open();
+
+    expect(screen.queryByLabelText("Language")).toBeNull();
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+  });
+
+  it("ignores a form whose asksCourse is not a flag", () => {
+    open(card({ ...FORM, asksCourse: "no" }));
+
+    expect(screen.queryByRole("form")).toBeNull();
   });
 
   it("takes the course away again when a school class is chosen instead", () => {

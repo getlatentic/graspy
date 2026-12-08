@@ -9,7 +9,7 @@ from functools import cache
 
 from ..education.catalogue import countries, country_name, of_country
 from ..education.route import descriptor
-from ..education.stage import FormStage
+from ..education.stage import FormStage, after_school_descriptor
 from .app_tools import AppCall
 from .cards import (
     FORM_DESCRIPTION,
@@ -32,9 +32,7 @@ from .details import (
     preselected,
     stages_of,
 )
-from .details_answer import DetailsAnswer, details_of, form_offers
-from .form_language import offered, starting_language
-from .language import LanguageNow
+from .details_answer import DetailsAnswer, described, details_of
 from .memory import Exchange
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
@@ -42,7 +40,7 @@ from .reply import Action, Outcome, SetDetails
 # What the model reads of the form it asked: the card is the whole of the question.
 FORM_TOLD = (
     "The app shows the learner a short form as a card below your answer, asking their "
-    "country, class and language, starting on the country and class you passed. Write one short "
+    "country and class, starting on the country and class you passed. Write one short "
     "line and nothing else with it: no course, subject or lesson offered, never that anything "
     "is ready, and never the form's questions again. The app gives you their answer with their "
     "next message."
@@ -87,7 +85,9 @@ def _stage_to_show(
     return named.stage
 
 
-def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
+def form_for(
+    context: LearnerContext, named: Named = NOTHING_NAMED, asks_course: bool = True
+) -> AboutYou:
     """The form, starting on the country the learner named, for them to confirm, and ticking the
     class they named when a message of theirs holds it and the country is where the form starts. It narrows the classes to the stage they named."""
     lists, counts, list_of = _class_lists()
@@ -95,12 +95,9 @@ def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
     ticked = (
         named.class_name if named.class_said and start == named.country_code else None
     )
-    language = starting_language(context)
     return AboutYou(
         country=start,
         class_name=ticked,
-        language=language.code,
-        languages=offered(language, context),
         stage=_stage_to_show(start, named, ticked),
         countries=sorted(list_of),
         names={code: country_name(code) for code in list_of},
@@ -109,11 +106,14 @@ def form_for(context: LearnerContext, named: Named = NOTHING_NAMED) -> AboutYou:
         class_stage_counts=counts,
         class_list_of=list_of,
         after_school=list(AFTER_SCHOOL),
+        asks_course=asks_course,
     )
 
 
-def form_card(context: LearnerContext, named: Named = NOTHING_NAMED) -> DetailsCard:
-    form = form_for(context, named)
+def form_card(
+    context: LearnerContext, named: Named = NOTHING_NAMED, asks_course: bool = True
+) -> DetailsCard:
+    form = form_for(context, named, asks_course)
     return DetailsCard(
         tool_input={},
         tool_result=DetailsResult(
@@ -131,14 +131,13 @@ ASKED_ENOUGH = (
 
 
 def ask_about_you_tool(
-    context: LearnerContext,
-    typed: tuple[str, ...] = (),
-    language: LanguageNow | None = None,
+    context: LearnerContext, typed: tuple[str, ...] = ()
 ) -> Callable[..., dict | Outcome]:
     def ask_about_you(
         country: str | None = None,
         class_name: str | None = None,
         stage: str | None = None,
+        goal_stated: bool | None = None,
     ) -> dict | Outcome:
         """Ask the learner their country and class on one short form shown below
         your answer. Use it when their class is not given and what they want needs
@@ -153,41 +152,36 @@ def ask_about_you_tool(
             country: The country they named, by its English name, e.g. "Nigeria", never an abbreviation. Leave out if they did not.
             class_name: The class they named, as they said it, e.g. "JSS 2". Leave out if they did not.
             stage: The stage of school they named, one of early_years, primary, high_school (the years between primary school and university) or university (college). Leave out if they did not, and for "student" alone.
+            goal_stated: true when they already said what they want to learn, such as "re-learn Rust and build a database" or "AI"; the form then does not ask a learner past school what they study. Leave out when they named nothing to learn, as in "I'm a student".
         """
         if kept(context):
             return refusal(DETAILS_KEPT)
         if not context.forms_due:
             return refusal(ASKED_ENOUGH)
         named = name_for_form(class_name, country, typed, stage)
-        shown = language.of(context) if language else context
-        return Outcome(told={"done": FORM_TOLD}, card=form_card(shown, named))
+        card = form_card(context, named, asks_course=goal_stated is not True)
+        return Outcome(told={"done": FORM_TOLD}, card=card)
 
     return ask_about_you
 
 
 def details_in(calls: list[AppCall], context: LearnerContext) -> SetDetails | None:
     """The details the learner's last answer on the form makes, read again from the view's call with
-    the turn's own context and checked as the tool checked it (`form_offers`): none for a learner
-    whose details are kept, whose plan was written for what they said before, and none for a
-    language the learner's form did not offer."""
+    the turn's own context and checked as the tool checked it: none for a learner whose details are
+    kept, whose plan was written for what they said before."""
     answers = [c.arguments for c in calls if isinstance(c.arguments, DetailsAnswer)]
     if not answers or kept(context):
         return None
-    saved = details_of(answers[-1], form_offers(answers[-1], context))
+    saved = details_of(answers[-1])
     return None if isinstance(saved, str) else saved
 
 
 def learner_with(context: LearnerContext, saved: SetDetails) -> LearnerContext:
     """The learner as their answer makes them for the rest of the turn, as the app will keep them:
     the tutor reads their class, and what is written for it is no longer held back."""
-    spoken = {"language": saved.language} if saved.language else {}
     if not saved.class_name:
         return context.model_copy(
-            update={
-                "country": saved.country,
-                "country_code": saved.country_code,
-                **spoken,
-            }
+            update={"country": saved.country, "country_code": saved.country_code}
         )
     system = of_country(saved.country_code)[0]
     level = next(
@@ -201,22 +195,33 @@ def learner_with(context: LearnerContext, saved: SetDetails) -> LearnerContext:
     grade = (
         descriptor(system, level)
         if level
-        else f"{saved.class_name} student, studying {saved.course}"
+        else after_school_descriptor(saved.class_name, saved.course)
     )
     return context.model_copy(
         update={
             "country": saved.country,
             "country_code": saved.country_code,
             "grade_level": grade,
-            **spoken,
         }
     )
 
 
+ANSWERED_TOLD = (
+    "{answer} The app is saving it. Say in a few words what you saved, then take up what they "
+    "came to learn. For a goal that is not a school subject: when their words already say how "
+    'much of it they know, as "I used it long ago", propose_path now with those words as known; '
+    "else ask how much of it they know first."
+)
+
+
+def describe_answer(saved: SetDetails) -> str:
+    """What the tutor reads of the learner's answer to the form, and what it does next."""
+    return ANSWERED_TOLD.format(answer=described(saved))
+
+
 def surviving(saved: list[Action]) -> list[Action]:
     """What of a learner's answer a turn ended by the safety check still keeps: their class and
-    country, never what they wrote for a course. A level after school has no class without its
-    course, so the form is asked again."""
+    country, never what they wrote for a course, so the form is asked again."""
     return [a for a in saved if not (isinstance(a, SetDetails) and a.course)]
 
 

@@ -92,18 +92,6 @@ class Choice(Wire):
         return "\n".join([self.question, *options])
 
 
-# A language tag (BCP 47) is at most this long in practice; a name, as the app's config bounds it.
-MAX_LANGUAGE_CODE = 35
-MAX_LANGUAGE_NAME = 80
-
-
-class LanguageOption(Wire):
-    """A language the form offers: the code that is saved and the English name that is shown."""
-
-    code: str = Field(min_length=1, max_length=MAX_LANGUAGE_CODE)
-    name: str = Field(min_length=1, max_length=MAX_LANGUAGE_NAME)
-
-
 class AboutYou(Wire):
     """The form that asks where a learner goes to school. Every country's classes ship with it,
     so choosing another country re-lists them without a call to the server: the lists a country
@@ -113,10 +101,6 @@ class AboutYou(Wire):
     country: str | None = None
     # The class the form starts on, one of the starting country's classes; the learner confirms or changes it.
     class_name: str | None = None
-    # The code of the language the form starts on, one of `languages`; the learner confirms or
-    # changes it. It is the language the course is written in.
-    language: str | None = None
-    languages: list[LanguageOption] = Field(default_factory=list)
     # The stage of school the learner named: the form shows that stage's classes, and the rest on
     # request. None narrows nothing.
     stage: FormStage | None = None
@@ -131,9 +115,12 @@ class AboutYou(Wire):
     class_list_of: dict[str, int]
     # The classes in a list that are levels after school, which ask for a course.
     after_school: list[str]
+    # Whether a level after school asks what the learner studies: not when they already said what
+    # they want to learn.
+    asks_course: bool = True
 
     def describe(self) -> str:
-        return f"{FORM_DESCRIPTION} country, class and language."
+        return f"{FORM_DESCRIPTION} country and class."
 
 
 class SubjectPick(Wire):

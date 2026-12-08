@@ -38,7 +38,7 @@ describe("a form's answer a conversation kept in words", () => {
     ],
     [
       "Country: Nigeria (NG). Language: Yoruba (yo). Class: SS 3.",
-      { country: "NG", className: "SS 3", course: "", language: "yo" },
+      { country: "NG", className: "SS 3", course: "" },
     ],
     [
       "Country: Nigeria (NG). Language: Hausa (ha, was yo). Class: Undergraduate. Course: Law.",
@@ -46,7 +46,6 @@ describe("a form's answer a conversation kept in words", () => {
         country: "NG",
         className: "Undergraduate",
         course: "Law",
-        language: "ha",
       },
     ],
   ])("reads %s", (content, answered) => {
