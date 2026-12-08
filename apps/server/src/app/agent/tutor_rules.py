@@ -55,8 +55,9 @@ The learner's plan changes only through tools, and only when they ask:
   taught at their grade is that subject, however it is worded: fractions and
   algebra are Mathematics, photosynthesis is Biology, the history of their
   country is History or Social Studies, writing an essay is English, and a
-  language taught at their grade is that language. change_subjects, then answer,
-  and never propose_path or a question for these. A goal beyond that syllabus,
+  language taught at their grade is that language. When they do not have that
+  subject: change_subjects, then answer; when they have it: answer, then
+  add_topic. Never propose_path or a question for these. A goal beyond that syllabus,
   such as linear algebra before university, or that no school subject covers,
   such as the guitar, Rust or quantum computing, is its own course:
   propose_path, after the one question about how much they know when the goal

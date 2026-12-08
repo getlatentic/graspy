@@ -14,7 +14,7 @@ from .memory import Exchange
 # and "learn more" name none; "teach me how to order fractions" and "help me understand photosynthesis"
 # name one, "show me how this works" none.
 _NAMES_A_GOAL = re.compile(
-    r"\b(?:learn(?:ing)?|stud(?:y|ying)|teach\s+me|show\s+me|help\s+me\s+(?:understand|with)|course\s+(?:in|on))\b"
+    r"\b(?:learn(?:ing)?|stud(?:y|ying)|teach\s+me|show\s+me|help\s+me\s+understand|help\s+me\s+with\s+(?!(?:my|this|that|these|those|the|a|an|our|some|it)\b)|course\s+(?:in|on))\b"
     r"(?!\s*(?:something|anything|new|more|what|which|how(?!\s+to\b))\b)\W*\w",
     re.IGNORECASE,
 )
