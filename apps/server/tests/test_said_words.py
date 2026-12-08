@@ -72,7 +72,7 @@ def test_a_class_with_no_country_resolved_is_ticked_only_where_the_connection_ha
     assert formed(EDGE, None, "Grade 7", ("Grade 7",)).class_name == "Grade 7"
     assert formed(EDGE, None, "SS 3", ("SS 3",)).class_name is None
     assert formed(NEW, None, "Grade 7", ("Grade 7",)).class_name is None
-    form = formed(EDGE, "Kenyan", "Grade 7", ("Kenyan, Grade 7",))
+    form = formed(EDGE, "Kenya", "Grade 7", ("Kenyan, Grade 7",))
     assert (form.country, form.class_name) == ("KE", "Grade 7")
 
 

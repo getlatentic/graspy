@@ -1,9 +1,11 @@
 """Which country the About you form starts on for the class a learner named. The plan's country is
-never overridden; a country the learner named wins; else the country of their connection wins when
-its schools have the class; else the model's choice of the country whose schools use the class name
-("SS3" is Nigerian) counts, and a class sent with no country is sent back once for one. What the
-server cannot place, it tells the model, and the form starts on the connection's country with no
-class ticked."""
+never overridden; the model's country wins when the learner's words name it too; else the country of
+their connection wins when its schools have the class; else the model's choice of the country whose
+schools use the class name ("SS3" is Nigerian) counts. Only when the model passed no country does the
+one country named in the class's own message place it, and else the class is sent back once for a
+country. A country in the learner's words never overrides one the model passed or a connection whose
+schools have the class. What the server cannot place, it tells the model, and the form starts on the
+connection's country with no class ticked."""
 
 import dspy
 import pytest
@@ -15,14 +17,16 @@ from app.agent.toolkit import Turn, TurnOutputs, tools_for
 
 IN_SLOVAKIA = LearnerContext(emptyPlan=True, edgeCountry="SK")
 IN_KENYA = LearnerContext(emptyPlan=True, edgeCountry="KE")
+IN_BRITAIN = LearnerContext(emptyPlan=True, edgeCountry="GB")
 GRADE_7 = "I am in Grade 7, help with fractions"
 SS3_RUST = "I will like to learn about rust - but give me an SS3 version"
 
 
-def tool_in(context: LearnerContext, message: str):
-    """The ask_about_you tool of a turn whose message is `message`, and what the turn shows."""
+def tool_in(context: LearnerContext, message: str, earlier: tuple[str, ...] = ()):
+    """The ask_about_you tool of a turn whose message is `message`, after the learner's `earlier`
+    messages, and what the turn shows."""
     outputs = TurnOutputs()
-    turn = Turn(context, message)
+    turn = Turn(context, message, earlier_messages=earlier)
     tool = next(t for t in tools_for(turn, outputs) if t.__name__ == "ask_about_you")
     return dspy.Tool(tool), outputs
 
@@ -118,47 +122,101 @@ def test_a_class_the_connections_country_lacks_is_sent_back_and_the_models_count
 @pytest.mark.parametrize(
     ("message", "country", "start"),
     [
-        ("I live in Ghana, I'm in Grade 7", None, ("GH", None)),
-        ("I live in Ghana, I'm in Grade 7", "Nigeria", ("GH", None)),
-        ("I live in Canada, I'm in Grade 7", None, ("CA", "Grade 7")),
-        ("I live in South Africa, I'm in Grade 7", "Nigeria", ("ZA", "Grade 7")),
+        ("I live in Ghana, I'm in Grade 7", "Ghana", ("GH", None)),
+        ("I live in Canada, I'm in Grade 7", "Canada", ("CA", "Grade 7")),
     ],
 )
-def test_the_one_country_the_learners_words_name_wins_whatever_the_model_passed(
+def test_the_models_country_wins_when_the_learners_words_name_it(
     message, country, start
 ):
-    tool, outputs = tool_in(IN_KENYA, message)
+    told, form = ask(IN_KENYA, message, class_name="Grade 7", country=country)
 
-    told = tool(class_name="Grade 7", country=country)
-
-    [card] = outputs.cards
-    form = card.tool_result.structured_content
     assert (form.country, form.class_name) == start
     assert "error" not in told
 
 
-def test_the_model_is_told_when_the_learners_words_name_another_country():
-    told, _ = ask(
-        IN_KENYA,
-        "I live in South Africa, I'm in Grade 7",
-        class_name="Grade 7",
-        country="Nigeria",
-    )
+@pytest.mark.parametrize(
+    ("message", "country"),
+    [
+        ("I live in Ghana, I'm in Grade 7", None),
+        ("I live in Ghana, I'm in Grade 7", "Nigeria"),
+        ("Teach me about Japan, I'm in Grade 7", None),
+        ("My friend lives in Canada, I'm in Grade 7", None),
+        ("My name is Chad, Grade 7", None),
+    ],
+)
+def test_a_country_in_the_learners_words_never_overrides_a_connection_with_the_class(
+    message, country
+):
+    told, form = ask(IN_KENYA, message, class_name="Grade 7", country=country)
 
-    assert told["not_placed"] == (
-        "Their own words name South Africa, so the form starts on South Africa with Grade 7 "
-        "ticked, for the learner to confirm or change."
-    )
+    assert (form.country, form.class_name) == ("KE", "Grade 7")
+    assert "error" not in told
 
 
-def test_a_class_with_no_country_is_not_sent_back_when_the_learners_words_name_one():
-    tool, outputs = tool_in(IN_KENYA, "I'm in SS 3 in Ghana")
+@pytest.mark.parametrize(
+    ("earlier", "message"),
+    [(("I live in France",), "I'm in Year 9"), ((), "I'm Jordan, Year 9")],
+)
+def test_a_country_in_passing_leaves_the_connection_with_the_class(earlier, message):
+    tool, outputs = tool_in(IN_BRITAIN, message, earlier)
 
-    told = tool(class_name="SS 3")
+    told = tool(class_name="Year 9")
 
     [card] = outputs.cards
-    assert card.tool_result.structured_content.country == "GH"
-    assert "error" not in told
+    form = card.tool_result.structured_content
+    assert (form.country, form.class_name) == ("GB", "Year 9")
+    assert set(told) == {"done"}
+
+
+def test_a_country_in_an_earlier_message_does_not_place_a_class_the_connection_lacks():
+    tool, outputs = tool_in(IN_KENYA, "I'm in Year 9", ("I live in France",))
+
+    told = tool(class_name="Year 9")
+
+    assert outputs.cards == []
+    assert "Call ask_about_you again" in told["error"]
+
+
+def test_a_class_with_no_country_is_placed_by_the_one_country_named_with_it():
+    told, form = ask(IN_KENYA, "I'm in SS 3 in Nigeria", class_name="SS 3")
+
+    assert (form.country, form.class_name) == ("NG", "SS 3")
+    assert set(told) == {"done"}
+
+
+def test_a_country_named_with_the_class_never_overrides_the_one_the_model_passed():
+    told, form = ask(
+        IN_KENYA, "I'm in SS 3 in Nigeria", class_name="SS 3", country="Sierra Leone"
+    )
+
+    assert (form.country, form.class_name) == ("SL", "SSS 3")
+    assert set(told) == {"done"}
+
+
+def test_a_country_named_with_a_class_it_lacks_does_not_skip_the_send_back():
+    tool, outputs = tool_in(IN_KENYA, "I visited Ghana, I'm in SS 3")
+
+    first = tool(class_name="SS 3")
+    assert outputs.cards == []
+    assert "Call ask_about_you again" in first["error"]
+
+    told = tool(class_name="SS 3", country="Nigeria")
+    [card] = outputs.cards
+    form = card.tool_result.structured_content
+    assert (form.country, form.class_name) == ("NG", "SS 3")
+    assert set(told) == {"done"}
+
+
+def test_the_model_is_told_of_the_country_named_with_the_class_when_its_own_is_unknown():
+    told, form = ask(
+        IN_SLOVAKIA, "I'm in SS 3 in Ghana", class_name="SS 3", country="Naija"
+    )
+
+    assert (form.country, form.class_name) == ("SK", None)
+    assert told["not_placed"].startswith(
+        "The app has no country named Naija; their message names Ghana, so the form"
+    )
 
 
 def test_words_naming_several_countries_fix_none_and_the_connection_places_the_class():
@@ -169,14 +227,6 @@ def test_words_naming_several_countries_fix_none_and_the_connection_places_the_c
     )
 
     assert (form.country, form.class_name) == ("KE", "Grade 7")
-
-
-def test_a_country_capitalised_in_passing_is_only_pre_filled():
-    _told, form = ask(
-        IN_KENYA, "Teach me about Japan, I'm in Grade 7", class_name="Grade 7"
-    )
-
-    assert (form.country, form.class_name) == ("JP", "Junior High Year 1")
 
 
 def test_an_unknown_plan_country_is_no_plan_country():

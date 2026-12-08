@@ -12,8 +12,10 @@ Cases (what must happen; "the connection's" is the --edge country):
 - slovakia_grade_7: country and class said: Slovakia, Grade 7 ticked.
 - rust_beginner: "beginner" is no class: the form on the connection's country, nothing ticked.
 - grade_7_fractions: a class many countries have: the connection's country, Grade 7 ticked.
-- ghana_grade_7: the country the learner named wins over the connection: Ghana, whose classes have
-  no Grade 7, so nothing ticked.
+- ghana_grade_7: the learner's own country, which the model passes: Ghana, whose classes have no
+  Grade 7, so nothing ticked.
+- japan_grade_7, canada_friend_grade_7: a country named in passing is not the learner's: the
+  connection's country, Grade 7 ticked.
 """
 
 from __future__ import annotations
@@ -60,6 +62,13 @@ CASES = [
         "Grade 7",
     ),
     ("ghana_grade_7", "I live in Ghana, I'm in Grade 7", {"GH"}, None),
+    ("japan_grade_7", "Teach me about Japan, I'm in Grade 7", {EDGE}, "Grade 7"),
+    (
+        "canada_friend_grade_7",
+        "My friend lives in Canada, I'm in Grade 7",
+        {EDGE},
+        "Grade 7",
+    ),
 ]
 
 
