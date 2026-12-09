@@ -54,12 +54,6 @@ function Lesson({
   return (
     <section aria-label={words.label} className="space-y-6">
       <Header app={app} content={view} words={words} />
-      {view.lesson?.grounding && (
-        <LessonSource
-          grounding={view.lesson.grounding}
-          words={words}
-        />
-      )}
       {body}
     </section>
   );
@@ -79,12 +73,14 @@ function Header({
   return (
     <header>
       <SubjectEyebrow app={app} target={target} />
-      <h1
-        dir="auto"
-        className="mt-1 text-balance text-2xl font-semibold text-ink"
-      >
-        {content.lesson?.title || target.topic}
-      </h1>
+      <div className="mt-1 flex items-start justify-between gap-2">
+        <h1 dir="auto" className="text-balance text-2xl font-semibold text-ink">
+          {content.lesson?.title || target.topic}
+        </h1>
+        {content.lesson?.grounding && (
+          <LessonSource grounding={content.lesson.grounding} words={words} />
+        )}
+      </div>
       <div className="mt-3 flex items-center gap-3">
         <div className="h-1.5 flex-1 rounded-full bg-track">
           <div
