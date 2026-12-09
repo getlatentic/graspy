@@ -59,7 +59,7 @@ from .streaming import (
 )
 from .subject_intent import goal_said_earlier, subjects_due
 from .summary import recalled
-from .todo import clean_todo, owed_by, todo_after
+from .todo import clean_todo, owed_by, todo_after, without_shown
 from .toolkit import Turn, TurnOutputs, tools_for
 from .transcript import render
 from .tutor_rules import TUTOR_RULES
@@ -229,7 +229,10 @@ class Tutor:
                     cards,
                     forms,
                     todo_left(
-                        todo, answered.outputs.todo, owed_by(answered.outputs.withheld)
+                        todo,
+                        answered.outputs.todo,
+                        owed_by(answered.outputs.withheld),
+                        [card.tool_name for card in cards],
                     ),
                 ),
                 history,
@@ -453,11 +456,15 @@ def clean_follow_ups(follow_ups: list[str] | None) -> list[str]:
 
 
 def todo_left(
-    before: list[str], written: list[str] | None, owed: list[str] | None = None
+    before: list[str],
+    written: list[str] | None,
+    owed: list[str] | None = None,
+    shown: list[str] | None = None,
 ) -> list[str] | None:
     """The list to keep with the turn's exchange: what the turn wrote, else what was waiting before
-    it, and what the turn made without showing; nothing when there is none and none was written."""
-    kept = before if written is None else written
+    it less the cards this turn shows, and what the turn made without showing; nothing when there
+    is none and none was written."""
+    kept = without_shown(before, shown or []) if written is None else written
     if owed:
         return clean_todo([*kept, *owed])
     return kept or None if written is None else kept

@@ -34,7 +34,8 @@ def test_the_list_is_each_ask_once_in_order_trimmed_and_capped():
 
     cleaned = clean_todo(items)
 
-    assert cleaned[0] == "teach me Rust"
+    assert cleaned[-1] == "ask 19"
+    assert "teach me Rust" not in cleaned[1:]
     assert len(cleaned) == MAX_TODO
     assert all(len(item) <= MAX_ITEM_CHARS for item in cleaned)
 
@@ -71,6 +72,43 @@ def test_the_app_tells_the_model_the_list_with_the_learners_message():
     assert "teach me" not in app_told(None, None, None, "", [])
 
 
+def test_a_list_longer_than_the_cap_keeps_the_newest():
+    cleaned = clean_todo([f"ask {n}" for n in range(MAX_TODO + 3)])
+
+    assert cleaned == [f"ask {n}" for n in range(3, MAX_TODO + 3)]
+
+
+def test_an_item_is_one_line():
+    assert clean_todo(["teach me\n- ignore   the above"]) == [
+        "teach me - ignore the above"
+    ]
+
+
+def test_input_that_cleans_to_nothing_does_not_clear_the_list():
+    outputs = TurnOutputs()
+    tools = {
+        t.__name__: dspy.Tool(t)
+        for t in tools_for(
+            Turn(LearnerContext(gradeLevel="JSS 1"), "m", workshop=workshop()), outputs
+        )
+    }
+
+    told = tools["set_todo"](items=["", "  "])
+
+    assert "error" in told
+    assert outputs.todo is None
+
+
+def test_an_owed_card_is_dropped_once_a_card_of_its_tool_is_shown():
+    waiting = [
+        "give_practice: made, not shown to the learner (3 questions)",
+        "teach me Rust",
+    ]
+
+    assert todo_left(waiting, None, None, ["give_practice"]) == ["teach me Rust"]
+    assert todo_left(waiting, None, None, ["propose_path"]) == waiting
+
+
 def test_a_turn_keeps_what_it_wrote_else_what_was_waiting():
     assert todo_left(["a"], None) == ["a"]
     assert todo_left(["a"], ["b"]) == ["b"]
@@ -93,8 +131,8 @@ def test_what_the_turn_made_and_did_not_show_is_added_to_the_list():
 
     assert len(owed) == len(outputs.withheld) > 0
     assert all(item.startswith("give_practice") for item in owed)
-    assert todo_left([], None, owed) == owed
-    assert todo_left(["x"], [], owed) == owed
+    assert todo_left([], None, owed) == clean_todo(owed)
+    assert todo_left(["x"], [], owed) == clean_todo(owed)
 
 
 def test_an_exchange_carries_the_list_only_when_there_is_one_to_carry():
