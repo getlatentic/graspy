@@ -56,7 +56,13 @@ def _without_labels(options: list[str]) -> list[str]:
     return stripped if _distinct(stripped) else options
 
 
+_FENCED = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
+
+
 def option_lines(text: str) -> list[str]:
+    """The options, one per line. A fenced code block is never an option, only a model writing
+    the code it asked about where the alternatives belong."""
+    text = _FENCED.sub("", text)
     bulleted = (_BULLET.sub("", line, count=1).strip() for line in text.splitlines())
     options = [option for option in bulleted if option]
     return [

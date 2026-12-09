@@ -119,3 +119,14 @@ def test_options_round_trip():
 def test_an_answer_outside_the_options_is_refused(index):
     with pytest.raises(ValueError):
         checked_answer(index, ["a", "b", "c"])
+
+
+def test_a_code_block_is_never_an_option():
+    text = "```rust\nmatch fs::copy(a, b) {\n    Ok(_) => {}\n}\n```"
+
+    assert option_lines(text) == []
+    assert option_lines(f"- Use match\n{text}\n- Use unwrap\n- Ignore it") == [
+        "Use match",
+        "Use unwrap",
+        "Ignore it",
+    ]

@@ -80,7 +80,11 @@ span between \( and \) or \[ and \] exactly as it is."""
 KEEP_MATHS = f"""{KEEP_MATHS_SPANS} Keep the Markdown
 formatting, and keep the options in the same order, one per line."""
 
-OPTIONS_DESC = "Exactly four answer options, one per line, each starting with '- '"
+OPTIONS_DESC = (
+    "Exactly four answer options, one per line, each starting with '- ' and short enough for one "
+    "line. Code, a table or a list never goes here: put it in the slide body and make each "
+    "option a short phrase about it."
+)
 
 
 class GenerateSlide(dspy.Signature):
