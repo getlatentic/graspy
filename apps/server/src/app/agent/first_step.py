@@ -15,13 +15,15 @@ from functools import cache
 
 import dspy
 
+from ..education.catalogue import country_name, of_country
 from .context import LearnerContext
+from .details import preselected
 from .labels import DATA_ONLY
-from .language import LanguageNow
 from .memory import Exchange
-from .reply import Action, AddTopic, ChangeSubjects, Outcome
+from .reply import Action, AddTopic, ChangeSubjects, Outcome, SetLanguage
 from .safety_screen import reason_not_to_send
 from .said import Said
+from .said_words import countries_in
 from .subject_intent import names_a_goal
 from .toolkit import Turn
 from .tools import change_subjects_tool
@@ -48,16 +50,24 @@ class FirstStep(dspy.Signature):
     class_name: str = dspy.InputField(
         desc="Their class, or empty when it is not known."
     )
-    country: str = dspy.InputField(desc="Their country, or empty when it is not known.")
-    language: str = dspy.InputField(desc="The language to write in.")
+    country: str = dspy.InputField(
+        desc="Their country, or where the connection is from, or empty. Draw the example from it."
+    )
+    classes: str = dspy.InputField(
+        desc="The class names of that country's schools, in order, or empty."
+    )
+    language: str = dspy.InputField(
+        desc="The language to write teaching and fit_note in, unless the request asks to be "
+        "taught in another language: then that one."
+    )
     topic: str = dspy.OutputField(desc="The lesson-sized topic, or empty.")
     subject: str = dspy.OutputField(
         desc="The school subject the topic belongs to, as 'Mathematics' or 'Basic Science', or "
         "empty when it is no school subject."
     )
     level: str = dspy.OutputField(
-        desc="The class the step is pitched for: theirs when given, else the class a learner "
-        "who asks for this usually is, as 'JSS 1' or 'Primary 5'."
+        desc="The class the step is pitched for: theirs when given or named in the request, else "
+        "the one of `classes` a learner who asks for this usually is, spelled as in `classes`."
     )
     teaching: str = dspy.OutputField(
         desc="The first step in plain words, with one worked example from their country, at "
@@ -122,16 +132,28 @@ def request_for(turn: Turn, form_answered: bool) -> str:
     return turn.message if names_a_goal(turn.message) else ""
 
 
-async def _written(
-    request: str, context: LearnerContext, language: LanguageNow
-) -> dspy.Prediction | None:
+def _country_code(context: LearnerContext, request: str) -> str | None:
+    """The country the first step is for: the one the form starts on, or the one the learner named."""
+    named = countries_in(request)
+    return preselected(context, named.pop() if len(named) == 1 else None)
+
+
+def _class_names(code: str | None) -> str:
+    if code is None:
+        return ""
+    return ", ".join(level.name.en for level in of_country(code)[0].levels)
+
+
+async def _written(request: str, context: LearnerContext) -> dspy.Prediction | None:
     try:
         async with asyncio.timeout(STEP_SECONDS):
+            code = _country_code(context, request)
             step = await _writer().acall(
                 request=request,
                 class_name=context.grade_level or "",
-                country=context.country or "",
-                language=language.of(context).lesson_language(),
+                country=country_name(code) if code else "",
+                classes=_class_names(code),
+                language=context.lesson_language(),
             )
     except Exception:
         logger.exception("The first step could not be written")
@@ -140,11 +162,16 @@ async def _written(
 
 
 async def _taught(
-    answer: str, turn: Turn, said: Said, form_answered: bool, class_unknown: bool
+    answer: str,
+    turn: Turn,
+    said: Said,
+    form_answered: bool,
+    class_unknown: bool,
+    written_for: LearnerContext,
 ) -> tuple[str, dict[str, str]] | None:
     """The answer with the first step in it and what to keep of it, or none when it is not owed."""
     request = request_for(turn, form_answered)
-    step = await _written(request, turn.context, turn.language) if request else None
+    step = await _written(request, written_for) if request else None
     if step is None:
         return None
     text = step.teaching.strip()
@@ -170,6 +197,17 @@ def _placed(
     return made.actions if isinstance(made, Outcome) else ()
 
 
+def _asking_for_language(
+    context: LearnerContext, actions: list[Action]
+) -> LearnerContext:
+    """The learner as this turn's set_language leaves them: the step is written in the language
+    they asked for, which the app has not kept yet."""
+    asked = next(
+        (a.language for a in reversed(actions) if isinstance(a, SetLanguage)), None
+    )
+    return context if asked is None else context.model_copy(update={"language": asked})
+
+
 async def teach_first(
     answer: str,
     turn: Turn,
@@ -192,7 +230,14 @@ async def teach_first(
     again = before.get("level", "").casefold() != (context.grade_level or "").casefold()
     written = None
     if time_left and not teaches_already(answer) and (class_unknown or again):
-        written = await _taught(answer, turn, said, form_answered, class_unknown)
+        written = await _taught(
+            answer,
+            turn,
+            said,
+            form_answered,
+            class_unknown,
+            _asking_for_language(context, actions),
+        )
     kept = written[1] if written else before
     placed = (
         _placed(context, kept.get("subject", ""), actions)

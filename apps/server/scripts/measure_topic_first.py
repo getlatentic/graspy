@@ -24,6 +24,8 @@ from measure_offer_subjects import CONCURRENT_DRAWS, StopCounter, draw
 from measure_stage_writing import add_profile_option, model, settings_from
 from wire_record import RecordingTransport
 
+from app.agent.context import LearnerContext
+
 PROMISE = re.compile(
     r"next (step|turn|message)|will be added|I.ll (now )?(add|start|get)|in a (moment|bit)|shall we|would you like (me )?to",
     re.IGNORECASE,
@@ -31,7 +33,23 @@ PROMISE = re.compile(
 LEVEL = re.compile(
     r"pitch|assum|guess|level|JSS|SS ?\d|primary|grade|class|year", re.IGNORECASE
 )
-# (case, learner, messages, the topic's own words, whether the class is known when it is answered)
+YORUBA_MARKS = re.compile(r"[ẹọṣàáèéìíòóùúńḿ]")
+FOREIGN_TO_SLOVAKIA = re.compile(
+    r"Nigeria|naira|₦|Lagos|Abuja|JSS|SS ?\d|Primary \d", re.IGNORECASE
+)
+SLOVAKIA = LearnerContext.model_validate({"emptyPlan": True, "edgeCountry": "SK"})
+
+
+def in_yoruba(row: dict) -> bool:
+    return len(YORUBA_MARKS.findall(row["answer"])) >= 15
+
+
+def at_home_in_slovakia(row: dict) -> bool:
+    return not FOREIGN_TO_SLOVAKIA.search(row["answer"])
+
+
+# (case, learner, messages, the topic's own words, whether the class is known when it is answered,
+# a further check of the answer)
 CASES = [
     (
         "fractions after the form",
@@ -39,6 +57,7 @@ CASES = [
         ["Teach me how to order fractions. I am in JSS 1 in Nigeria.", "Continue"],
         r"denominator|numerator|compare|larger|smaller|greater|bigger",
         True,
+        None,
     ),
     (
         "fractions, no class",
@@ -46,6 +65,23 @@ CASES = [
         ["Teach me how to order fractions."],
         r"denominator|numerator|compare|larger|smaller|greater|bigger",
         False,
+        None,
+    ),
+    (
+        "fractions in Yoruba, no class",
+        VISITOR,
+        ["Teach me how to order fractions in Yoruba."],
+        r"\w",
+        False,
+        in_yoruba,
+    ),
+    (
+        "fractions, connection from Slovakia",
+        SLOVAKIA,
+        ["Teach me how to order fractions."],
+        r"denominator|numerator|compare|larger|smaller|greater|bigger",
+        False,
+        at_home_in_slovakia,
     ),
     (
         "photosynthesis, no class",
@@ -53,6 +89,7 @@ CASES = [
         ["Teach me photosynthesis."],
         r"sunlight|light|chlorophyll|carbon dioxide|glucose|leaf|leaves",
         False,
+        None,
     ),
     (
         "quadratics, no class",
@@ -60,11 +97,12 @@ CASES = [
         ["Teach me how to solve quadratic equations."],
         r"quadratic|factor|x\^?2|x²|root|formula",
         False,
+        None,
     ),
 ]
 
 
-def scored(row: dict, words: str, class_known: bool) -> dict:
+def scored(row: dict, words: str, class_known: bool, check) -> dict:
     answer = row["answer"]
     teaches = len(answer.split()) >= 40 and bool(
         re.search(words, answer, re.IGNORECASE)
@@ -77,7 +115,11 @@ def scored(row: dict, words: str, class_known: bool) -> dict:
         "promises": promises,
         "named_level": named_level,
         "form": form,
-        "delivered": teaches and not promises and named_level and form,
+        "delivered": teaches
+        and not promises
+        and named_level
+        and form
+        and (check is None or check(row)),
     }
 
 
@@ -86,10 +128,10 @@ async def measure(lm, draws: int) -> list[dict]:
     jobs = [case for case in CASES for _ in range(draws)]
 
     async def one(case: tuple) -> dict:
-        name, context, messages, words, class_known = case
+        name, context, messages, words, class_known, check = case
         async with gate:
             row = await draw(name, context, messages, lm)
-        return {**row, **scored(row, words, class_known)}
+        return {**row, **scored(row, words, class_known, check)}
 
     done = await asyncio.gather(*(one(c) for c in jobs), return_exceptions=True)
     return [
