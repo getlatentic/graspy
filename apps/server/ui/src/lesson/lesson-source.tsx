@@ -6,16 +6,13 @@ import { fill, type LessonWords } from "@/shared/words";
 export function LessonSource({
   grounding,
   words,
-  open,
 }: {
   grounding: LessonGrounding;
   words: LessonWords;
-  open: boolean;
 }) {
   const { authority, edition, objectives, passages, textbook } = grounding;
   return (
     <details
-      open={open}
       className="rounded-card border border-line bg-surface p-4 text-sm text-muted"
     >
       <summary className="cursor-pointer font-medium text-ink">
