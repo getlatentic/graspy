@@ -114,6 +114,7 @@ async def draw(case: str, context: LearnerContext, messages: list[str], lm) -> d
     stops: list[str] = []
     STOPS.set(stops)
     seen = context
+    turns: list[dict] = []
     for message in messages:
         records: list[dict] = []
         CALLS.set(records)
@@ -131,10 +132,26 @@ async def draw(case: str, context: LearnerContext, messages: list[str], lm) -> d
                 if isinstance(item, TutorReply):
                     reply = item
         assert reply is not None, "the turn ended without a reply"
+        turns.append(
+            {
+                "message": message,
+                "cards": kinds(reply),
+                "tools_called": [
+                    name
+                    for call in read_calls(records, KNOWN_TOOLS)
+                    for name in call["called"]
+                ],
+                "answer": reply.answer,
+                "first_prompt": records[0]["request"]["messages"][-1]["content"]
+                if records
+                else "",
+            }
+        )
     calls = read_calls(records, KNOWN_TOOLS)
     subjects = [c for c in reply.cards if isinstance(c, SubjectsCard)]
     return {
         "case": case,
+        "turns": turns,
         "message": messages[-1],
         "cards": kinds(reply),
         "subjects_card": bool(subjects),
@@ -144,6 +161,8 @@ async def draw(case: str, context: LearnerContext, messages: list[str], lm) -> d
         "form": any(isinstance(c, DetailsCard) for c in reply.cards),
         "path": any(isinstance(c, PathCard) for c in reply.cards),
         "actions": [a.type for a in reply.actions],
+        "action_data": [a.model_dump(mode="json") for a in reply.actions],
+        "path_inputs": [c.tool_input for c in reply.cards if isinstance(c, PathCard)],
         "tools_called": [name for call in calls for name in call["called"]],
         "answer": reply.answer,
         "finish_reasons": [

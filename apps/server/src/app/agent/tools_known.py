@@ -16,5 +16,6 @@ READ_ONLY_TOOLS = frozenset(
         "set_details",
         "set_language",
         "load_skill",
+        "set_todo",
     }
 )

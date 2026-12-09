@@ -84,7 +84,8 @@
       "set_details": "Saving your details...",
       "set_language": "Saving your lesson language...",
       "start_lesson": "I dey make your lesson...",
-      "load_skill": "I dey choose how I go teach am..."
+      "load_skill": "I dey choose how I go teach am...",
+      "set_todo": "I dey note wetin still remain to do..."
     },
     "openLesson": "Open lesson",
     "openSubject": "Open subject",

@@ -59,6 +59,7 @@ from .streaming import (
 )
 from .subject_intent import goal_said_earlier, subjects_due
 from .summary import recalled
+from .todo import clean_todo, owed_by, todo_after, without_shown
 from .toolkit import Turn, TurnOutputs, tools_for
 from .transcript import render
 from .tutor_rules import TUTOR_RULES
@@ -174,6 +175,7 @@ class Tutor:
                 "goal_said_earlier": goal_said_earlier(list(earlier.exchanges)),
             }
         )
+        todo = todo_after(list(earlier.exchanges))
         history = list(earlier.exchanges)
         for text in unanswered or []:
             missed_one = Exchange(message=text, answer=NO_ANSWER)
@@ -186,7 +188,7 @@ class Tutor:
             "studying": context.describe_studying(),
             "record": record,
             "conversation": render([*earlier.exchanges, *missed], earlier.summary),
-            "app": app_told(calls, form_answer, added, model_context),
+            "app": app_told(calls, form_answer, added, model_context, todo),
             "skills_in_effect": rendered(ages),
             "message": message,
         }
@@ -221,7 +223,17 @@ class Tutor:
             *missed,
             stamped(
                 remembered(
-                    message, answer, app_said(calls, form_answer, added), cards, forms
+                    message,
+                    answer,
+                    app_said(calls, form_answer, added),
+                    cards,
+                    forms,
+                    todo_left(
+                        todo,
+                        answered.outputs.todo,
+                        owed_by(answered.outputs.withheld),
+                        [card.tool_name for card in cards],
+                    ),
                 ),
                 history,
                 context.topic,
@@ -443,16 +455,34 @@ def clean_follow_ups(follow_ups: list[str] | None) -> list[str]:
     return list(dict.fromkeys(cleaned))[:MAX_FOLLOW_UPS]
 
 
+def todo_left(
+    before: list[str],
+    written: list[str] | None,
+    owed: list[str] | None = None,
+    shown: list[str] | None = None,
+) -> list[str] | None:
+    """The list to keep with the turn's exchange: what the turn wrote, else what was waiting before
+    it less the cards this turn shows, and what the turn made without showing; nothing when there
+    is none and none was written."""
+    kept = without_shown(before, shown or []) if written is None else written
+    if owed:
+        return clean_todo([*kept, *owed])
+    return kept or None if written is None else kept
+
+
 def remembered(
     message: str,
     answer: str,
     app: str,
     cards: list[Card],
     forms: int = 0,
+    todo: list[str] | None = None,
 ) -> Exchange:
     exchange = Exchange(message=message, answer=answer)
     if forms:
         exchange["forms"] = forms
+    if todo is not None:
+        exchange["todo"] = todo
     if app:
         exchange["app"] = app
     if cards:

@@ -84,7 +84,8 @@
       "set_details": "Saving your details...",
       "set_language": "Saving your lesson language...",
       "start_lesson": "نُعدّ درسك...",
-      "load_skill": "أختار طريقة الشرح..."
+      "load_skill": "أختار طريقة الشرح...",
+      "set_todo": "أدوّن ما تبقّى لفعله..."
     },
     "openLesson": "افتح الدرس",
     "openSubject": "افتح المادة",
