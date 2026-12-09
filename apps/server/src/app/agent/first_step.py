@@ -213,6 +213,22 @@ def _asking_for_language(
     return context if asked is None else context.model_copy(update={"language": asked})
 
 
+def first_step_due(
+    answer: str,
+    turn: Turn,
+    form_answered: bool,
+    class_unknown: bool,
+    before: dict[str, str],
+    stopped: bool,
+) -> bool:
+    """Whether the turn will write a first step, which takes a while and the learner waits for."""
+    if stopped or not (form_answered or class_unknown):
+        return False
+    if class_unknown and before:
+        return False
+    return not teaches_already(answer) and bool(request_for(turn, form_answered))
+
+
 async def teach_first(
     answer: str,
     turn: Turn,

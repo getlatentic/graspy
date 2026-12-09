@@ -19,3 +19,8 @@ READ_ONLY_TOOLS = frozenset(
         "set_todo",
     }
 )
+
+# What a turn does besides its tools while the learner waits, shown as the tutor thinking. A resumed
+# turn does it again, as it does a read-only tool.
+FIRST_STEP_ACTIVITY = "first_step"
+RESUMABLE = READ_ONLY_TOOLS | {FIRST_STEP_ACTIVITY}

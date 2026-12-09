@@ -7,6 +7,7 @@ from app.agent import first_step
 from app.agent.cards import ChoiceCard
 from app.agent.context import LearnerContext
 from app.agent.first_step import (
+    first_step_due,
     teach_first,
     teaches_already,
     without_promises,
@@ -245,3 +246,21 @@ async def test_no_school_subject_is_added_when_the_turn_took_the_goal_for_a_cour
 
     assert taught.actions == ()
     assert taught.answer.endswith(STEP.teaching.strip())
+
+
+def test_a_wait_for_the_first_step_is_announced_only_when_one_is_owed():
+    asked = turn(emptyPlan=True)
+
+    assert first_step_due(LINE, asked, False, True, {}, False)
+    assert not first_step_due(LINE, asked, False, True, {"level": "JSS 1"}, False)
+    assert not first_step_due(LINE, asked, False, True, {}, True)
+    assert not first_step_due("word " * 70, asked, False, True, {}, False)
+    assert not first_step_due(
+        LINE, turn("Hello", emptyPlan=True), False, True, {}, False
+    )
+
+
+def test_a_resumed_turn_may_do_the_first_step_again():
+    from app.agent.tools_known import FIRST_STEP_ACTIVITY, RESUMABLE
+
+    assert FIRST_STEP_ACTIVITY in RESUMABLE

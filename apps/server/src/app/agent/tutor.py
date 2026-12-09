@@ -37,8 +37,9 @@ from .closing import (
 )
 from .context import LearnerContext
 from .courses import earlier_path_in
-from .first_step import ALREADY_TAUGHT, taught_in, teach_first
+from .first_step import ALREADY_TAUGHT, first_step_due, taught_in, teach_first
 from .labels import DATA_ONLY
+from .lesson_start import lacks_start
 from .memory import ConversationStore, Exchange
 from .native_react import NativeReAct
 from .path_answer import PathAnswer, confirmed, merged, path_answer
@@ -62,6 +63,7 @@ from .subject_intent import goal_said_earlier, subjects_due
 from .summary import recalled
 from .todo import clean_todo, owed_by, todo_after, without_shown
 from .toolkit import Turn, TurnOutputs, tools_for
+from .tools_known import FIRST_STEP_ACTIVITY
 from .transcript import render
 from .tutor_rules import TUTOR_RULES
 from .unanswered import NO_ANSWER
@@ -221,7 +223,26 @@ class Tutor:
                 answered = item
             else:
                 yield item
+        owes_lesson = bool(
+            added
+            and not answered.stopped
+            and lacks_start(added, answered.outputs.cards[-1:])
+        )
+        if owes_lesson:
+            yield ToolActivity("start_lesson")
         answer, cards = await owed(answered, this_turn)
+        if owes_lesson:
+            yield ToolFinished("start_lesson")
+        first_step_owed = first_step_due(
+            answer,
+            this_turn,
+            form_answer is not None,
+            any(isinstance(card, DetailsCard) for card in cards),
+            before,
+            answered.stopped,
+        )
+        if first_step_owed:
+            yield ToolActivity(FIRST_STEP_ACTIVITY)
         teaching = await teach_first(
             answer,
             this_turn,
@@ -233,6 +254,8 @@ class Tutor:
             before,
             answered.stopped,
         )
+        if first_step_owed:
+            yield ToolFinished(FIRST_STEP_ACTIVITY)
         if teaching:
             answer = teaching.answer
             answered.outputs.actions.extend(teaching.actions)

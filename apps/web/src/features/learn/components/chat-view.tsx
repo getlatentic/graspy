@@ -152,7 +152,7 @@ export function ChatView({
             activity={
               state.answering && chat.reconnecting
                 ? RECONNECTING
-                : awaitingAnswer
+                : awaitingAnswer || (state.answering && chat.tutorActivity)
                   ? chat.tutorActivity
                   : undefined
             }

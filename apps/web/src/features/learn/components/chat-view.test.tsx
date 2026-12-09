@@ -8,6 +8,7 @@ import en from "@/locales/en.json";
 
 let messages: ChatMessage[] = [];
 let busyThreadId: string | null = null;
+let tutorActivity: string | null = null;
 let threadsLoaded = true;
 let threadId: string | null = "thread-1";
 let ready = true;
@@ -23,7 +24,7 @@ vi.mock("../learner-context", () => ({
     pendingPlanChange: null,
     isChangingPlan: false,
     reconnecting: false,
-    tutorActivity: null,
+    tutorActivity,
     keepViewCalls: vi.fn(),
     send,
     stopTutor: vi.fn(),
@@ -117,6 +118,7 @@ beforeEach(() => {
   threadId = "thread-1";
   ready = true;
   busyThreadId = null;
+  tutorActivity = null;
   curriculum = { planId: "plan-1", subjects: [{}] };
   send.mockReset();
   send.mockImplementation(() => Promise.resolve());
@@ -241,6 +243,29 @@ describe("the conversation", () => {
     chat(GENERAL);
 
     expect(screen.queryByRole("heading")).toBeNull();
+  });
+});
+
+describe("the tutor's work after its answer began", () => {
+  it("shows a tool that starts once the answer is on screen, as it does before", () => {
+    messages = [message("user", "hi"), message("ai", "Here is the first step.")];
+    busyThreadId = "thread-1";
+    tutorActivity = "start_lesson";
+
+    chat(GENERAL);
+
+    expect(screen.getByRole("status").textContent).toBe(
+      t("chat.activity.start_lesson"),
+    );
+  });
+
+  it("shows nothing while the answer streams and no tool is running", () => {
+    messages = [message("user", "hi"), message("ai", "Here is")];
+    busyThreadId = "thread-1";
+
+    chat(GENERAL);
+
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 
