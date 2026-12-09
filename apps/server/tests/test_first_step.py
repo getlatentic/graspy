@@ -10,7 +10,7 @@ from app.agent.first_step import (
     teaches_already,
     without_promises,
 )
-from app.agent.reply import ChangeSubjects
+from app.agent.reply import ChangeSubjects, SetLanguage
 from app.agent.said import Said
 from app.agent.toolkit import Turn
 
@@ -31,7 +31,7 @@ def writes(monkeypatch):
     """What the first step is written from, and what it is written as."""
     asked: list[str] = []
 
-    async def written(request, _context, _language):
+    async def written(request, _context):
         asked.append(request)
         return STEP
 
@@ -140,7 +140,7 @@ async def test_a_message_that_names_no_goal_is_not_taught(writes):
 
 
 async def test_a_request_that_is_not_one_topic_is_left_to_the_turn(monkeypatch, writes):
-    async def none(_request, _context, _language):
+    async def none(_request, _context):
         return None
 
     monkeypatch.setattr(first_step, "_written", none)
@@ -200,3 +200,20 @@ def test_the_paragraphs_of_what_is_kept_stay_apart():
 
 def test_a_question_of_what_to_learn_is_left_out_of_what_is_kept():
     assert without_promises("Saved. What would you like to learn next?") == "Saved."
+
+
+async def test_the_step_is_written_in_the_language_the_turn_asked_for(
+    monkeypatch, writes
+):
+    seen = []
+
+    async def written(request, context):
+        seen.append(context.lesson_language())
+        return STEP
+
+    monkeypatch.setattr(first_step, "_written", written)
+    asked = [SetLanguage(language="Yoruba", language_code="yo")]
+
+    await teach_first(LINE, turn(emptyPlan=True), NOBODY, False, True, asked, {})
+
+    assert seen == ["Yoruba"]
