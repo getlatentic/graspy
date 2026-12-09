@@ -116,6 +116,7 @@ function deliver(frame: Frame, listener: FrameListener): boolean {
     case "tool.started":
       listener.onActivity(frame.tool);
       return false;
+    case "tool":
     case "tool.cancelled":
       listener.onActivity(null);
       return false;
