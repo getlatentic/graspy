@@ -16,6 +16,7 @@ from functools import cache
 import dspy
 
 from ..education.catalogue import country_name, of_country
+from .cards import Card, ChoiceCard, PathCard
 from .context import LearnerContext
 from .details import preselected
 from .labels import DATA_ONLY
@@ -60,9 +61,14 @@ class FirstStep(dspy.Signature):
         desc="The language to write teaching and fit_note in."
     )
     topic: str = dspy.OutputField(desc="The lesson-sized topic, or empty.")
+    in_school_syllabus: bool = dspy.OutputField(
+        desc="True only when the topic is in the syllabus of a subject their class is taught at "
+        "school, as order of fractions, photosynthesis or quadratic equations are. False for "
+        "anything else: AI, programming, a language, a skill, a hobby, a university subject."
+    )
     subject: str = dspy.OutputField(
-        desc="The school subject the topic belongs to, as 'Mathematics' or 'Basic Science', or "
-        "empty when it is no school subject."
+        desc="The school subject whose syllabus holds the topic, as 'Mathematics' or 'Biology', "
+        "or empty when in_school_syllabus is false."
     )
     level: str = dspy.OutputField(
         desc="The class the step is pitched for: theirs when given or named in the request, else "
@@ -183,16 +189,19 @@ async def _taught(
     kept = "" if class_unknown else without_promises(answer)
     return f"{kept}\n\n{text}".strip(), {
         "level": step.level.strip(),
-        "subject": step.subject.strip(),
+        "subject": step.subject.strip() if step.in_school_syllabus else "",
     }
 
 
 def _placed(
-    context: LearnerContext, subject: str, actions: list[Action]
+    context: LearnerContext, subject: str, actions: list[Action], cards: list[Card]
 ) -> tuple[Action, ...]:
     """The action that adds the topic's school subject to the plan the form has just made, unless the
-    turn already changed subjects or the learner has it."""
+    turn already changed subjects or the learner has it, or the turn took the goal for a course (a
+    question of how much they know, or a path): a course is not a school subject."""
     if not subject or any(isinstance(a, (ChangeSubjects, AddTopic)) for a in actions):
+        return ()
+    if any(isinstance(card, (ChoiceCard, PathCard)) for card in cards):
         return ()
     made = change_subjects_tool(context)(add=[subject])
     return made.actions if isinstance(made, Outcome) else ()
@@ -209,6 +218,22 @@ def _asking_for_language(
     return context if asked is None else context.model_copy(update={"language": asked})
 
 
+def first_step_due(
+    answer: str,
+    turn: Turn,
+    form_answered: bool,
+    class_unknown: bool,
+    before: dict[str, str],
+    stopped: bool,
+) -> bool:
+    """Whether the turn will write a first step, which takes a while and the learner waits for."""
+    if stopped or not (form_answered or class_unknown):
+        return False
+    if class_unknown and before:
+        return False
+    return not teaches_already(answer) and bool(request_for(turn, form_answered))
+
+
 async def teach_first(
     answer: str,
     turn: Turn,
@@ -216,6 +241,7 @@ async def teach_first(
     form_answered: bool,
     class_unknown: bool,
     actions: list[Action],
+    cards: list[Card],
     before: dict[str, str],
     stopped: bool = False,
 ) -> Teaching | None:
@@ -241,7 +267,7 @@ async def teach_first(
         )
     kept = written[1] if written else before
     placed = (
-        _placed(context, kept.get("subject", ""), actions)
+        _placed(context, kept.get("subject", ""), actions, cards)
         if form_answered and not class_unknown
         else ()
     )

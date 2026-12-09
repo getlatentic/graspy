@@ -141,7 +141,7 @@ describe("followTurn", () => {
     expect(finished.reply?.answer).toBe("Forty-two");
     expect(shown).toEqual({
       text: "Forty-two",
-      tool: "calculate",
+      tool: null,
       rewrites: 1,
       words: ["Fort", "Forty", "-two"],
       actions: [[CHANGE]],
