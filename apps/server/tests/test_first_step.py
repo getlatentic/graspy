@@ -8,6 +8,7 @@ from app.agent.cards import ChoiceCard
 from app.agent.context import LearnerContext
 from app.agent.first_step import (
     first_step_due,
+    fits,
     teach_first,
     teaches_already,
     without_promises,
@@ -282,3 +283,19 @@ async def test_a_topic_outside_the_school_syllabus_names_no_subject(
     )
 
     assert taught.kept["subject"] == ""
+
+
+@pytest.mark.parametrize(
+    ("level", "saved", "same"),
+    [
+        ("JSS 1", "JSS 1 (Junior Secondary School), Nigeria, age 12", True),
+        ("jss  1", "JSS 1", True),
+        ("JSS 1", "JSS 10 (x)", False),
+        ("Year 6", "JSS 1 (Junior Secondary School), Nigeria, age 12", False),
+        ("", "JSS 1", False),
+    ],
+)
+def test_a_step_written_for_the_class_the_learner_saved_is_not_written_again(
+    level, saved, same
+):
+    assert fits(level, saved) is same
