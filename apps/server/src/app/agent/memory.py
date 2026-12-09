@@ -38,6 +38,9 @@ class Exchange(TypedDict):
     # The asks the tutor has not done yet, as the turn left them (see todo.py). It rides on every
     # exchange while the list is not empty, so it survives the oldest being folded away.
     todo: NotRequired[list[str]]
+    # The level and the school subject a first step of a topic was written for: the next turn,
+    # which may save the learner's class, teaches it again only when their class is another.
+    taught: NotRequired[dict[str, str]]
 
 
 @dataclass(frozen=True)

@@ -118,11 +118,14 @@ def app_told(
     added: AddPaths | None,
     model_context: str = "",
     todo: list[str] | None = None,
+    note: str = "",
 ) -> str:
     """What the tutor reads of the app with this message: what it did, then what a card keeps in
-    the tutor's context for this turn only, then the asks it has still to do."""
+    the tutor's context for this turn only, then the asks it has still to do, then a note of
+    the server's."""
     told = [app_said(calls, form_answer, added)]
     if model_context:
         told.append(describe_context(model_context))
     told.append(describe_todo(todo or []))
+    told.append(note)
     return "\n\n".join(filter(None, told)) or NO_APP_CALLS
