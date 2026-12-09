@@ -20,6 +20,7 @@ ASK = "Teach me how to order fractions."
 LINE = "Please confirm your country and class below."
 STEP = dspy.Prediction(
     topic="Ordering fractions",
+    in_school_syllabus=True,
     subject="Mathematics",
     level="JSS 1",
     teaching="Compare the denominators first. " * 4,
@@ -264,3 +265,20 @@ def test_a_resumed_turn_may_do_the_first_step_again():
     from app.agent.tools_known import FIRST_STEP_ACTIVITY, RESUMABLE
 
     assert FIRST_STEP_ACTIVITY in RESUMABLE
+
+
+async def test_a_topic_outside_the_school_syllabus_names_no_subject(
+    monkeypatch, writes
+):
+    async def written(request, context):
+        return dspy.Prediction(
+            **{**STEP, "in_school_syllabus": False, "subject": "Basic Science"}
+        )
+
+    monkeypatch.setattr(first_step, "_written", written)
+
+    taught = await teach_first(
+        LINE, turn(emptyPlan=True), NOBODY, False, True, [], [], {}
+    )
+
+    assert taught.kept["subject"] == ""

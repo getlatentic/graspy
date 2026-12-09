@@ -61,9 +61,14 @@ class FirstStep(dspy.Signature):
         desc="The language to write teaching and fit_note in."
     )
     topic: str = dspy.OutputField(desc="The lesson-sized topic, or empty.")
+    in_school_syllabus: bool = dspy.OutputField(
+        desc="True only when the topic is in the syllabus of a subject their class is taught at "
+        "school, as order of fractions, photosynthesis or quadratic equations are. False for "
+        "anything else: AI, programming, a language, a skill, a hobby, a university subject."
+    )
     subject: str = dspy.OutputField(
-        desc="The school subject the topic belongs to, as 'Mathematics' or 'Basic Science', or "
-        "empty when it is no school subject."
+        desc="The school subject whose syllabus holds the topic, as 'Mathematics' or 'Biology', "
+        "or empty when in_school_syllabus is false."
     )
     level: str = dspy.OutputField(
         desc="The class the step is pitched for: theirs when given or named in the request, else "
@@ -184,7 +189,7 @@ async def _taught(
     kept = "" if class_unknown else without_promises(answer)
     return f"{kept}\n\n{text}".strip(), {
         "level": step.level.strip(),
-        "subject": step.subject.strip(),
+        "subject": step.subject.strip() if step.in_school_syllabus else "",
     }
 
 
