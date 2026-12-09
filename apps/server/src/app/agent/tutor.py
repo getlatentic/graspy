@@ -229,6 +229,7 @@ class Tutor:
             form_answer is not None,
             any(isinstance(card, DetailsCard) for card in cards),
             answered.outputs.actions,
+            cards,
             before,
             answered.stopped,
         )

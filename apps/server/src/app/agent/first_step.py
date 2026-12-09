@@ -16,6 +16,7 @@ from functools import cache
 import dspy
 
 from ..education.catalogue import country_name, of_country
+from .cards import Card, ChoiceCard, PathCard
 from .context import LearnerContext
 from .details import preselected
 from .labels import DATA_ONLY
@@ -188,11 +189,14 @@ async def _taught(
 
 
 def _placed(
-    context: LearnerContext, subject: str, actions: list[Action]
+    context: LearnerContext, subject: str, actions: list[Action], cards: list[Card]
 ) -> tuple[Action, ...]:
     """The action that adds the topic's school subject to the plan the form has just made, unless the
-    turn already changed subjects or the learner has it."""
+    turn already changed subjects or the learner has it, or the turn took the goal for a course (a
+    question of how much they know, or a path): a course is not a school subject."""
     if not subject or any(isinstance(a, (ChangeSubjects, AddTopic)) for a in actions):
+        return ()
+    if any(isinstance(card, (ChoiceCard, PathCard)) for card in cards):
         return ()
     made = change_subjects_tool(context)(add=[subject])
     return made.actions if isinstance(made, Outcome) else ()
@@ -216,6 +220,7 @@ async def teach_first(
     form_answered: bool,
     class_unknown: bool,
     actions: list[Action],
+    cards: list[Card],
     before: dict[str, str],
     stopped: bool = False,
 ) -> Teaching | None:
@@ -241,7 +246,7 @@ async def teach_first(
         )
     kept = written[1] if written else before
     placed = (
-        _placed(context, kept.get("subject", ""), actions)
+        _placed(context, kept.get("subject", ""), actions, cards)
         if form_answered and not class_unknown
         else ()
     )
