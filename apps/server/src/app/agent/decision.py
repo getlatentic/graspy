@@ -1,8 +1,10 @@
 """One decision at a time. A reply that asks the learner to tap an answer asks
-only that: a path to choose topics of, a button to open a lesson or a set of
-questions waits until they have answered. Whichever tool call comes second, the
-choice stays and the rest of the turn's offers are not shown; the call that
-could not be shown is told, so the model asks again in its next turn."""
+only that: a path to choose topics of, or a set of questions, waits until they
+have answered. Whichever tool call comes second, the choice stays and the rest of
+the turn's offers are not shown; the call that could not be shown is told, so the
+model asks again in its next turn. A button to open a subject or a topic is a plain
+link and decides nothing, so it stays beside a question; only the About you form,
+the whole of its turn, takes it away."""
 
 from __future__ import annotations
 
@@ -12,6 +14,8 @@ from .reply import Action, OpenSubject, OpenTopic, Outcome, RebuildPlan
 
 # Actions that put something in front of the learner to decide on or press.
 OFFERS = (OpenTopic, OpenSubject, RebuildPlan)
+# The offers that are only links: they stay beside any question but the form.
+LINKS = (OpenTopic, OpenSubject)
 
 WAITING = (
     "The learner is being asked a question below, and nothing else is shown until "
@@ -45,8 +49,11 @@ def refused_beside_choice(cards: list[Card], result: Outcome) -> dict | None:
     joins it, and a path waits for the answer."""
     if not (asks_choice(cards) and offers(result)):
         return None
-    joins = isinstance(result.card, ChoiceCard | DetailsCard) and not _asks_form(cards)
-    return None if joins else refusal(WAITING)
+    only_links = result.card is None and all(
+        isinstance(action, LINKS) for action in result.actions
+    )
+    joins = isinstance(result.card, ChoiceCard | DetailsCard) or only_links
+    return None if joins and not _asks_form(cards) else refusal(WAITING)
 
 
 def withdraw_offers(
@@ -58,7 +65,9 @@ def withdraw_offers(
     question too, and a choice takes the place of a path."""
     stay = type(cards[-1]) if cards else ASKING
     taken = [card for card in cards if not isinstance(card, stay)]
-    kept = [action for action in actions if not isinstance(action, OFFERS)]
+    form = isinstance(stay, type) and issubclass(stay, DetailsCard)
+    withdrawn = OFFERS if form else tuple(o for o in OFFERS if o not in LINKS)
+    kept = [action for action in actions if not isinstance(action, withdrawn)]
     withdrew = bool(taken) or len(kept) != len(actions)
     cards[:] = [card for card in cards if isinstance(card, stay)]
     actions[:] = kept

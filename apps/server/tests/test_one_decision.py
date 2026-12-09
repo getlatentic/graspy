@@ -105,14 +105,33 @@ def test_a_question_with_no_offer_before_it_is_told_nothing_withdrawn():
     assert "withdrawn" not in told
 
 
-def test_a_button_to_open_a_subject_is_an_offer_too():
+def test_a_button_to_open_a_subject_stays_beside_a_question():
     built = Built(PLANNED)
 
     built("open_subject", subject="Mathematics")
     built("give_choice", **WHICH)
 
-    assert built.outputs.actions == []
+    assert [a.type for a in built.outputs.actions] == ["open_subject"]
     assert built.card_types() == [ChoiceCard]
+
+
+def test_a_button_to_open_a_subject_after_a_question_is_not_refused():
+    built = Built(PLANNED)
+
+    built("give_choice", **WHICH)
+    told = built("open_subject", subject="Mathematics")
+
+    assert "error" not in told
+    assert [a.type for a in built.outputs.actions] == ["open_subject"]
+
+
+def test_rebuilding_the_plan_after_a_question_is_still_withdrawn():
+    built = Built(PLANNED)
+
+    built("rebuild_plan")
+    built("give_choice", **WHICH)
+
+    assert built.outputs.actions == []
 
 
 def test_questions_to_practise_after_a_question_are_refused():
