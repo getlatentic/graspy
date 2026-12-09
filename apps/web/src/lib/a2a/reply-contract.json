@@ -54,6 +54,9 @@
     },
     {
       "name": "load_skill"
+    },
+    {
+      "name": "set_todo"
     }
   ],
   "reply": {

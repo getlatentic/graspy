@@ -35,6 +35,9 @@ class Exchange(TypedDict):
     # exchange. It rides on every exchange from the first form, so it survives the oldest being
     # trimmed or folded away.
     forms: NotRequired[int]
+    # The asks the tutor has not done yet, as the turn left them (see todo.py). It rides on every
+    # exchange while the list is not empty, so it survives the oldest being folded away.
+    todo: NotRequired[list[str]]
 
 
 @dataclass(frozen=True)

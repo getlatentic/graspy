@@ -278,8 +278,9 @@ async def test_a_refusal_that_returns_the_learners_lists_labels_them_as_data():
 
 
 # A read of the tutor's own text changes nothing, so there is no action it could
-# be mistaken for having done; its failure is tested in test_skills.py.
-READS_ONLY = {"load_skill"}
+# be mistaken for having done; its failure is tested in test_skills.py. Writing the to-do list
+# changes only what the tutor remembers; it is tested in test_todo.py.
+READS_ONLY = {"load_skill", "set_todo"}
 
 
 def test_every_tool_that_acts_has_a_refusal_case():

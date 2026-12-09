@@ -120,6 +120,8 @@ class Outcome:
     card: Card | None = None
     # The skill this call loaded, kept with the turn so the conversation knows it.
     skill: str | None = None
+    # The asks still to do after this turn, when the call wrote the list: [] clears it.
+    todo: list[str] | None = None
 
 
 # Courses one turn can offer, so a long list does not plan a dozen at once.

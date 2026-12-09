@@ -49,6 +49,7 @@ from .reply import Action, AddPaths, Outcome
 from .skills.load import load_skill_for_turn
 from .streaming import announce, announce_done
 from .subject_offer import CLASS_SAVED_NOW, offer_subjects_tool
+from .todo import set_todo_tool
 from .tools import (
     add_topic_tool,
     calculate,
@@ -192,6 +193,7 @@ TOOLS: tuple[ToolSpec, ...] = (
         makes=True,
     ),
     ToolSpec("load_skill", lambda turn: load_skill_for_turn(turn.active_skills)),
+    ToolSpec("set_todo", lambda _turn: set_todo_tool(), listed=False),
 )
 
 
@@ -202,6 +204,8 @@ class TurnOutputs:
     skills: list[str] = field(default_factory=list)
     # Cards a question took the place of: never shown, but their answers stay unsaid.
     withheld: list[Card] = field(default_factory=list)
+    # The asks still to do, when a call wrote the list in this turn (None when none did).
+    todo: list[str] | None = None
 
 
 def _keep(outputs: TurnOutputs, result: Outcome, where: Where) -> dict:
@@ -222,6 +226,8 @@ def _keep(outputs: TurnOutputs, result: Outcome, where: Where) -> dict:
             told = {**told, "withdrawn": WITHDRAWN}
     if result.skill is not None and result.skill not in outputs.skills:
         outputs.skills.append(result.skill)
+    if result.todo is not None:
+        outputs.todo = result.todo
     return told
 
 

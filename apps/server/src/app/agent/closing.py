@@ -21,6 +21,7 @@ from .model_context import describe_context
 from .path_answer import ANSWER_PATH, describe_added
 from .reply import AddPaths, SetDetails
 from .subject_intent import names_a_goal
+from .todo import describe_todo
 from .toolkit import Turn, TurnOutputs
 from .workshop import GenerationBudget, PathPlanner, SubjectLister, Workshop
 
@@ -116,10 +117,12 @@ def app_told(
     form_answer: SetDetails | None,
     added: AddPaths | None,
     model_context: str = "",
+    todo: list[str] | None = None,
 ) -> str:
     """What the tutor reads of the app with this message: what it did, then what a card keeps in
-    the tutor's context for this turn only."""
+    the tutor's context for this turn only, then the asks it has still to do."""
     told = [app_said(calls, form_answer, added)]
     if model_context:
         told.append(describe_context(model_context))
+    told.append(describe_todo(todo or []))
     return "\n\n".join(filter(None, told)) or NO_APP_CALLS
