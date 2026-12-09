@@ -58,7 +58,6 @@ function Lesson({
         <LessonSource
           grounding={view.lesson.grounding}
           words={words}
-          open={view.status === "making"}
         />
       )}
       {body}
