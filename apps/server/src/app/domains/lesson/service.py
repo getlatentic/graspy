@@ -98,6 +98,12 @@ class _Draft:
         return len(self.slides) == len(self.plan.slide_specs) and not self.untranslated
 
 
+_UNUSABLE = (
+    "The slide could not be used: {error}. Write exactly four short one-line answer options, "
+    "and put any code or list in the slide body."
+)
+
+
 class LessonService:
     def __init__(self):
         self.module = StagedLessonGenerator()
@@ -248,10 +254,13 @@ class LessonService:
         )
         try:
             slide = await self.module.generate_slide(*written, grounding=grounding)
-        except Exception:
+        except Exception as error:
             logger.warning("Slide %r is written again", spec.title, exc_info=True)
             slide = await self.module.generate_slide(
-                *written, again=True, grounding=grounding
+                *written,
+                again=True,
+                problem=_UNUSABLE.format(error=str(error)[:300]),
+                grounding=grounding,
             )
         if not request.answers_checked:
             return slide
