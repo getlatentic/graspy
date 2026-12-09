@@ -37,6 +37,7 @@ from .closing import (
 )
 from .context import LearnerContext
 from .courses import earlier_path_in
+from .first_step import ALREADY_TAUGHT, taught_in, teach_first
 from .labels import DATA_ONLY
 from .memory import ConversationStore, Exchange
 from .native_react import NativeReAct
@@ -176,6 +177,7 @@ class Tutor:
             }
         )
         todo = todo_after(list(earlier.exchanges))
+        before = taught_in(earlier.exchanges)
         history = list(earlier.exchanges)
         for text in unanswered or []:
             missed_one = Exchange(message=text, answer=NO_ANSWER)
@@ -188,7 +190,14 @@ class Tutor:
             "studying": context.describe_studying(),
             "record": record,
             "conversation": render([*earlier.exchanges, *missed], earlier.summary),
-            "app": app_told(calls, form_answer, added, model_context, todo),
+            "app": app_told(
+                calls,
+                form_answer,
+                added,
+                model_context,
+                todo,
+                ALREADY_TAUGHT if before and form_answer else "",
+            ),
             "skills_in_effect": rendered(ages),
             "message": message,
         }
@@ -213,6 +222,20 @@ class Tutor:
             else:
                 yield item
         answer, cards = await owed(answered, this_turn)
+        teaching = await teach_first(
+            answer,
+            this_turn,
+            said,
+            form_answer is not None,
+            any(isinstance(card, DetailsCard) for card in cards),
+            answered.outputs.actions,
+            before,
+        )
+        if teaching:
+            answer = teaching.answer
+            answered.outputs.actions.extend(teaching.actions)
+            yield AnswerRestart()
+            yield AnswerDelta(answer)
         forms = (
             forms_shown(list(earlier.exchanges))
             + any(isinstance(card, DetailsCard) for card in cards)
@@ -234,6 +257,7 @@ class Tutor:
                         owed_by(answered.outputs.withheld),
                         [card.tool_name for card in cards],
                     ),
+                    teaching.kept if teaching else {},
                 ),
                 history,
                 context.topic,
@@ -477,8 +501,11 @@ def remembered(
     cards: list[Card],
     forms: int = 0,
     todo: list[str] | None = None,
+    taught: dict[str, str] | None = None,
 ) -> Exchange:
     exchange = Exchange(message=message, answer=answer)
+    if taught:
+        exchange["taught"] = taught
     if forms:
         exchange["forms"] = forms
     if todo is not None:
