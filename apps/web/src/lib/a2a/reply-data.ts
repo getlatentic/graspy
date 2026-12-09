@@ -22,6 +22,7 @@ export const TUTOR_TOOLS = [
   "set_language",
   "start_lesson",
   "load_skill",
+  "set_todo",
 ] as const;
 
 interface Part {

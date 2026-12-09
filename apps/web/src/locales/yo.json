@@ -84,7 +84,8 @@
       "set_details": "Saving your details...",
       "set_language": "Saving your lesson language...",
       "start_lesson": "À ń ṣe ẹ̀kọ́ rẹ...",
-      "load_skill": "Mò ń yan ọ̀nà tí màá fi kọ́ ọ..."
+      "load_skill": "Mò ń yan ọ̀nà tí màá fi kọ́ ọ...",
+      "set_todo": "Mò ń kọ ohun tó ṣì kù láti ṣe sílẹ̀..."
     },
     "openLesson": "Ṣí ẹ̀kọ́",
     "openSubject": "Ṣí kókó-ẹ̀kọ́",

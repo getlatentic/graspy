@@ -84,7 +84,8 @@
       "set_details": "Saving your details...",
       "set_language": "Saving your lesson language...",
       "start_lesson": "Making your lesson...",
-      "load_skill": "Choosing how to teach this..."
+      "load_skill": "Choosing how to teach this...",
+      "set_todo": "Noting what is still to do..."
     },
     "openLesson": "Open lesson",
     "openSubject": "Open subject",
