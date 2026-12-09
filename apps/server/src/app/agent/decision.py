@@ -60,13 +60,13 @@ def withdraw_offers(
     actions: list[Action], cards: list[Card]
 ) -> tuple[bool, list[Card]]:
     """Takes the offers out of the turn's actions and cards, in place, once a
-    question is asked, the last card. Returns whether any was taken, and the cards among them.
+    question is asked, the last card: every offer when it is the About you form, else only
+    those that are not links. Returns whether any was taken, and the cards among them.
     Only cards of the question's own kind stay with it, so a form takes the place of every other
     question too, and a choice takes the place of a path."""
     stay = type(cards[-1]) if cards else ASKING
     taken = [card for card in cards if not isinstance(card, stay)]
-    form = isinstance(stay, type) and issubclass(stay, DetailsCard)
-    withdrawn = OFFERS if form else tuple(o for o in OFFERS if o not in LINKS)
+    withdrawn = OFFERS if stay is DetailsCard else tuple(set(OFFERS) - set(LINKS))
     kept = [action for action in actions if not isinstance(action, withdrawn)]
     withdrew = bool(taken) or len(kept) != len(actions)
     cards[:] = [card for card in cards if isinstance(card, stay)]

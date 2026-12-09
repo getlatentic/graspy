@@ -13,9 +13,9 @@ from app.agent.about_you import form_card
 from app.agent.answer_gate import AnswerGate
 from app.agent.cards import ChoiceCard, DetailsCard, PathCard, PracticeCard
 from app.agent.context import LearnerContext, SubjectRef
-from app.agent.decision import WAITING, WITHDRAWN
+from app.agent.decision import WAITING, WITHDRAWN, withdraw_offers
 from app.agent.memory import Exchange, InMemoryConversationStore
-from app.agent.reply import SetDetails
+from app.agent.reply import OpenSubject, RebuildPlan, SetDetails
 from app.agent.toolkit import Turn, TurnOutputs, tools_for
 from app.agent.tutor import Tutor, TutorReply
 from app.caller import Caller
@@ -132,6 +132,58 @@ def test_rebuilding_the_plan_after_a_question_is_still_withdrawn():
     built("give_choice", **WHICH)
 
     assert built.outputs.actions == []
+
+
+@pytest.mark.parametrize("link_first", [True, False])
+def test_a_button_to_open_a_subject_stays_beside_a_path_in_either_order(link_first):
+    built = Built(PLANNED)
+    calls = [
+        ("open_subject", {"subject": "Mathematics"}),
+        ("propose_path", {"goals": ["Machine learning"]}),
+    ]
+
+    for name, arguments in calls if link_first else reversed(calls):
+        built(name, **arguments)
+
+    assert [a.type for a in built.outputs.actions] == ["open_subject"]
+    assert built.card_types() == [PathCard]
+
+
+def test_rebuilding_the_plan_beside_a_path_is_withdrawn():
+    built = Built(PLANNED)
+
+    built("rebuild_plan")
+    built("propose_path", goals=["Machine learning"])
+
+    assert built.outputs.actions == []
+    assert built.card_types() == [PathCard]
+
+
+def test_the_form_takes_every_offer_away_links_too():
+    actions = [
+        OpenSubject(subject_slug="mathematics", subject="Mathematics"),
+        RebuildPlan(),
+    ]
+    cards = [form_card(NEW)]
+
+    withdrew, _ = withdraw_offers(actions, cards)
+
+    assert withdrew
+    assert actions == []
+    assert [type(c) for c in cards] == [DetailsCard]
+
+
+def test_a_question_takes_away_what_is_not_a_link():
+    link = OpenSubject(subject_slug="mathematics", subject="Mathematics")
+    actions = [link, RebuildPlan()]
+    built = Built(PLANNED)
+    built("give_choice", **WHICH)
+    cards = list(built.outputs.cards)
+
+    withdrew, _ = withdraw_offers(actions, cards)
+
+    assert withdrew
+    assert actions == [link]
 
 
 def test_questions_to_practise_after_a_question_are_refused():
