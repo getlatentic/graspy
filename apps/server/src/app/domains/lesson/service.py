@@ -98,10 +98,7 @@ class _Draft:
         return len(self.slides) == len(self.plan.slide_specs) and not self.untranslated
 
 
-_UNUSABLE = (
-    "The slide could not be used: {error}. Write exactly four short one-line answer options, "
-    "and put any code or list in the slide body."
-)
+_UNUSABLE = "The slide could not be used: {error}. Write exactly four answer options, each one string."
 
 
 class LessonService:

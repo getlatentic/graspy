@@ -64,7 +64,7 @@ def _written(check, title="Slide", body="Body"):
         "title": title,
         "body_md": body,
         "question": check["question"],
-        "options": "\n".join(f"- {option}" for option in check["options"]),
+        "options": list(check["options"]),
         "answer_index": check["answer_index"],
         "correct_feedback": check["correct_feedback"],
         "incorrect_feedback": check["incorrect_feedback"],
@@ -413,7 +413,7 @@ async def test_a_translated_lesson_is_checked_in_english_and_translated_in_order
     )
 
     asked = inputs(lm, 3)
-    assert asked["options"] == "- 0.2\n- 0.4\n- 2.5\n- 0.25"
+    assert json.loads(asked["options"]) == ["0.2", "0.4", "2.5", "0.25"]
     assert asked["correct_feedback"] == "That's right: the answer is 0.4."
     check = _lesson(events)["slides"][0]["assessment"]
     assert (check["prompt"], check["answerIndex"]) == ("Èwo ni ...?", 1)

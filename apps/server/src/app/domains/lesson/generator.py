@@ -9,7 +9,7 @@ from ...education.stage import stage_of
 from .answers.written import written as written_value
 from .grounded import Grounding, Part
 from .lesson import LessonPractice, LessonSlide, LessonSlideAssessment
-from .options import as_option_lines, checked_answer, option_lines
+from .options import checked_answer, clean_options
 from .prompts import (
     LessonPlan,
     PlanSummary,
@@ -112,7 +112,7 @@ class StagedLessonGenerator(dspy.Module):
             previous_context=previous_context,
             **_second_try(again, problem),
         )
-        options = option_lines(written.options)
+        options = clean_options(written.options)
         return LessonSlide(
             slide_type=slide_spec.slide_type,
             title=written.title,
@@ -148,7 +148,7 @@ class StagedLessonGenerator(dspy.Module):
             lesson_summary=lesson_summary,
             **_second_try(False, problem),
         )
-        options = option_lines(written.options)
+        options = clean_options(written.options)
         return LessonPractice(
             question=written.question,
             options=options,
@@ -187,7 +187,7 @@ class StagedLessonGenerator(dspy.Module):
             title=slide.title,
             body_md=slide.body_md,
             question=check.prompt,
-            options=as_option_lines(check.options),
+            options=check.options,
             correct_feedback=check.correct_feedback,
             incorrect_feedback=check.incorrect_feedback,
         )
@@ -199,7 +199,7 @@ class StagedLessonGenerator(dspy.Module):
                     update={
                         "prompt": written.translated_question,
                         "options": same_options(
-                            option_lines(written.translated_options), check.options
+                            clean_options(written.translated_options), check.options
                         ),
                         "correct_feedback": written.translated_correct_feedback,
                         "incorrect_feedback": written.translated_incorrect_feedback,
@@ -214,7 +214,7 @@ class StagedLessonGenerator(dspy.Module):
         written = await self.translate_practice.acall(
             target_language=language,
             question=practice.question,
-            options=as_option_lines(practice.options),
+            options=practice.options,
             correct_feedback=practice.correct_feedback,
             incorrect_feedback=practice.incorrect_feedback,
         )
@@ -222,7 +222,7 @@ class StagedLessonGenerator(dspy.Module):
             update={
                 "question": written.translated_question,
                 "options": same_options(
-                    option_lines(written.translated_options), practice.options
+                    clean_options(written.translated_options), practice.options
                 ),
                 "correct_feedback": written.translated_correct_feedback,
                 "incorrect_feedback": written.translated_incorrect_feedback,

@@ -1,9 +1,12 @@
-"""Answer options, written by the model one per line so their LaTeX needs no
-escaping, and read back as the list the app shows."""
+"""Answer options: the list the model writes, cleaned of the marks it may add."""
 
 import pytest
 
-from app.domains.lesson.options import as_option_lines, checked_answer, option_lines
+from app.domains.lesson.options import checked_answer, clean_options
+
+
+def option_lines(text: str) -> list[str]:
+    return clean_options(text.split("\n"))
 
 
 @pytest.mark.parametrize(
@@ -109,24 +112,13 @@ def test_an_option_starting_with_a_negative_number_keeps_its_sign():
     assert option_lines("- -3\n- 3") == ["-3", "3"]
 
 
-def test_options_round_trip():
-    options = ["\\(x^2\\)", "\\(\\ce{H2O}\\)"]
-
-    assert option_lines(as_option_lines(options)) == options
-
-
 @pytest.mark.parametrize("index", [-1, 3])
 def test_an_answer_outside_the_options_is_refused(index):
     with pytest.raises(ValueError):
         checked_answer(index, ["a", "b", "c"])
 
 
-def test_a_code_block_is_never_an_option():
-    text = "```rust\nmatch fs::copy(a, b) {\n    Ok(_) => {}\n}\n```"
+def test_an_option_may_be_several_lines_of_code():
+    snippet = "match fs::copy(a, b) {\n    Ok(_) => {}\n    Err(e) => return Err(e),\n}"
 
-    assert option_lines(text) == []
-    assert option_lines(f"- Use match\n{text}\n- Use unwrap\n- Ignore it") == [
-        "Use match",
-        "Use unwrap",
-        "Ignore it",
-    ]
+    assert clean_options([snippet, "a.unwrap()", "a?"]) == [snippet, "a.unwrap()", "a?"]
