@@ -57,8 +57,7 @@ class FirstStep(dspy.Signature):
         desc="The class names of that country's schools, in order, or empty."
     )
     language: str = dspy.InputField(
-        desc="The language to write teaching and fit_note in, unless the request asks to be "
-        "taught in another language: then that one."
+        desc="The language to write teaching and fit_note in."
     )
     topic: str = dspy.OutputField(desc="The lesson-sized topic, or empty.")
     subject: str = dspy.OutputField(
@@ -138,10 +137,12 @@ def _country_code(context: LearnerContext, request: str) -> str | None:
     return preselected(context, named.pop() if len(named) == 1 else None)
 
 
-def _class_names(code: str | None) -> str:
-    if code is None:
-        return ""
-    return ", ".join(level.name.en for level in of_country(code)[0].levels)
+def _class_names(code: str | None, kept: str | None) -> str:
+    """The country's class names, with the learner's own when it is of another of its systems."""
+    names = [level.name.en for level in of_country(code)[0].levels] if code else []
+    if kept and kept not in names:
+        names.append(kept)
+    return ", ".join(names)
 
 
 async def _written(request: str, context: LearnerContext) -> dspy.Prediction | None:
@@ -152,7 +153,7 @@ async def _written(request: str, context: LearnerContext) -> dspy.Prediction | N
                 request=request,
                 class_name=context.grade_level or "",
                 country=country_name(code) if code else "",
-                classes=_class_names(code),
+                classes=_class_names(code, context.grade_level),
                 language=context.lesson_language(),
             )
     except Exception:
