@@ -230,6 +230,7 @@ class Tutor:
             any(isinstance(card, DetailsCard) for card in cards),
             answered.outputs.actions,
             before,
+            answered.stopped,
         )
         if teaching:
             answer = teaching.answer

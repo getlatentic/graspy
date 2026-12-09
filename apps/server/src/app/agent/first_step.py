@@ -7,6 +7,7 @@ server writes the first step when the turn did not."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ import dspy
 
 from .context import LearnerContext
 from .labels import DATA_ONLY
+from .language import LanguageNow
 from .memory import Exchange
 from .reply import Action, AddTopic, ChangeSubjects, Outcome
 from .safety_screen import reason_not_to_send
@@ -27,9 +29,11 @@ from .tools import change_subjects_tool
 logger = logging.getLogger(__name__)
 
 MIN_TAUGHT_WORDS = 60
+# The extra call ends well inside the turn's own limit, which still has to write the reply.
+STEP_SECONDS = 25
 PROMISE = re.compile(
-    r"next (step|turn|message)|will be added|\bI.ll (now )?(add|start|get|begin)\b"
-    r"|\bwe.ll (add|start|begin)\b|shall we|would you like (me )?to|in a (moment|bit)",
+    r"\b(in|for) the next (step|turn|message)\b|\bwill be added\b"
+    r"|\bI[\u2019']ll (now )?(add|start|get|begin)\b|\bwe[\u2019']ll (add|start|begin)\b",
     re.IGNORECASE,
 )
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -96,29 +100,39 @@ def teaches_already(answer: str) -> bool:
     return len(answer.split()) >= MIN_TAUGHT_WORDS and not PROMISE.search(answer)
 
 
+def _moot(sentence: str) -> bool:
+    return bool(PROMISE.search(sentence)) or sentence.rstrip().endswith("?")
+
+
 def without_promises(answer: str) -> str:
-    """The answer less the sentences that promise a later step, which the first step makes untrue."""
-    lines = (
-        " ".join(s for s in SENTENCE_END.split(line) if not PROMISE.search(s))
-        for line in answer.splitlines()
-    )
-    return "\n".join(line for line in lines if line.strip())
+    """The answer less the sentences that promise a later step and the questions of what to learn,
+    which the first step makes untrue or moot."""
+    kept = []
+    for line in answer.splitlines():
+        left = " ".join(s for s in SENTENCE_END.split(line) if not _moot(s))
+        if left.strip() or not line.strip():
+            kept.append(left)
+    return "\n".join(kept).strip()
 
 
 def request_for(turn: Turn, form_answered: bool) -> str:
+    """What to teach: the goal said before the form's answer, else this message when it names one."""
     if form_answered:
         return turn.context.goal_said_earlier
-    return next((m for m in reversed(turn.learner_messages()) if names_a_goal(m)), "")
+    return turn.message if names_a_goal(turn.message) else ""
 
 
-async def _written(request: str, context: LearnerContext) -> dspy.Prediction | None:
+async def _written(
+    request: str, context: LearnerContext, language: LanguageNow
+) -> dspy.Prediction | None:
     try:
-        step = await _writer().acall(
-            request=request,
-            class_name=context.grade_level or "",
-            country=context.country or "",
-            language=context.lesson_language(),
-        )
+        async with asyncio.timeout(STEP_SECONDS):
+            step = await _writer().acall(
+                request=request,
+                class_name=context.grade_level or "",
+                country=context.country or "",
+                language=language.of(context).lesson_language(),
+            )
     except Exception:
         logger.exception("The first step could not be written")
         return None
@@ -130,7 +144,7 @@ async def _taught(
 ) -> tuple[str, dict[str, str]] | None:
     """The answer with the first step in it and what to keep of it, or none when it is not owed."""
     request = request_for(turn, form_answered)
-    step = await _written(request, turn.context) if request else None
+    step = await _written(request, turn.context, turn.language) if request else None
     if step is None:
         return None
     text = step.teaching.strip()
@@ -164,19 +178,27 @@ async def teach_first(
     class_unknown: bool,
     actions: list[Action],
     before: dict[str, str],
+    stopped: bool = False,
 ) -> Teaching | None:
     """The topic's first step in the answer to a learner who asked to be taught it, in a turn that
     asks for their class or has just saved it, when the answer does not teach it; and, once the
     class is saved, the topic's subject added to their plan."""
-    if not (form_answered or class_unknown):
+    if stopped or not (form_answered or class_unknown):
+        return None
+    if class_unknown and before:
         return None
     context = turn.context
+    time_left = turn.workshop is None or turn.workshop.seconds_left() > STEP_SECONDS
     again = before.get("level", "").casefold() != (context.grade_level or "").casefold()
     written = None
-    if not teaches_already(answer) and (class_unknown or again):
+    if time_left and not teaches_already(answer) and (class_unknown or again):
         written = await _taught(answer, turn, said, form_answered, class_unknown)
     kept = written[1] if written else before
-    placed = _placed(context, kept.get("subject", ""), actions) if form_answered else ()
+    placed = (
+        _placed(context, kept.get("subject", ""), actions)
+        if form_answered and not class_unknown
+        else ()
+    )
     if written is None and not placed:
         return None
     return Teaching(written[0] if written else answer, kept, placed)

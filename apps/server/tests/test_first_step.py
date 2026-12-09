@@ -31,7 +31,7 @@ def writes(monkeypatch):
     """What the first step is written from, and what it is written as."""
     asked: list[str] = []
 
-    async def written(request, _context):
+    async def written(request, _context, _language):
         asked.append(request)
         return STEP
 
@@ -140,7 +140,7 @@ async def test_a_message_that_names_no_goal_is_not_taught(writes):
 
 
 async def test_a_request_that_is_not_one_topic_is_left_to_the_turn(monkeypatch, writes):
-    async def none(_request, _context):
+    async def none(_request, _context, _language):
         return None
 
     monkeypatch.setattr(first_step, "_written", none)
@@ -161,3 +161,42 @@ async def test_what_the_safety_check_refuses_is_not_sent(monkeypatch, writes):
         await teach_first(LINE, turn(emptyPlan=True), NOBODY, False, True, [], {})
         is None
     )
+
+
+async def test_an_earlier_goal_is_not_taught_again_in_answer_to_another_message(writes):
+    asked_again = turn("what is 2+2?", emptyPlan=True)
+    taught_before = {"level": "JSS 1", "subject": "Mathematics"}
+
+    assert (
+        await teach_first(LINE, asked_again, NOBODY, False, True, [], taught_before)
+        is None
+    )
+    assert await teach_first(LINE, asked_again, NOBODY, False, True, [], {}) is None
+    assert writes == []
+
+
+async def test_a_turn_the_safety_check_ended_is_not_taught(writes):
+    stopped = await teach_first(
+        LINE, turn(emptyPlan=True), NOBODY, False, True, [], {}, True
+    )
+
+    assert stopped is None
+    assert writes == []
+
+
+async def test_no_subject_is_added_while_the_class_is_not_known(writes):
+    taught = await teach_first(
+        LINE, turn(emptyPlan=True, goalSaidEarlier=ASK), NOBODY, True, True, [], {}
+    )
+
+    assert taught.actions == ()
+
+
+def test_the_paragraphs_of_what_is_kept_stay_apart():
+    kept = without_promises("Saved.\n\nWe'll add it in the next step.\n\n- one\n- two")
+
+    assert kept == "Saved.\n\n\n- one\n- two"
+
+
+def test_a_question_of_what_to_learn_is_left_out_of_what_is_kept():
+    assert without_promises("Saved. What would you like to learn next?") == "Saved."
