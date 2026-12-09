@@ -111,6 +111,20 @@ def taught_in(earlier: tuple[Exchange, ...]) -> dict[str, str]:
     return dict(earlier[-1].get("taught", {})) if earlier else {}
 
 
+def fits(level: str, grade: str) -> bool:
+    """Whether the level a step was written at is the class the learner saved, which reads as
+    'JSS 1 (Junior Secondary School), Nigeria, age 12'."""
+    wrote, saved = (
+        " ".join(level.casefold().split()),
+        " ".join(grade.casefold().split()),
+    )
+    if not wrote:
+        return False
+    return saved == wrote or (
+        saved.startswith(wrote) and not saved[len(wrote)].isalnum()
+    )
+
+
 def teaches_already(answer: str) -> bool:
     return len(answer.split()) >= MIN_TAUGHT_WORDS and not PROMISE.search(answer)
 
@@ -254,7 +268,7 @@ async def teach_first(
         return None
     context = turn.context
     time_left = turn.workshop is None or turn.workshop.seconds_left() > STEP_SECONDS
-    again = before.get("level", "").casefold() != (context.grade_level or "").casefold()
+    again = not fits(before.get("level", ""), context.grade_level or "")
     written = None
     if time_left and not teaches_already(answer) and (class_unknown or again):
         written = await _taught(
