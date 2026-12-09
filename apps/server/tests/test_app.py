@@ -265,7 +265,7 @@ TARGET = {
 def _lesson_answers() -> list[dict]:
     # Each piece of learner text is its own plain-text field, as the model writes it.
     check = {
-        "options": "- 1\n- 2",
+        "options": ["1", "2"],
         "answer_index": 0,
         "correct_feedback": "C",
         "incorrect_feedback": "I",

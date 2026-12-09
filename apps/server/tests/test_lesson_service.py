@@ -98,7 +98,7 @@ def _written_slide(slide):
         "title": slide["title"],
         "body_md": slide["bodyMd"],
         "question": check["prompt"],
-        "options": "\n".join(f"- {option}" for option in check["options"]),
+        "options": list(check["options"]),
         "answer_index": check["answerIndex"],
         "correct_feedback": check["correctFeedback"],
         "incorrect_feedback": check["incorrectFeedback"],
@@ -109,7 +109,7 @@ def _written_practice(practice):
     return {
         "reasoning": "r",
         "question": practice["question"],
-        "options": "\n".join(f"- {option}" for option in practice["options"]),
+        "options": list(practice["options"]),
         "answer_index": practice["answerIndex"],
         "correct_feedback": practice["correctFeedback"],
         "incorrect_feedback": practice["incorrectFeedback"],
@@ -378,7 +378,7 @@ async def test_a_translated_lesson_is_written_in_english_and_read_back_in_englis
         "Slide 0", "Slide 1", "Slide 2"
     )
     assert inputs(lm, 9)["question"] == "What is 2 + 2?"
-    assert inputs(lm, 9)["options"] == "- 3\n- 4\n- 5"
+    assert json.loads(inputs(lm, 9)["options"]) == ["3", "4", "5"]
 
 
 async def test_the_finished_lesson_is_everything_the_client_shows():
@@ -633,7 +633,7 @@ async def test_a_translation_that_loses_an_option_is_shown_in_english():
     """The answer index points into the original options; a shorter list
     would mark the wrong choice right."""
     answers = _answers(translated=True)
-    answers[-1]["translated_options"] = "- Mẹ́ta\n- Mẹ́rin"
+    answers[-1]["translated_options"] = ["Mẹ́ta", "Mẹ́rin"]
 
     _, events = await _stream(answers, language="Yoruba")
 
@@ -674,7 +674,7 @@ async def test_the_plan_is_aimed_at_the_learners_record():
 async def test_a_slide_that_comes_back_unusable_is_written_again():
     """The model can write a 23-row table into a check's options."""
     answers = _answers()
-    unusable = {**answers[2], "options": "\n".join(f"- row {n}" for n in range(23))}
+    unusable = {**answers[2], "options": [f"row {n}" for n in range(23)]}
     answers.insert(2, unusable)
 
     lm, events = await _stream(answers)

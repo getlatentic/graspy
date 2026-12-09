@@ -78,12 +78,11 @@ KEEP_MATHS_SPANS = r"""Translate the words around mathematics, never the mathema
 span between \( and \) or \[ and \] exactly as it is."""
 
 KEEP_MATHS = f"""{KEEP_MATHS_SPANS} Keep the Markdown
-formatting, and keep the options in the same order, one per line."""
+formatting, and keep the options in the same order."""
 
 OPTIONS_DESC = (
-    "Exactly four answer options, one per line, each starting with '- ' and short enough for one "
-    "line. Code, a table or a list never goes here: put it in the slide body and make each "
-    "option a short phrase about it."
+    "Exactly four answer options, each one string with no bullet or letter before it. An option "
+    "may be several lines when it is a snippet of code."
 )
 
 
@@ -112,7 +111,7 @@ Write every field in `language`, at `grade_level`, with examples from
     title: str = dspy.OutputField(desc="A concise slide title")
     body_md: str = dspy.OutputField(desc="The slide in Markdown")
     question: str = dspy.OutputField(desc="A question checking what the slide taught")
-    options: str = dspy.OutputField(desc=OPTIONS_DESC)
+    options: list[str] = dspy.OutputField(desc=OPTIONS_DESC)
     answer_index: int = dspy.OutputField(
         desc="Zero-based position of the correct option"
     )
@@ -144,7 +143,7 @@ Write every field in `language`, with examples from `country`.
     lesson_summary: str = dspy.InputField(desc="Summary of the lesson content covered")
 
     question: str = dspy.OutputField(desc="The practice question")
-    options: str = dspy.OutputField(desc=OPTIONS_DESC)
+    options: list[str] = dspy.OutputField(desc=OPTIONS_DESC)
     answer_index: int = dspy.OutputField(
         desc="Zero-based position of the correct option"
     )
@@ -166,15 +165,15 @@ teaching and its examples.
     title: str = dspy.InputField()
     body_md: str = dspy.InputField()
     question: str = dspy.InputField()
-    options: str = dspy.InputField()
+    options: list[str] = dspy.InputField()
     correct_feedback: str = dspy.InputField()
     incorrect_feedback: str = dspy.InputField()
 
     translated_title: str = dspy.OutputField()
     translated_body_md: str = dspy.OutputField()
     translated_question: str = dspy.OutputField()
-    translated_options: str = dspy.OutputField(
-        desc="The options translated, one per line, each starting with '- '"
+    translated_options: list[str] = dspy.OutputField(
+        desc="The options translated, one string each, in the same order"
     )
     translated_correct_feedback: str = dspy.OutputField()
     translated_incorrect_feedback: str = dspy.OutputField()
@@ -201,13 +200,13 @@ class TranslateLessonPractice(dspy.Signature):
 
     target_language: str = dspy.InputField(desc="The language to translate into")
     question: str = dspy.InputField()
-    options: str = dspy.InputField()
+    options: list[str] = dspy.InputField()
     correct_feedback: str = dspy.InputField()
     incorrect_feedback: str = dspy.InputField()
 
     translated_question: str = dspy.OutputField()
-    translated_options: str = dspy.OutputField(
-        desc="The options translated, one per line, each starting with '- '"
+    translated_options: list[str] = dspy.OutputField(
+        desc="The options translated, one string each, in the same order"
     )
     translated_correct_feedback: str = dspy.OutputField()
     translated_incorrect_feedback: str = dspy.OutputField()

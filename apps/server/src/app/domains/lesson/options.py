@@ -1,5 +1,4 @@
-"""The model writes answer options one per line, so their LaTeX needs no
-JSON escaping."""
+"""Answer options: the list the model writes, cleaned of the marks it may add."""
 
 from __future__ import annotations
 
@@ -56,22 +55,14 @@ def _without_labels(options: list[str]) -> list[str]:
     return stripped if _distinct(stripped) else options
 
 
-_FENCED = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
-
-
-def option_lines(text: str) -> list[str]:
-    """The options, one per line. A fenced code block is never an option, only a model writing
-    the code it asked about where the alternatives belong."""
-    text = _FENCED.sub("", text)
-    bulleted = (_BULLET.sub("", line, count=1).strip() for line in text.splitlines())
+def clean_options(written: list[str]) -> list[str]:
+    """The options as the model wrote them, without the bullet or A, B, C label it may have put
+    before each. An option may span lines, as a snippet of code does."""
+    bulleted = (_BULLET.sub("", option, count=1).strip() for option in written)
     options = [option for option in bulleted if option]
     return [
         option.strip() for option in _without_labels(_without_shared_bullet(options))
     ]
-
-
-def as_option_lines(options: list[str]) -> str:
-    return "\n".join(f"- {option}" for option in options)
 
 
 def checked_answer(index: int, options: list[str]) -> int:
