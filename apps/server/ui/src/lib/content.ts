@@ -97,6 +97,10 @@ export interface AboutYou {
   /** Whether a level after school asks what the learner studies: not when they already said what
    * they want to learn. Absent on a form kept before it was sent, which asks. */
   asksCourse?: boolean;
+  /** Whether the form asks the country and the class: not what the learner already said clearly.
+   * Absent on a form kept before they were sent, which asks both. */
+  asksCountry?: boolean;
+  asksClass?: boolean;
 }
 
 /** The school subjects of the learner's class, and a field for any other goal (cards.py's
@@ -308,9 +312,14 @@ export function isAboutYou(value: unknown): value is AboutYou {
       return isText(names[code]) && list !== undefined && list.length > 0;
     }) &&
     isTexts(form.afterSchool) &&
-    (form.asksCourse === undefined || typeof form.asksCourse === "boolean")
+    isOptionalFlag(form.asksCourse) &&
+    isOptionalFlag(form.asksCountry) &&
+    isOptionalFlag(form.asksClass)
   );
 }
+
+const isOptionalFlag = (value: unknown): boolean =>
+  value === undefined || typeof value === "boolean";
 
 function isStep(value: unknown): value is PathStep {
   const step = value as Partial<PathStep> | null;

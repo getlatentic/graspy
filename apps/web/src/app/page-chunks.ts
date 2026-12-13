@@ -20,6 +20,7 @@ const pages = {
   details: () => import("@/app/learn/details-page"),
   ask: () => import("@/app/learn/ask-page"),
   chat: () => import("@/app/learn/chat-page"),
+  tryChat: () => import("@/app/learn/try-chat-page"),
   voice: () => import("@/app/learn/voice-page"),
   voiceLesson: () => import("@/app/learn/voice-lesson-page"),
 };

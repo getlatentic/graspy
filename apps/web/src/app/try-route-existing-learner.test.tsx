@@ -61,7 +61,7 @@ describe("/try for a learner who already has a plan and a class", () => {
       preferredSubjects: ["Mathematics"],
     });
 
-    expect(await opened("/try")).toBe("/app/learn/ask/general");
+    expect(await opened("/try")).toBe("/app/try");
 
     expect(await getCurriculum()).toEqual(plan);
     expect(getUserProfile()).toMatchObject({
@@ -88,7 +88,7 @@ describe("/try for a learner who already has a plan and a class", () => {
       return held;
     });
 
-    expect(await opened("/try")).toBe("/app/learn/ask/general");
+    expect(await opened("/try")).toBe("/app/try");
 
     expect((await getCurriculum())?.planId).toBe(held.planId);
     expect((await getCurriculum())?.startedInChat).toBeUndefined();

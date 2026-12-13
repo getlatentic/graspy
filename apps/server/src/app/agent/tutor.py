@@ -17,6 +17,7 @@ from ..domains.subjects.service import SubjectService
 from ..education.stage import stage_of
 from ..learner.notes import NOTHING_YET
 from .about_you import (
+    MAX_FORMS,
     details_in,
     form_due,
     form_refused,
@@ -35,9 +36,26 @@ from .closing import (
     verdicts_of,
     workshop_for,
 )
+from .confirm_details import (
+    NO,
+    confirm_answer,
+    confirm_told,
+    path_offer_answer,
+    path_offer_told,
+)
 from .context import LearnerContext
 from .courses import earlier_path_in
-from .first_step import ALREADY_TAUGHT, first_step_due, taught_in, teach_first
+from .first_step import (
+    ALREADY_TAUGHT,
+    confirming,
+    first_step_due,
+    held_back_subject,
+    saved_in_turn,
+    taught_in,
+    teach_first,
+    turn_after_saving,
+    with_path_offer,
+)
 from .labels import DATA_ONLY
 from .lesson_start import lacks_start
 from .memory import ConversationStore, Exchange
@@ -178,6 +196,10 @@ class Tutor:
                 "goal_said_earlier": goal_said_earlier(list(earlier.exchanges)),
             }
         )
+        confirmed = confirm_answer(earlier.exchanges, message)
+        if confirmed == NO:
+            # The form is never shown to a learner who has just said they do not want it.
+            context = context.model_copy(update={"forms_due": False})
         todo = todo_after(list(earlier.exchanges))
         before = taught_in(earlier.exchanges)
         history = list(earlier.exchanges)
@@ -198,7 +220,18 @@ class Tutor:
                 added,
                 model_context,
                 todo,
-                ALREADY_TAUGHT if before and form_answer else "",
+                "\n\n".join(
+                    filter(
+                        None,
+                        (
+                            ALREADY_TAUGHT if before and form_answer else "",
+                            confirm_told(confirmed),
+                            path_offer_told(
+                                path_offer_answer(earlier.exchanges, message)
+                            ),
+                        ),
+                    )
+                ),
             ),
             "skills_in_effect": rendered(ages),
             "message": message,
@@ -215,6 +248,7 @@ class Tutor:
             added,
             earlier_messages=tuple(e["message"] for e in history),
             form_shown=forms_shown(list(earlier.exchanges)) > 0,
+            form_answered=form_answer is not None,
         )
         if added:
             yield ActionsReady((added,))
@@ -233,21 +267,28 @@ class Tutor:
         answer, cards = await owed(answered, this_turn)
         if owes_lesson:
             yield ToolFinished("start_lesson")
+        in_words = None if form_answer else saved_in_turn(answered.outputs.actions)
+        taught_turn = turn_after_saving(this_turn, in_words) if in_words else this_turn
+        class_saved = form_answer is not None or in_words is not None
         first_step_owed = first_step_due(
             answer,
-            this_turn,
-            form_answer is not None,
+            taught_turn,
+            class_saved,
             any(isinstance(card, DetailsCard) for card in cards),
             before,
             answered.stopped,
         )
+        held = held_back_subject(answered.outputs.actions) if form_answer else ""
         if first_step_owed:
+            # The model's line about the form is not shown while the lesson is written.
+            yield AnswerRestart()
             yield ToolActivity(FIRST_STEP_ACTIVITY)
+        asked_form = any(isinstance(card, DetailsCard) for card in cards)
         teaching = await teach_first(
             answer,
-            this_turn,
+            taught_turn,
             said,
-            form_answer is not None,
+            class_saved,
             any(isinstance(card, DetailsCard) for card in cards),
             answered.outputs.actions,
             cards,
@@ -256,13 +297,22 @@ class Tutor:
         )
         if first_step_owed:
             yield ToolFinished(FIRST_STEP_ACTIVITY)
+        if teaching and asked_form:
+            cards = confirming(cards)
         if teaching:
             answer = teaching.answer
-            answered.outputs.actions.extend(teaching.actions)
             yield AnswerRestart()
             yield AnswerDelta(answer)
+        elif first_step_owed:
+            yield AnswerDelta(answer)
+        offered = (
+            teaching.offer if teaching and teaching.offer is not None else held or None
+        )
+        cards = with_path_offer(cards, offered)
         forms = (
-            forms_shown(list(earlier.exchanges))
+            MAX_FORMS
+            if confirmed == NO
+            else forms_shown(list(earlier.exchanges))
             + any(isinstance(card, DetailsCard) for card in cards)
             if context.needs_class()
             else 0

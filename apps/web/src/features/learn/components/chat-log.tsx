@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
 import type { TutorCard } from "@/lib/a2a/reply-data";
 import type { ChatMessage } from "@/lib/chat-db";
 import { cn } from "@/lib/cn";
@@ -13,6 +15,7 @@ import type {
 } from "@/features/learn/lib/answers-to";
 import { replacedPathCards } from "@/features/learn/lib/path-card";
 import type { ConversationScroll } from "@/features/learn/hooks/use-conversation-scroll";
+import { useRevealBlocks } from "@/features/learn/hooks/use-reveal-blocks";
 import {
   ChatMessageItem,
   FailureNote,
@@ -32,8 +35,6 @@ interface ChatLogProps {
   welcome: string;
   /** A quiet line under the welcome of a conversation with nothing said yet. */
   note?: string;
-  /** Kept above the messages once there are some. */
-  welcomeStays?: boolean;
   /** Nothing has been said: the welcome is the title of the screen, centred above the composer. */
   welcoming?: boolean;
   /** Beside a lesson, which has a heading of its own: the welcome is a smaller one. */
@@ -53,7 +54,6 @@ export function ChatLog({
   answers,
   welcome,
   note,
-  welcomeStays = false,
   welcoming = false,
   compact = false,
   hostFor,
@@ -93,7 +93,7 @@ export function ChatLog({
         )}
       >
         <div ref={scroll.contentRef} className="mx-auto max-w-3xl space-y-6">
-          {ready && !welcoming && (turns.length === 0 || welcomeStays) && (
+          {ready && !welcoming && turns.length === 0 && (
             <p className="rounded-card bg-accent-soft p-4 text-sm text-ink">
               {welcome}
             </p>
@@ -127,7 +127,16 @@ export function ChatLog({
           )}
         </div>
       </div>
-      {!scroll.atEnd && <JumpToLatest onJump={scroll.jumpToEnd} />}
+      {!scroll.atEnd && (
+        <JumpToLatest
+          onJump={scroll.jumpToEnd}
+          waiting={
+            activity === undefined &&
+            lastMessage?.metadata?.card !== undefined &&
+            !answers.answered.has(lastMessage.id)
+          }
+        />
+      )}
     </div>
   );
 }
@@ -243,41 +252,109 @@ function TurnSection({
       style={reserve === null ? undefined : { minHeight: reserve }}
     >
       {messages.map((message) => (
-        <div
+        <MessageBlock
           key={message.id}
-          className={cn(
-            "space-y-4",
-            arriving(message.id) && "motion-safe:animate-enter",
-          )}
-        >
-          <ChatMessageItem message={message} />
-          {message.metadata?.card &&
-            (replaced.has(message.id) ? (
-              <p className="text-sm text-muted">{t("chat.pathReplaced")}</p>
-            ) : (
-              <AppFrame
-                card={cardOf(
-                  message.metadata.card,
-                  answers.answered.get(message.id),
-                )}
-                host={hostFor(message)}
-              />
-            ))}
-        </div>
+          message={message}
+          arriving={arriving(message.id)}
+          replaced={replaced.has(message.id)}
+          answer={answers.answered.get(message.id)}
+          host={hostFor(message)}
+        />
       ))}
       {activity !== undefined && <TutorActivity tool={activity} />}
     </section>
   );
 }
 
+interface MessageBlockProps {
+  message: ChatMessage;
+  arriving: boolean;
+  replaced: boolean;
+  answer: AnsweredMeta | undefined;
+  host: ViewHost;
+}
+
+/** One message and its card. The tutor's reply rises in block by block as it arrives; the
+ * learner's own message fades in. */
+function MessageBlock({
+  message,
+  arriving,
+  replaced,
+  answer,
+  host,
+}: MessageBlockProps) {
+  const { t } = useI18n();
+  const block = useRef<HTMLDivElement>(null);
+  const fromTutor = message.sender !== "user";
+  useRevealBlocks(
+    block,
+    arriving && fromTutor,
+    `${message.content.length}:${message.metadata?.card ? 1 : 0}`,
+  );
+  return (
+    <div
+      ref={block}
+      className={cn(
+        "space-y-4",
+        arriving && !fromTutor && "motion-safe:animate-enter",
+      )}
+    >
+      <ChatMessageItem message={message} />
+      {message.metadata?.card &&
+        (replaced ? (
+          <p className="text-sm text-muted">{t("chat.pathReplaced")}</p>
+        ) : (
+          <div data-reveal-item>
+            <AppFrame
+              card={cardOf(message.metadata.card, answer)}
+              host={host}
+            />
+          </div>
+        ))}
+    </div>
+  );
+}
+
 const cardOf = (card: TutorCard, answer: AnsweredMeta | undefined) =>
   answer ? withAnswered(card, answer) : card;
 
-function JumpToLatest({ onJump }: { onJump: () => void }) {
+/** The way down to the latest message. While a question waits below, the button beats three
+ * times, so a learner reading a long answer knows there is something to answer. */
+function JumpToLatest({
+  onJump,
+  waiting,
+}: {
+  onJump: () => void;
+  waiting: boolean;
+}) {
   const { t } = useI18n();
+  const button = useRef<HTMLButtonElement>(null);
+  useGSAP(
+    () => {
+      if (!waiting) return;
+      const motion = gsap.matchMedia();
+      motion.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          button.current,
+          { scale: 1 },
+          {
+            scale: 1.3,
+            duration: 0.35,
+            ease: "power2.inOut",
+            yoyo: true,
+            repeat: 5,
+            clearProps: "transform",
+          },
+        );
+      });
+      return () => motion.revert();
+    },
+    { dependencies: [waiting], scope: button },
+  );
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
       <button
+        ref={button}
         type="button"
         onClick={onJump}
         aria-label={t("chat.jumpToLatest")}

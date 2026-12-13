@@ -75,10 +75,12 @@ async def test_a_learner_with_no_class_is_taught_and_told_the_level(writes):
     assert taught.answer.startswith(STEP.teaching.strip())
     assert taught.answer.endswith(STEP.fit_note)
     assert LINE not in taught.answer
-    assert taught.actions == ()
+    assert taught.offer is None
 
 
-async def test_a_saved_form_keeps_what_was_saved_teaches_and_adds_the_subject(writes):
+async def test_a_saved_form_keeps_what_was_saved_teaches_and_offers_its_curriculum(
+    writes,
+):
     context = {"gradeLevel": "JSS 1", "emptyPlan": True, "goalSaidEarlier": ASK}
     saved = "I've saved your details: Nigeria, JSS 1. I'll add it in the next step."
 
@@ -90,10 +92,10 @@ async def test_a_saved_form_keeps_what_was_saved_teaches_and_adds_the_subject(wr
     assert taught.answer.startswith("I've saved your details: Nigeria, JSS 1.")
     assert "next step" not in taught.answer
     assert taught.answer.endswith(STEP.teaching.strip())
-    assert taught.actions == (ChangeSubjects(add=["Mathematics"], remove=[]),)
+    assert taught.offer == "Mathematics"
 
 
-async def test_a_class_already_taught_at_is_not_written_again_but_its_subject_is_added(
+async def test_a_class_already_taught_at_is_not_written_again_but_its_curriculum_is_offered(
     writes,
 ):
     context = {"gradeLevel": "JSS 1", "emptyPlan": True, "goalSaidEarlier": ASK}
@@ -105,7 +107,7 @@ async def test_a_class_already_taught_at_is_not_written_again_but_its_subject_is
 
     assert writes == []
     assert taught.answer == "Saved."
-    assert taught.actions == (ChangeSubjects(add=["Mathematics"], remove=[]),)
+    assert taught.offer == "Mathematics"
 
 
 async def test_a_subject_the_turn_already_changed_is_not_added_again(writes):
@@ -199,7 +201,7 @@ async def test_no_subject_is_added_while_the_class_is_not_known(writes):
         LINE, turn(emptyPlan=True, goalSaidEarlier=ASK), NOBODY, True, True, [], [], {}
     )
 
-    assert taught.actions == ()
+    assert taught.offer is None
 
 
 def test_the_paragraphs_of_what_is_kept_stay_apart():
@@ -246,7 +248,7 @@ async def test_no_school_subject_is_added_when_the_turn_took_the_goal_for_a_cour
         {},
     )
 
-    assert taught.actions == ()
+    assert taught.offer is None
     assert taught.answer.endswith(STEP.teaching.strip())
 
 

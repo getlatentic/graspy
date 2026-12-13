@@ -83,6 +83,15 @@ function open(result: unknown = card()) {
   act(() => app.ontoolresult?.(result));
 }
 
+/** An answered form is a list of questions, each with its answer. */
+function expectAnswers(rows: [string, string | RegExp][]) {
+  for (const [question, answer] of rows) {
+    const term = screen.getByText(question);
+    expect(term.tagName).toBe("DT");
+    expect(term.nextElementSibling?.textContent).toMatch(answer);
+  }
+}
+
 const country = () => screen.getByRole("combobox") as HTMLSelectElement;
 const buttonNames = () =>
   screen
@@ -296,7 +305,7 @@ describe("the About you form", () => {
 
     cleanup();
     open();
-    expect(screen.getByLabelText("What do you study?")).toBeTruthy();
+    expectAnswers([["What do you study?", "Civil engineering"]]);
   });
 
   it("asks no course of a learner who already said what they want to learn, and sends the level alone", async () => {
@@ -332,6 +341,47 @@ describe("the About you form", () => {
 
     expect(screen.queryByLabelText("Language")).toBeNull();
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
+  });
+
+  it("does not ask a country the learner already said, and sends it with their class", async () => {
+    open(card({ ...FORM, country: "NG", asksCountry: false }));
+
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByRole("button", { name: "JSS 1" })).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "JSS 2" }));
+    });
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+    expect(sent()).toEqual({ country: "NG", className: "JSS 2", course: "" });
+  });
+
+  it("does not ask a class the learner already said, and sends it with their country", async () => {
+    open(
+      card({
+        ...FORM,
+        country: "SK",
+        className: "Grade 7",
+        asksClass: false,
+      }),
+    );
+
+    expect(screen.queryByRole("button", { name: "Grade 1" })).toBeNull();
+    expect(country().value).toBe("SK");
+    expect(cont().disabled).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+    expect(sent()).toEqual({ country: "SK", className: "Grade 7", course: "" });
+  });
+
+  it("ignores a form whose asksCountry is not a flag", () => {
+    open(card({ ...FORM, asksCountry: "no" }));
+
+    expect(screen.queryByRole("form")).toBeNull();
   });
 
   it("ignores a form whose asksCourse is not a flag", () => {
@@ -398,12 +448,27 @@ describe("the About you form", () => {
 
     open();
 
-    expect(country().value).toBe("SK");
-    expect(country().disabled).toBe(true);
-    expect(pressed("Grade 7")).toBe("true");
-    for (const button of screen.getAllByRole("button")) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
+    expectAnswers([
+      ["Country", /Slovakia/],
+      ["Class", "Grade 7"],
+    ]);
+  });
+
+  it("moves the focus to the answers when the form is answered, and takes none when opened answered", async () => {
+    open();
+    choose("Grade 7");
+    cont().focus();
+
+    await act(async () => {
+      fireEvent.click(cont());
+    });
+
+    expect(document.activeElement).toBe(
+      screen.getByText("Country").closest("dl"),
+    );
+    cleanup();
+    open();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("is told to wait while graspy is still answering, and can be pressed again", async () => {
@@ -452,9 +517,8 @@ describe("the About you form", () => {
       fireEvent.click(cont());
     });
 
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
-    expect(pressed("Grade 1")).toBe("true");
-    expect(pressed("Grade 7")).toBe("false");
+    expect(screen.queryByRole("button")).toBeNull();
+    expectAnswers([["Class", "Grade 1"]]);
   });
 
   it("shows the catalogue's name of a country, whatever the runtime would call it", async () => {
@@ -497,9 +561,11 @@ describe("the About you form", () => {
     cleanup();
     open();
 
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
-    expect(country().disabled).toBe(true);
-    expect(pressed("Grade 7")).toBe("true");
+    expect(screen.queryByRole("button")).toBeNull();
+    expectAnswers([
+      ["Country", /Slovakia/],
+      ["Class", "Grade 7"],
+    ]);
   });
 
   it("starts with a placeholder and no classes for a country the form does not know", () => {
@@ -586,15 +652,11 @@ describe("the About you form", () => {
       withMeta({ answered: { country: "NG", className: "JSS 2", course: "" } }),
     );
 
-    expect(country().value).toBe("NG");
-    expect(country().disabled).toBe(true);
-    expect(pressed("JSS 2")).toBe("true");
-    expect(
-      screen
-        .getAllByRole("button")
-        .every((button) => (button as HTMLButtonElement).disabled),
-    ).toBe(true);
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expectAnswers([
+      ["Country", /Nigeria/],
+      ["Class", "JSS 2"],
+    ]);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("shows the answer the learner typed in words, which the host tells it after the form opened", () => {
@@ -609,10 +671,11 @@ describe("the About you form", () => {
       ),
     );
 
-    expect(country().value).toBe("NG");
-    expect(country().disabled).toBe(true);
-    expect(pressed("JSS 2")).toBe("true");
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expectAnswers([
+      ["Country", /Nigeria/],
+      ["Class", "JSS 2"],
+    ]);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("shows the course of an answered form too", () => {
@@ -622,13 +685,7 @@ describe("the About you form", () => {
       }),
     );
 
-    expect(
-      (screen.getByLabelText("What do you study?") as HTMLInputElement).value,
-    ).toBe("Law");
-    expect(
-      (screen.getByLabelText("What do you study?") as HTMLInputElement)
-        .disabled,
-    ).toBe(true);
+    expectAnswers([["What do you study?", "Law"]]);
   });
 
   it("prefers what the host says was chosen to what the view kept", () => {
@@ -648,8 +705,8 @@ describe("the About you form", () => {
       }),
     );
 
-    expect(pressed("Grade 7")).toBe("true");
-    expect(pressed("Grade 1")).toBe("false");
+    expectAnswers([["Class", "Grade 7"]]);
+    expect(screen.queryByText("Grade 1")).toBeNull();
   });
 
   it("ignores an answer that is not well formed", () => {
@@ -863,6 +920,8 @@ describe("the form narrowed to the stage the learner named", () => {
     );
 
     expect(control()).toBeNull();
-    expect(buttonNames()).toEqual(["JSS 1", "JSS 2"]);
+    expect(screen.queryByRole("button")).toBeNull();
+    expectAnswers([["Class", "JSS 2"]]);
+    expect(screen.queryByText("JSS 1")).toBeNull();
   });
 });

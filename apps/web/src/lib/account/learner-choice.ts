@@ -5,7 +5,7 @@ import {
 } from "@/lib/account/account-store";
 import { keepLearnerSession, leaveLearnerSession } from "@/lib/api/session";
 import type { Issued } from "@/lib/api/session-wire";
-import { TRY_CHAT } from "@/features/learn/lib/chat-targets";
+import { TRY_CHAT, TRY_PAGE } from "@/features/learn/lib/chat-targets";
 import { takeChat } from "@/lib/account/chat-return";
 import { getCurriculum } from "@/lib/curriculum-db";
 import { deviceId } from "@/lib/device-id";
@@ -85,7 +85,7 @@ export async function leaveLearner(): Promise<void> {
 async function startPage(): Promise<string> {
   const chat = takeChat();
   if (!(await getCurriculum())) {
-    return chat === TRY_CHAT ? TRY_CHAT : "/app/onboarding";
+    return chat === TRY_CHAT || chat === TRY_PAGE ? chat : "/app/onboarding";
   }
   saveUserProfile({ onboardingCompleted: true });
   return chat ?? "/app/learn";

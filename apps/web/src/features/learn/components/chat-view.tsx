@@ -145,7 +145,6 @@ export function ChatView({
                   : "chat.aiTutorWelcome",
             )}
             note={signedOut ? t("chat.deviceOnly") : undefined}
-            welcomeStays={starting}
             welcoming={welcoming}
             compact={compact}
             hostFor={hostFor}

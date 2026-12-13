@@ -1,143 +1,129 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useStickToBottom } from "use-stick-to-bottom";
 
-// pinned: the new question stays at the top while its answer grows below.
-// follow: the newest text stays in view. free: the learner scrolled away.
-type ScrollMode = "pinned" | "follow" | "free";
-
-const NEAR_END_PX = 48;
-// Previous reply left visible above a pinned question, for context.
+// Previous reply left visible above the live question, for context.
 const PEEK_PX = 48;
 
-function nextMode(
-  mode: ScrollMode,
-  scroll: { movedUp: boolean; nearEnd: boolean },
-): ScrollMode {
-  if (scroll.nearEnd && !scroll.movedUp) return "follow";
-  if (scroll.movedUp && !scroll.nearEnd) return "free";
-  return mode;
+/** Where the newest turn starts, with a little of what is above it. */
+function startOfNewestTurn(content: HTMLElement): number {
+  const turn = content.querySelector<HTMLElement>(
+    ":scope > section[data-turn]:last-of-type",
+  );
+  return turn ? Math.max(0, turn.offsetTop - PEEK_PX) : 0;
 }
 
-/** Room a turn needs to sit at the top however short its answer. */
+/** Room the live turn needs, so that the bottom of the list is the question at the top. Following
+ * the bottom then keeps the question in place while a short answer grows, and moves with the
+ * answer once it is longer. */
 function reserveFor(list: HTMLElement): number {
   const paddingBottom = parseFloat(getComputedStyle(list).paddingBottom) || 0;
   return Math.max(0, list.clientHeight - PEEK_PX - paddingBottom);
 }
 
-interface ScrollState {
-  mode: ScrollMode;
-  lastTop: number;
-  /** Our own scrolls must not change the mode. */
-  ownScroll: boolean;
+const NEAR_END_PX = 48;
+
+/** Whether the list shows its end. The library's own answer counts a scroll held at the start of
+ * a long reply as the end, so this reads the distance. */
+function useShowsEnd(list: HTMLElement | null, content: HTMLElement | null) {
+  const [shows, setShows] = useState(true);
+  useEffect(() => {
+    if (!list || !content) return;
+    const measure = () =>
+      setShows(
+        list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_END_PX,
+      );
+    measure();
+    list.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    observer.observe(content);
+    return () => {
+      list.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, [list, content]);
+  return shows;
 }
 
-interface ScrollReports {
-  atEnd: (atEnd: boolean) => void;
-  reserve: (height: number) => void;
-}
-
-function trackList(
-  list: HTMLElement,
-  content: HTMLElement,
-  state: ScrollState,
-  report: ScrollReports,
-): () => void {
-  const distance = () => list.scrollHeight - list.scrollTop - list.clientHeight;
-  const toEnd = () => {
-    if (distance() <= 1) return;
-    state.ownScroll = true;
-    list.scrollTop = list.scrollHeight;
-  };
-  const scrolled = () => {
-    const movedUp = list.scrollTop < state.lastTop - 1;
-    state.lastTop = list.scrollTop;
-    const nearEnd = distance() < NEAR_END_PX;
-    report.atEnd(nearEnd);
-    if (state.ownScroll) {
-      state.ownScroll = false;
-      return;
-    }
-    state.mode = nextMode(state.mode, { movedUp, nearEnd });
-  };
-  const grown = () => {
-    if (state.mode === "follow") toEnd();
-    report.atEnd(distance() < NEAR_END_PX);
-  };
-  let height = list.clientHeight;
-  const resized = () => {
-    // A hidden list missed every update, so it opens at the newest message.
-    if (height === 0 && list.clientHeight > 0) state.mode = "follow";
-    height = list.clientHeight;
-    report.reserve(reserveFor(list));
-    grown();
-  };
-
-  list.addEventListener("scroll", scrolled, { passive: true });
-  const contentObserver = new ResizeObserver(grown);
-  contentObserver.observe(content);
-  const listObserver = new ResizeObserver(resized);
-  listObserver.observe(list);
-  report.reserve(reserveFor(list));
-  toEnd();
-
-  return () => {
-    list.removeEventListener("scroll", scrolled);
-    contentObserver.disconnect();
-    listObserver.disconnect();
-  };
-}
-
-export function useChatScroll(
-  listRef: RefObject<HTMLElement | null>,
-  contentRef: RefObject<HTMLElement | null>,
-) {
-  const state = useRef<ScrollState>({
-    mode: "follow",
-    lastTop: 0,
-    ownScroll: false,
-  });
-  const [atEnd, setAtEnd] = useState(true);
+function useReserve(list: HTMLElement | null): number {
   const [reserve, setReserve] = useState(0);
+  useEffect(() => {
+    if (!list) return;
+    const measure = () => setReserve(reserveFor(list));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [list]);
+  return reserve;
+}
+
+/** Following the newest text is use-stick-to-bottom's: it eases as content grows and lets go the
+ * moment the learner scrolls up. The refs go on the scrolling list and the column inside it.
+ *
+ * A reply arrives whole and is longer than the screen, so following its end would carry the
+ * learner past all of it. After `toNewestTurn` the scroll stops at the start of the newest turn,
+ * until the learner scrolls or asks for the latest with `jumpToEnd`. */
+export function useChatScroll() {
+  const holdAtStart = useRef(false);
+  const stick = useStickToBottom({
+    initial: "instant",
+    resize: "smooth",
+    targetScrollTop: (bottom, { contentElement }) =>
+      holdAtStart.current
+        ? Math.min(bottom, startOfNewestTurn(contentElement))
+        : bottom,
+  });
+  const { scrollRef, scrollToBottom } = stick;
+  const [list, setList] = useState<HTMLElement | null>(null);
+  const [content, setContent] = useState<HTMLElement | null>(null);
+  const listRef = useCallback(
+    (element: HTMLElement | null) => {
+      scrollRef(element);
+      setList(element);
+    },
+    [scrollRef],
+  );
+  const { contentRef: stickContentRef } = stick;
+  const contentRef = useCallback(
+    (element: HTMLElement | null) => {
+      stickContentRef(element);
+      setContent(element);
+    },
+    [stickContentRef],
+  );
+  const toBottom = useRef(scrollToBottom);
+  useEffect(() => {
+    toBottom.current = scrollToBottom;
+  });
+  const toNewestTurn = useCallback(() => {
+    holdAtStart.current = true;
+    void toBottom.current();
+  }, []);
+  const jumpToEnd = useCallback(() => {
+    holdAtStart.current = false;
+    void toBottom.current();
+  }, []);
 
   useEffect(() => {
-    const list = listRef.current;
-    const content = contentRef.current;
-    if (!list || !content) return;
-    return trackList(list, content, state.current, {
-      atEnd: setAtEnd,
-      reserve: setReserve,
-    });
-  }, [listRef, contentRef]);
-
-  // Measured before pinning: a just-shown list may not have reported its size.
-  const measure = useCallback(() => {
-    if (listRef.current) setReserve(reserveFor(listRef.current));
-  }, [listRef]);
-
-  const pin = useCallback(
-    (turn: HTMLElement) => {
-      const list = listRef.current;
-      if (!list) return;
-      state.current.mode = "pinned";
-      const target = Math.max(0, turn.offsetTop - PEEK_PX);
-      if (Math.abs(list.scrollTop - target) <= 1) return;
-      state.current.ownScroll = true;
-      list.scrollTop = target;
-    },
-    [listRef],
-  );
-
-  const jumpToEnd = useCallback(() => {
-    const list = listRef.current;
     if (!list) return;
-    state.current.mode = "follow";
-    list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
-  }, [listRef]);
+    const release = () => {
+      holdAtStart.current = false;
+    };
+    const events = ["wheel", "touchmove", "keydown"] as const;
+    for (const name of events)
+      list.addEventListener(name, release, { passive: true });
+    return () => {
+      for (const name of events) list.removeEventListener(name, release);
+    };
+  }, [list]);
 
-  return { atEnd, reserve, measure, pin, jumpToEnd };
+  return {
+    listRef,
+    contentRef,
+    atEnd: useShowsEnd(list, content),
+    reserve: useReserve(list),
+    toNewestTurn,
+    jumpToEnd,
+  };
 }

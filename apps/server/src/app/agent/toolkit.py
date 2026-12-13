@@ -83,6 +83,9 @@ class Turn:
     earlier_messages: tuple[str, ...] = ()
     # Whether the learner has been shown the About you form in this conversation.
     form_shown: bool = False
+    # The message answers the About you form: the app asks next whether they want a custom
+    # learning path, so no subject is added to their plan in this turn.
+    form_answered: bool = False
     # The language the learner asks for in this turn, which what is written for them follows.
     language: LanguageNow = field(default_factory=LanguageNow)
 
@@ -300,6 +303,13 @@ def tools_for(turn: Turn, outputs: TurnOutputs) -> list[Callable[..., dict]]:
     ]
 
 
+PLAN_CHANGES = frozenset({"add_topic", "change_subjects"})
+PATH_FIRST = (
+    "The app asks them next whether they want a custom learning path, so nothing is added to their "
+    "plan in this turn: do not call this tool and do not say anything was added"
+)
+
+
 def _refusal_before(
     turn: Turn, outputs: TurnOutputs, spec: ToolSpec
 ) -> Callable[[], dict | None]:
@@ -308,6 +318,8 @@ def _refusal_before(
     then = spec.after_class
 
     def refused() -> dict | None:
+        if spec.name in PLAN_CHANGES and turn.form_answered:
+            return refusal(PATH_FIRST)
         if spec.makes and asks_choice(outputs.cards):
             return refusal(WAITING)
         if spec.settles_details and details_saved(outputs.actions):

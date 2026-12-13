@@ -118,6 +118,9 @@ class AboutYou(Wire):
     # Whether a level after school asks what the learner studies: not when they already said what
     # they want to learn.
     asks_course: bool = True
+    # Whether the form asks the country and the class: not what the learner already said clearly.
+    asks_country: bool = True
+    asks_class: bool = True
 
     def describe(self) -> str:
         return f"{FORM_DESCRIPTION} country and class."

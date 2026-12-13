@@ -47,6 +47,14 @@ const withAnswer = (goal: string) => ({
 });
 const pressed = (name: string) =>
   screen.getByRole("button", { name }).getAttribute("aria-pressed");
+/** An answered card is the question with the goal under it, and nothing to press or type in. */
+function expectAnswered(goal: string) {
+  const question = screen.getByText("What do you want to learn?");
+  expect(question.tagName).toBe("DT");
+  expect(question.nextElementSibling?.textContent).toBe(goal);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+}
 const field = () => screen.getByRole("textbox") as HTMLInputElement;
 const go = () =>
   screen.getByRole("button", { name: "Go" }) as HTMLButtonElement;
@@ -102,7 +110,7 @@ describe("a subjects card", () => {
       role: "user",
       content: [{ type: "text", text: "I want to learn: Biology." }],
     });
-    expect(pressed("Biology")).toBe("true");
+    expectAnswered("Biology");
   });
 
   it("sends the typed goal as one line, once", async () => {
@@ -161,7 +169,7 @@ describe("a subjects card", () => {
     });
 
     expect(app.sendMessage).toHaveBeenCalledOnce();
-    expect(pressed("Mathematics")).toBe("true");
+    expectAnswered("Mathematics");
   });
 
   it("stays answered after a tap: the subject chosen shows, and nothing can be sent", async () => {
@@ -173,11 +181,7 @@ describe("a subjects card", () => {
 
     open();
 
-    expect(pressed("Biology")).toBe("true");
-    for (const button of screen.getAllByRole("button")) {
-      expect(unusable(button)).toBe(true);
-    }
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expectAnswered("Biology");
   });
 
   it("stays answered after a typed goal, showing the goal in its field with no button", async () => {
@@ -190,19 +194,13 @@ describe("a subjects card", () => {
 
     open();
 
-    expect(field().value).toBe("AI");
-    expect(field().readOnly).toBe(true);
-    expect(screen.queryByRole("button", { name: "Go" })).toBeNull();
-    for (const subject of SUBJECTS) expect(pressed(subject)).toBe("false");
+    expectAnswered("AI");
   });
 
   it("shows the answer the host reads from the conversation, though the view kept nothing", () => {
     open(withAnswer("English Language"));
 
-    expect(pressed("English Language")).toBe("true");
-    expect(unusable(screen.getByRole("button", { name: "Biology" }))).toBe(
-      true,
-    );
+    expectAnswered("English Language");
   });
 
   it("shows the subject the learner typed the words of, which the host tells it after the card opened", () => {
@@ -211,17 +209,13 @@ describe("a subjects card", () => {
 
     act(() => app.ontoolresult?.(withAnswer("Biology")));
 
-    expect(pressed("Biology")).toBe("true");
-    expect(unusable(screen.getByRole("button", { name: "Mathematics" }))).toBe(
-      true,
-    );
+    expectAnswered("Biology");
   });
 
   it("shows a typed goal the host reads from the conversation, on another device", () => {
     open(withAnswer("quantum computing"));
 
-    expect(field().value).toBe("quantum computing");
-    expect(field().readOnly).toBe(true);
+    expectAnswered("quantum computing");
   });
 
   it("is told to wait while graspy is still answering, and can be used again", async () => {
@@ -239,7 +233,7 @@ describe("a subjects card", () => {
     );
   });
 
-  it("keeps the focus on a subject while its answer is sent, and after", async () => {
+  it("keeps the focus on a subject while its answer is sent, then on the answer", async () => {
     let finish: (value: object) => void = () => {};
     app.sendMessage = vi.fn(
       () => new Promise<object>((resolve) => (finish = resolve)),
@@ -255,17 +249,13 @@ describe("a subjects card", () => {
     expect(unusable(button)).toBe(true);
     await act(async () => finish({}));
 
-    expect(document.activeElement).toBe(button);
+    expect(document.activeElement).toBe(screen.getByRole("term").closest("dl"));
   });
 
-  it("does nothing when a subject is pressed that cannot be used now", async () => {
+  it("takes no focus when it opens already answered", () => {
     open(withAnswer("Biology"));
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Mathematics" }));
-    });
-
-    expect(app.sendMessage).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("keeps the focus in the card when the typed goal is sent from the button", async () => {
@@ -277,7 +267,7 @@ describe("a subjects card", () => {
       fireEvent.click(go());
     });
 
-    expect(document.activeElement).toBe(field());
+    expect(document.activeElement).toBe(screen.getByRole("term").closest("dl"));
   });
 
   it("keeps the focus in the field while the goal is sent", async () => {
@@ -327,8 +317,7 @@ describe("a subjects card", () => {
       _meta: { ...CARD._meta, answered: { goal: "Agric. Sci" } },
     });
 
-    expect(pressed("Agric. Sci.")).toBe("true");
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expectAnswered("Agric. Sci");
   });
 
   it("holds a typed goal to 80 whole characters, never half of one", async () => {

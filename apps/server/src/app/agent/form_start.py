@@ -21,7 +21,7 @@ from ..education.class_names import countries_with
 from ..education.country_names import code_named
 from ..education.stage import FormStage
 from .context import LearnerContext
-from .details import class_named, one_line, preselected, stage_named
+from .details import AFTER_SCHOOL, class_named, one_line, preselected, stage_named
 from .said_words import class_in, countries_in, country_said, phrase_said
 
 NO_CONTEXT = LearnerContext()
@@ -37,6 +37,9 @@ class Named(BaseModel):
     country_code: str | None = None
     class_name: str | None = None
     class_said: bool = False
+    # Whether the learner's words, the plan or the class itself settle the country: the form then
+    # does not ask it.
+    country_clear: bool = False
     stage: FormStage | None = None
     unplaced: str = ""
 
@@ -164,6 +167,35 @@ def name_for_form(
         class_name=named,
         class_said=named is not None
         and (phrase_said(class_text, typed) or phrase_said(named, typed)),
+        country_clear=_country_clear(code, class_text, context, typed),
         stage=stage_named(stage),
         unplaced=unplaced,
+    )
+
+
+def _country_clear(
+    code: str | None,
+    class_text: str,
+    context: LearnerContext,
+    typed: tuple[str, ...],
+) -> bool:
+    """Whether the country the form starts on is settled without asking: the plan's, one named in
+    the learner's words, or the only country with a class of that name. A country only the
+    connection suggests is not settled."""
+    if code is None:
+        return False
+    only_country = bool(class_text) and countries_with(class_text) == {code}
+    return _plan_country(context) == code or country_said(code, typed) or only_country
+
+
+def said_clearly(named: Named) -> bool:
+    """Whether the learner's own words give their country and class clearly enough to save without
+    asking: both are settled, and the class is a school class, since a level after school asks what
+    they study."""
+    return (
+        named.country_clear
+        and named.class_said
+        and named.class_name is not None
+        and named.class_name not in AFTER_SCHOOL
+        and not named.unplaced
     )

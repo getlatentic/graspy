@@ -125,7 +125,7 @@ def test_an_unknown_stage_narrows_nothing_and_the_form_still_opens():
 def test_the_class_the_learner_typed_decides_the_stage_over_the_one_named():
     _, outputs = run(
         "ask_about_you",
-        messages=(PRIMARY_5,),
+        messages=("I am a primary 5 pupil",),
         country="Ghana",
         class_name="Primary 5",
         stage="high_school",

@@ -109,7 +109,9 @@
         "Undergraduate",
         "Graduate"
       ],
-      "asksCourse": true
+      "asksCourse": true,
+      "asksCountry": true,
+      "asksClass": true
     },
     "ui://graspy/path": {
       "paths": [

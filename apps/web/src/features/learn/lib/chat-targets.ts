@@ -13,9 +13,12 @@ export type ChatTarget =
 
 export const ASK_HUB = "/app/learn/ask";
 
-/** The public link to the chat: it readies the device to chat, with no sign-in, and opens the
- * one chat in the app. */
+/** The public shortlink to the chat; it leads to TRY_PAGE. */
 export const TRY_CHAT = "/try";
+
+/** The chat page that readies the device to chat, with no sign-in, and opens the one chat in the
+ * app. Opening it again, from a bookmark or a shared link, readies the device again. */
+export const TRY_PAGE = "/app/try";
 
 export function chatPath(target: ChatTarget): string {
   if (target.kind === "topic") {

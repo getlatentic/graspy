@@ -459,6 +459,17 @@ describe("a conversation that opens on a question with no answer", () => {
   });
 });
 
+describe("the welcome", () => {
+  it("is shown as a message only while nothing has been said, and never stays above what the learner sent", () => {
+    const { update } = shown([]);
+    expect(screen.getByText("Welcome")).toBeTruthy();
+
+    update([message("user", "hi")]);
+
+    expect(screen.queryByText("Welcome")).toBeNull();
+  });
+});
+
 describe("the quiet line under the welcome", () => {
   it("is there while nothing has been said", () => {
     shown([], "Your chats stay on this device until you sign in.");

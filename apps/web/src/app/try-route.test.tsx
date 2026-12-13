@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAccount } from "@/lib/account/account-store";
 import { takeChat } from "@/lib/account/chat-return";
-import { TRY_CHAT } from "@/features/learn/lib/chat-targets";
+import { TRY_PAGE } from "@/features/learn/lib/chat-targets";
 import { signedInAs } from "@/test/account-session";
 
 const readyToChat = vi.fn<() => Promise<boolean>>();
@@ -43,7 +43,7 @@ afterEach(cleanup);
 
 describe("/try", () => {
   it("opens the one chat for a visitor who is not signed in, with no sign-in", async () => {
-    expect(await opened("/try")).toBe("/app/learn/ask/general");
+    expect(await opened("/try")).toBe("/app/try");
 
     expect(readyToChat).toHaveBeenCalledOnce();
     expect(takeChat()).toBeNull();
@@ -56,13 +56,13 @@ describe("/try", () => {
   });
 
   it("leads a chat remembered at the old address, /app/learn/ask/try, to the chat, signed in or not", async () => {
-    expect(await opened("/app/learn/ask/try")).toBe("/app/learn/ask/general");
+    expect(await opened("/app/learn/ask/try")).toBe("/app/try");
   });
 
   it("opens the chat of a learner signed in, ready with no onboarding", async () => {
     signedInAs({ id: "ada000000001", name: "Ada" });
 
-    expect(await opened("/try")).toBe("/app/learn/ask/general");
+    expect(await opened("/try")).toBe("/app/try");
 
     expect(readyToChat).toHaveBeenCalledOnce();
     expect(takeChat()).toBeNull();
@@ -74,7 +74,7 @@ describe("/try", () => {
     expect(await opened("/try")).toBe("/app/learners");
 
     expect(readyToChat).not.toHaveBeenCalled();
-    expect(takeChat()).toBe(TRY_CHAT);
+    expect(takeChat()).toBe(TRY_PAGE);
   });
 
   it("does not open the chat when the learner's plan could not be fetched", async () => {
@@ -82,6 +82,21 @@ describe("/try", () => {
     readyToChat.mockResolvedValue(false);
 
     expect(await opened("/try")).toBe("/app");
+  });
+});
+
+describe("/app/try", () => {
+  it("readies the device each time it opens, so a bookmark or shared link still lands in the chat", async () => {
+    expect(await opened("/app/try")).toBe("/app/try");
+    expect(await opened("/app/try")).toBe("/app/try");
+
+    expect(readyToChat).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends a visitor whose device could not be readied to the app", async () => {
+    readyToChat.mockResolvedValue(false);
+
+    expect(await opened("/app/try")).toBe("/app");
   });
 });
 

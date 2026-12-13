@@ -5,6 +5,7 @@ import {
   type PathChoice,
   type PlannedPath,
 } from "@/lib/content";
+import { Answers, useSummaryFocus } from "@/shared/answers";
 import { cn } from "@/shared/cn";
 import { useToolResult, type Shown } from "@/shared/use-tool-result";
 import { fill } from "@/shared/words";
@@ -31,6 +32,25 @@ function Path({ shown }: { shown: Shown<PathChoice> }) {
     words.path,
     isPathAnswer(result._meta.answered) ? result._meta.answered : null,
   );
+
+  const summary = useSummaryFocus(path.answered);
+
+  if (path.answered) {
+    return (
+      <Answers
+        focusRef={summary}
+        label={words.path.label}
+        answers={choice.paths.flatMap((course, at) => {
+          const chosen = course.steps
+            .filter((_, step) => !path.off.has(stepKey(at, step)))
+            .map((step) => step.title);
+          return chosen.length > 0
+            ? [{ question: course.subject, chosen }]
+            : [];
+        })}
+      />
+    );
+  }
 
   return (
     <form

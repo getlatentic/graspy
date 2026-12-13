@@ -40,6 +40,16 @@ def ask(context: LearnerContext, message: str, **arguments):
     return told, card.tool_result.structured_content
 
 
+def ask_saved(context: LearnerContext, message: str, **arguments):
+    """The ask_about_you call when the learner's words are clear: what the model reads back, and the
+    details saved with no form shown."""
+    tool, outputs = tool_in(context, message)
+    told = tool(**arguments)
+    assert outputs.cards == []
+    [saved] = outputs.actions
+    return told, saved
+
+
 def test_a_class_name_with_the_country_its_schools_use_ticks_the_class():
     named = name_for_form("SS3", "Nigeria", (SS3_RUST,))
 
@@ -123,7 +133,6 @@ def test_a_class_the_connections_country_lacks_is_sent_back_and_the_models_count
     ("message", "country", "start"),
     [
         ("I live in Ghana, I'm in Grade 7", "Ghana", ("GH", None)),
-        ("I live in Canada, I'm in Grade 7", "Canada", ("CA", "Grade 7")),
     ],
 )
 def test_the_models_country_wins_when_the_learners_words_name_it(
@@ -133,6 +142,18 @@ def test_the_models_country_wins_when_the_learners_words_name_it(
 
     assert (form.country, form.class_name) == start
     assert "error" not in told
+
+
+def test_a_country_and_class_the_learner_named_are_saved_with_no_form():
+    told, saved = ask_saved(
+        IN_KENYA,
+        "I live in Canada, I'm in Grade 7",
+        class_name="Grade 7",
+        country="Canada",
+    )
+
+    assert (saved.country_code, saved.class_name) == ("CA", "Grade 7")
+    assert "saving" in told["done"]
 
 
 @pytest.mark.parametrize(
@@ -179,9 +200,9 @@ def test_a_country_in_an_earlier_message_does_not_place_a_class_the_connection_l
 
 
 def test_a_class_with_no_country_is_placed_by_the_one_country_named_with_it():
-    told, form = ask(IN_KENYA, "I'm in SS 3 in Nigeria", class_name="SS 3")
+    told, saved = ask_saved(IN_KENYA, "I'm in SS 3 in Nigeria", class_name="SS 3")
 
-    assert (form.country, form.class_name) == ("NG", "SS 3")
+    assert (saved.country_code, saved.class_name) == ("NG", "SS 3")
     assert set(told) == {"done"}
 
 
@@ -293,9 +314,11 @@ def test_a_class_with_no_country_is_sent_back_once_for_the_country_its_schools_u
 def test_the_plans_country_ticks_a_class_of_its_own_with_no_send_back():
     planned = LearnerContext(emptyPlan=True, countryCode="NG", edgeCountry="SK")
 
-    told, form = ask(planned, "I'm in JSS 2", class_name="JSS 2", country="Ghana")
+    told, saved = ask_saved(
+        planned, "I'm in JSS 2", class_name="JSS 2", country="Ghana"
+    )
 
-    assert (form.country, form.class_name) == ("NG", "JSS 2")
+    assert (saved.country_code, saved.class_name) == ("NG", "JSS 2")
     assert set(told) == {"done"}
 
 
@@ -372,3 +395,21 @@ def test_the_model_reads_that_the_country_may_come_from_the_class_name():
     properties = schema["parameters"]["properties"]
     assert list(properties)[:2] == ["class_name", "country"]
     assert set(properties["country"]) == {"anyOf", "default"}
+
+
+@pytest.mark.parametrize(
+    ("message", "arguments", "asks"),
+    [
+        (
+            "I am in Grade 7",
+            {"class_name": "Grade 7", "country": "Slovakia"},
+            (True, False),
+        ),
+        ("I live in Nigeria", {"country": "Nigeria"}, (False, True)),
+        ("Teach me fractions", {}, (True, True)),
+    ],
+)
+def test_the_form_asks_only_what_the_learner_did_not_say(message, arguments, asks):
+    _, form = ask(IN_KENYA, message, **arguments)
+
+    assert (form.asks_country, form.asks_class) == asks
