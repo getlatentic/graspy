@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { matchPath } from "react-router";
 import { VOICE_PAGE } from "@/features/voice/lib/voice-paths";
-import { ASK_HUB, type ChatTarget } from "./chat-targets";
+import { ASK_HUB, TRY_PAGE, type ChatTarget } from "./chat-targets";
 
 export type AppSection = "home" | "subjects" | "ask" | "you";
 
@@ -70,7 +70,8 @@ export function sectionOf(pathname: string): AppSection {
   )
     return "home";
   if (path === `${LEARN}/you` || path.startsWith(`${LEARN}/you/`)) return "you";
-  if (path === ASK_HUB || path.startsWith(`${ASK_HUB}/`)) return "ask";
+  if (path === ASK_HUB || path.startsWith(`${ASK_HUB}/`) || path === TRY_PAGE)
+    return "ask";
   return "subjects";
 }
 
@@ -98,7 +99,8 @@ export function isRestPage(pathname: string): boolean {
 }
 
 export function isChatPath(pathname: string): boolean {
-  return trimmed(pathname).startsWith(`${ASK_HUB}/`);
+  const path = trimmed(pathname);
+  return path.startsWith(`${ASK_HUB}/`) || path === TRY_PAGE;
 }
 
 /** What a page looks like before its data is in, so the screen can hold that shape meanwhile. */

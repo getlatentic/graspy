@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isChatPath,
   pageRedirect,
   pageShape,
   pageShown,
@@ -41,10 +42,23 @@ describe("sectionOf", () => {
     ["/app/learn/you/details", "you"],
     ["/app/learn/you/learners", "you"],
     ["/app/learn/ask/mathematics", "ask"],
+    ["/app/try", "ask"],
     ["/app/learn/mathematics", "subjects"],
   ])("puts %s under %s", (path, section) => {
     expect(sectionOf(path)).toBe(section);
   });
+});
+
+describe("isChatPath", () => {
+  it.each(["/app/learn/ask/general", "/app/try", "/app/try/"])(
+    "is true for %s",
+    (path) => expect(isChatPath(path)).toBe(true),
+  );
+
+  it.each(["/app/learn", "/app/learn/ask", "/app/trying"])(
+    "is false for %s",
+    (path) => expect(isChatPath(path)).toBe(false),
+  );
 });
 
 describe("the sections a learner has", () => {
