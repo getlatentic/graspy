@@ -8,16 +8,18 @@ import {
   ASK_HUB,
   scopeOf,
   targetFromParams,
+  type ChatTarget,
 } from "@/features/learn/lib/chat-targets";
 import { usePlan } from "@/features/learn/learner-context";
 
-export default function ChatPage() {
+/** The conversation named by the address, or `target` where the address names none. */
+export default function ChatPage({ target: fixed }: { target?: ChatTarget }) {
   const params = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const { curriculum, isLoaded } = usePlan();
 
-  const target = targetFromParams(params);
+  const target = fixed ?? targetFromParams(params);
   const scope = target ? scopeOf(target, curriculum) : null;
 
   const opening = location.state as ChatOpening | null;

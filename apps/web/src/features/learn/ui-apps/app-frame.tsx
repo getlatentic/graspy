@@ -43,13 +43,14 @@ export function AppFrame({ card, host }: AppFrameProps) {
     );
   }
   // A browser gives no animation frame to a cross-origin frame with no area,
-  // and the view measures itself in one: h-48 until it reports its height.
+  // and the view measures itself in one: h-48 until it reports its height. The height eases to
+  // each report, so a card that opens, answers or grows does not move the chat in one jump.
   return (
     <iframe
       ref={frame}
       title={title}
       sandbox="allow-scripts allow-same-origin allow-forms"
-      className="block h-48 w-full border-0"
+      className="block h-48 w-full border-0 transition-[height] duration-200 ease-out motion-reduce:transition-none"
     />
   );
 }

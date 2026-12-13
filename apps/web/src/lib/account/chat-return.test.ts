@@ -11,6 +11,7 @@ describe("the chat a visitor asked for", () => {
     "/app/learn/ask/subject/mathematics?draft=1",
     "/app/learn/mathematics/lesson/3",
     "/try",
+    "/app/try",
   ])("is kept for %s and given back once", (path) => {
     rememberChat(path);
 

@@ -10,18 +10,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 
 import dspy
 
 from ..education.catalogue import country_name, of_country
-from .cards import Card, ChoiceCard, PathCard
+from .about_you import learner_with
+from .cards import Card, ChoiceCard, DetailsCard, PathCard
+from .choice import shown_card
 from .context import LearnerContext
 from .details import preselected
 from .labels import DATA_ONLY
 from .memory import Exchange
-from .reply import Action, AddTopic, ChangeSubjects, Outcome, SetLanguage
+from .reply import Action, AddTopic, ChangeSubjects, Outcome, SetDetails, SetLanguage
 from .safety_screen import reason_not_to_send
 from .said import Said
 from .said_words import countries_in
@@ -79,8 +81,8 @@ class FirstStep(dspy.Signature):
         "most 150 words, in markdown. Nothing about what comes later."
     )
     fit_note: str = dspy.OutputField(
-        desc="One short sentence saying which level it is pitched for and that confirming their "
-        "class in the form below fits it to them."
+        desc="One short sentence saying which level it is pitched for and that they can confirm "
+        "their class to fit it to them."
     )
 
 
@@ -93,17 +95,80 @@ def _writer() -> dspy.Predict:
 @dataclass(frozen=True)
 class Teaching:
     """What the turn adds to the model's answer: its words, what the exchange keeps of it (the
-    level and subject it was written for), and the subject to add to the plan."""
+    level and subject it was written for), and the school subject whose custom learning path the
+    learner is asked whether they want (empty when it is not known), or none when they are not
+    asked; nothing is added to their plan until they say yes."""
 
     answer: str
     kept: dict[str, str]
-    actions: tuple[Action, ...] = ()
+    offer: str | None = None
 
+
+# The question that stands where the form would be: a lesson is not interrupted by a form, and the
+# learner's answer goes to the tutor, which shows the form when they want it.
+CONFIRM_QUESTION = (
+    "To give you a more personalised experience, would you like to confirm your country and "
+    "grade level?"
+)
+CONFIRM_OPTIONS = ["Yes", "No"]
+PATH_QUESTION = "Would you like a custom {subject} learning path for your class?"
+PATH_QUESTION_OF_NO_SUBJECT = "Would you like a custom learning path for this?"
+PATH_PREFIX = "Would you like a custom "
 
 ALREADY_TAUGHT = (
     "The first step of what they asked to learn was already taught above, and the app adds its "
-    "subject to their plan. Do not teach, practise or offer it again: say only what you saved."
+    "subject to their plan. Do not teach, practise or offer it again."
 )
+
+
+def offering_path(subject: str) -> Card:
+    """The question whether they want a custom learning path for the subject, asked once their class
+    is saved, in place of adding the subject to their plan."""
+    question = (
+        PATH_QUESTION.format(subject=subject)
+        if subject
+        else PATH_QUESTION_OF_NO_SUBJECT
+    )
+    return shown_card(question, CONFIRM_OPTIONS).card
+
+
+def with_path_offer(cards: list[Card], subject: str | None) -> list[Card]:
+    """The turn's cards with the learning path question in place of whatever the model ended its
+    step with, such as practice, since the learner answers that question next; a path the model
+    proposed or a question it asked stays, and no subject means no question."""
+    if subject is None or any(
+        isinstance(card, (ChoiceCard, PathCard)) for card in cards
+    ):
+        return cards
+    return [offering_path(subject)]
+
+
+def confirming(cards: list[Card]) -> list[Card]:
+    """The cards of a turn that has taught the topic, with the form replaced by the question
+    whether they want to confirm their country and grade level: the lesson is read first."""
+    asked = shown_card(CONFIRM_QUESTION, CONFIRM_OPTIONS).card
+    return [asked if isinstance(card, DetailsCard) else card for card in cards]
+
+
+def saved_in_turn(actions: list[Action]) -> SetDetails | None:
+    """The class and country the learner's own words saved in this turn, which the app can keep."""
+    return next(
+        (
+            a
+            for a in actions
+            if isinstance(a, SetDetails) and a.class_name and a.country_code
+        ),
+        None,
+    )
+
+
+def turn_after_saving(turn: Turn, saved: SetDetails) -> Turn:
+    """The turn as it is once the learner's words have saved their class: the class is theirs, and
+    what they asked for in this message is the topic the first step teaches."""
+    context = learner_with(turn.context, saved).model_copy(
+        update={"goal_said_earlier": turn.message}
+    )
+    return replace(turn, context=context)
 
 
 def taught_in(earlier: tuple[Exchange, ...]) -> dict[str, str]:
@@ -207,18 +272,35 @@ async def _taught(
     }
 
 
-def _placed(
+def _offered(
     context: LearnerContext, subject: str, actions: list[Action], cards: list[Card]
-) -> tuple[Action, ...]:
-    """The action that adds the topic's school subject to the plan the form has just made, unless the
-    turn already changed subjects or the learner has it, or the turn took the goal for a course (a
-    question of how much they know, or a path): a course is not a school subject."""
-    if not subject or any(isinstance(a, (ChangeSubjects, AddTopic)) for a in actions):
-        return ()
+) -> str | None:
+    """The school subject of the topic to ask a custom learning path for, once the form has just
+    made the learner's plan; empty when the step does not name it. None when the turn already
+    changed subjects, asked a question or proposed a path (a course is not a school subject), or
+    the learner has the subject."""
+    if any(isinstance(a, (ChangeSubjects, AddTopic)) for a in actions):
+        return None
     if any(isinstance(card, (ChoiceCard, PathCard)) for card in cards):
-        return ()
+        return None
+    if not subject:
+        return ""
     made = change_subjects_tool(context)(add=[subject])
-    return made.actions if isinstance(made, Outcome) else ()
+    return subject if isinstance(made, Outcome) and made.actions else None
+
+
+def held_back_subject(actions: list[Action]) -> str:
+    """The school subject the model added to the plan in the turn that answered the form, taken out
+    of the turn's actions: the learner is asked first whether they want a custom learning path for it."""
+    held = ""
+    for action in list(actions):
+        if isinstance(action, ChangeSubjects) and action.add:
+            held = held or action.add[0]
+            actions.remove(action)
+        elif isinstance(action, AddTopic):
+            held = held or action.subject
+            actions.remove(action)
+    return held
 
 
 def _asking_for_language(
@@ -280,11 +362,11 @@ async def teach_first(
             _asking_for_language(context, actions),
         )
     kept = written[1] if written else before
-    placed = (
-        _placed(context, kept.get("subject", ""), actions, cards)
-        if form_answered and not class_unknown
-        else ()
+    offer = (
+        _offered(context, kept.get("subject", ""), actions, cards)
+        if form_answered and not class_unknown and names_a_goal(request_for(turn, True))
+        else None
     )
-    if written is None and not placed:
+    if written is None and offer is None:
         return None
-    return Teaching(written[0] if written else answer, kept, placed)
+    return Teaching(written[0] if written else answer, kept, offer)

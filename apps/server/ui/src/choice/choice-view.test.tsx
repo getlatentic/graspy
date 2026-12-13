@@ -41,6 +41,14 @@ function open(result: unknown = CARD) {
   act(() => app.ontoolresult?.(result));
 }
 
+/** An answered card is the question with the option chosen under it, and nothing to press. */
+function expectAnswered(option: string) {
+  const question = screen.getByText("Which class are you in?");
+  expect(question.tagName).toBe("DT");
+  expect(question.nextElementSibling?.textContent).toBe(option);
+  expect(screen.queryByRole("button")).toBeNull();
+}
+
 const pressed = (name: string) =>
   screen.getByRole("button", { name }).getAttribute("aria-pressed");
 
@@ -80,7 +88,7 @@ describe("a choice card", () => {
       role: "user",
       content: [{ type: "text", text: "JSS 2" }],
     });
-    expect(pressed("JSS 2")).toBe("true");
+    expectAnswered("JSS 2");
   });
 
   it("is chosen again when it is opened again", async () => {
@@ -92,7 +100,7 @@ describe("a choice card", () => {
 
     open();
 
-    expect(pressed("JSS 3")).toBe("true");
+    expectAnswered("JSS 3");
   });
 
   it("lets the learner go back to typing, sending nothing", () => {
@@ -121,7 +129,7 @@ describe("a choice card", () => {
     });
 
     expect(app.sendMessage).toHaveBeenCalledOnce();
-    expect(pressed("JSS 1")).toBe("true");
+    expectAnswered("JSS 1");
   });
 
   it("stays answered, showing the option chosen, and cannot be tapped again", async () => {
@@ -133,12 +141,8 @@ describe("a choice card", () => {
 
     open();
 
-    expect(pressed("JSS 2")).toBe("true");
-    for (const button of screen.getAllByRole("button")) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
-    fireEvent.click(screen.getByRole("button", { name: "JSS 3" }));
-    expect(app.sendMessage).not.toHaveBeenCalledTimes(2);
+    expectAnswered("JSS 2");
+    expect(app.sendMessage).toHaveBeenCalledOnce();
   });
 
   it("shows the option the conversation says was chosen, though the view kept nothing", () => {
@@ -147,11 +151,7 @@ describe("a choice card", () => {
       _meta: { viewUUID: "b".repeat(32), answered: { option: "JSS 3" } },
     });
 
-    expect(pressed("JSS 3")).toBe("true");
-    expect(pressed("JSS 1")).toBe("false");
-    for (const button of screen.getAllByRole("button")) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
+    expectAnswered("JSS 3");
   });
 
   it("shows the option the learner typed the words of, which the host tells it after it opened", () => {
@@ -165,10 +165,7 @@ describe("a choice card", () => {
       }),
     );
 
-    expect(pressed("JSS 2")).toBe("true");
-    for (const button of screen.getAllByRole("button")) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
+    expectAnswered("JSS 2");
   });
 
   it("keeps what it kept when the option the host names is not on the card", () => {
@@ -182,6 +179,21 @@ describe("a choice card", () => {
       (screen.getByRole("button", { name: "JSS 1" }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
+  });
+
+  it("moves the focus to the answer when the tapped card becomes it, and takes none when opened answered", async () => {
+    open();
+    const jss2 = screen.getByRole("button", { name: "JSS 2" });
+    jss2.focus();
+
+    await act(async () => {
+      fireEvent.click(jss2);
+    });
+
+    expect(document.activeElement).toBe(screen.getByRole("term").closest("dl"));
+    cleanup();
+    open();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("is told to wait while graspy is still answering, and can be tapped again", async () => {

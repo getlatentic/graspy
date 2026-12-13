@@ -367,7 +367,9 @@
               "Undergraduate",
               "Graduate"
             ],
-            "asksCourse": true
+            "asksCourse": true,
+            "asksCountry": true,
+            "asksClass": true
           },
           "_meta": {
             "viewUUID": "d1f3a5b7c9e0d2f4a6b8c0e1f3a5b7c9",

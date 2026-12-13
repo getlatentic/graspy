@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ChatMessage, ThreadScope } from "@/lib/chat-db";
 import type { AppCallRequest } from "@/lib/a2a/request-data";
 import { cn } from "@/lib/cn";
@@ -19,6 +19,7 @@ import {
   WelcomeChips,
 } from "@/features/learn/components/chat-suggestions";
 import { PlanChangeCard } from "@/features/learn/components/plan-change-card";
+import { useGlideOnLayoutChange } from "../hooks/use-glide-on-layout-change";
 import { useChat } from "../learner-context";
 
 interface ChatFooterProps {
@@ -49,11 +50,15 @@ export function ChatFooter({
   const planChange = planChangeFor(lastMessage, state);
   // A chip fills the composer, so it is kept out of the way of words already written.
   const [typing, setTyping] = useState(false);
+  // The composer leaves the middle of the screen for the foot as the first message arrives.
+  const footer = useRef<HTMLDivElement>(null);
+  useGlideOnLayoutChange(footer, welcoming ? "welcome" : "talking");
 
   if (scope.kind === "earlier") return <EarlierNote />;
 
   return (
     <div
+      ref={footer}
       className={cn(
         "bg-surface",
         welcoming ? "mb-auto" : "border-t border-line",

@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { ChatLink } from "@/lib/chat-db";
 import type { CurriculumData } from "@/lib/curriculum-record";
 import { useI18n } from "@/lib/i18n-context";
-import { SUBJECTS_PATH } from "@/lib/learn-paths";
+import { SUBJECTS_PATH, subjectPath } from "@/lib/learn-paths";
 import { changeSubjects } from "../lib/change-subjects";
 import { namesAfter } from "../lib/curriculum-edit";
 import { safeNote } from "../lib/safe-note";
@@ -21,6 +21,28 @@ interface SubjectChangeDeps extends Pick<LearnerPlan, "applyCurriculum"> {
   }) => void;
 }
 
+/** What the chat says after the plan changed: a single new subject opens its own learning path,
+ * and any other change points to the subjects. */
+function noteAfter(
+  before: CurriculumData,
+  after: CurriculumData,
+  t: ReturnType<typeof useI18n>["t"],
+): [string, ChatLink] {
+  const had = new Set(before.subjects.map((subject) => subject.slug));
+  const added = after.subjects.filter((subject) => !had.has(subject.slug));
+  if (added.length === 1) {
+    const [subject] = added;
+    return [
+      t("chat.subjectReady", { subject: subject.name }),
+      { label: t("chat.openSubject"), to: subjectPath(subject.slug) },
+    ];
+  }
+  return [
+    t("chat.subjectsChanged"),
+    { label: t("chat.seeSubjects"), to: SUBJECTS_PATH },
+  ];
+}
+
 /** Dropping a subject clears its progress, so it waits for the learner. */
 export function useSubjectChange({
   read,
@@ -37,8 +59,10 @@ export function useSubjectChange({
       const current = read();
       if (!current) return;
       setChanging(true);
+      let next: CurriculumData;
       try {
-        await applyCurriculum(await changeSubjects(current, names));
+        next = await changeSubjects(current, names);
+        await applyCurriculum(next);
       } catch (error) {
         console.error("Changing subjects from the chat failed:", error);
         await safeNote(onFailure)(t("chat.planChangeFailed"));
@@ -46,10 +70,7 @@ export function useSubjectChange({
         return;
       }
       try {
-        await safeNote(onDone)(t("chat.subjectsChanged"), {
-          label: t("chat.seeSubjects"),
-          to: SUBJECTS_PATH,
-        });
+        await safeNote(onDone)(...noteAfter(current, next, t));
       } finally {
         setChanging(false);
       }

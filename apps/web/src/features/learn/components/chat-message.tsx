@@ -143,6 +143,7 @@ function TutorReply({ content }: { content: string }) {
       <TutorName />
       <div
         dir="auto"
+        data-reveal
         className="space-y-3 wrap-anywhere text-base leading-7 text-ink lg:text-sm lg:leading-6"
       >
         <ReactMarkdown

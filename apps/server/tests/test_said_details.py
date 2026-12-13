@@ -220,15 +220,28 @@ def test_the_form_shown_enough_tells_the_model_to_ask_in_words_and_save():
     assert outputs.cards == []
 
 
-# ask_about_you: the form starts on what the learner typed, and saves nothing.
+# ask_about_you: what the learner clearly said is saved with no form; the rest is asked.
 
 
-def test_the_form_starts_on_the_country_and_class_the_learner_typed():
-    _, outputs = run("ask_about_you", country="Nigeria", class_name="SS 1")
+def test_the_country_and_class_the_learner_typed_are_saved_with_no_form():
+    told, outputs = run("ask_about_you", country="Nigeria", class_name="SS 1")
+
+    assert outputs.cards == []
+    [saved] = outputs.actions
+    assert (saved.country_code, saved.class_name) == ("NG", "SS 1")
+    assert "saving" in told["done"]
+
+
+def test_a_class_typed_with_no_country_named_is_asked_with_the_form():
+    _, outputs = run(
+        "ask_about_you",
+        messages=("I am in Grade 7",),
+        country="Slovakia",
+        class_name="Grade 7",
+    )
 
     assert outputs.actions == []
-    form = form_of(outputs)
-    assert (form.country, form.class_name) == ("NG", "SS 1")
+    assert form_of(outputs).class_name == "Grade 7"
 
 
 def test_what_the_learner_never_typed_starts_the_form_on_the_country_alone():

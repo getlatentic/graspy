@@ -4,6 +4,7 @@ import {
   isSubjectPick,
   type SubjectPick,
 } from "@/lib/content";
+import { Answers, useSummaryFocus } from "@/shared/answers";
 import { cn } from "@/shared/cn";
 import { useToolResult, type Shown } from "@/shared/use-tool-result";
 import { cleanGoal } from "./answer-text";
@@ -41,6 +42,20 @@ function Subjects({ shown }: { shown: Shown<SubjectPick> }) {
   const tapped =
     pick.goal !== null && subjects.some((s) => cleanGoal(s) === pick.goal);
   const typedGoal = pick.goal !== null && !tapped;
+
+  const summary = useSummaryFocus(pick.answered);
+
+  if (pick.answered) {
+    return (
+      <Answers
+        focusRef={summary}
+        label={words.subjects.label}
+        answers={[
+          { question: words.subjects.label, chosen: [pick.goal ?? ""] },
+        ]}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4 rounded-card border border-line bg-surface p-4">

@@ -1,6 +1,7 @@
 import { useId, useMemo } from "react";
 import { ChevronDown } from "lucide-react";
 import { isAboutYou, isFormAnswer, type AboutYou } from "@/lib/content";
+import { Answers, useSummaryFocus } from "@/shared/answers";
 import { cn } from "@/shared/cn";
 import { useToolResult, type Shown } from "@/shared/use-tool-result";
 import type { Words } from "@/shared/words";
@@ -30,10 +31,31 @@ function Details({ shown }: { shown: Shown<AboutYou> }) {
     words.details,
     isFormAnswer(result._meta.answered) ? result._meta.answered : null,
   );
+  const summary = useSummaryFocus(about.answered);
   const countries = useMemo(
     () => countryOptions(form.names, form.countries, locale),
     [form.names, form.countries, locale],
   );
+
+  if (about.answered) {
+    const country = countries.find(({ code }) => code === about.country);
+    return (
+      <Answers
+        focusRef={summary}
+        label={words.details.label}
+        answers={[
+          {
+            question: words.details.country,
+            chosen: [country?.name ?? about.country],
+          },
+          { question: words.details.class, chosen: [about.className] },
+          ...(about.needsCourse && about.course
+            ? [{ question: words.details.course, chosen: [about.course] }]
+            : []),
+        ]}
+      />
+    );
+  }
 
   return (
     <form
@@ -44,25 +66,29 @@ function Details({ shown }: { shown: Shown<AboutYou> }) {
       }}
       className="space-y-4 rounded-card border border-line bg-surface p-4"
     >
-      <CountryField
-        words={words}
-        options={countries}
-        value={about.country}
-        disabled={about.sent}
-        onChange={about.chooseCountry}
-      />
-      <ClassField
-        words={words}
-        classes={about.classes}
-        value={about.className}
-        disabled={about.sent}
-        onChange={about.chooseClass}
-        more={
-          about.narrowed && !about.answered
-            ? { all: about.showAll, toggle: about.toggleShowAll }
-            : null
-        }
-      />
+      {form.asksCountry !== false && (
+        <CountryField
+          words={words}
+          options={countries}
+          value={about.country}
+          disabled={about.sent}
+          onChange={about.chooseCountry}
+        />
+      )}
+      {form.asksClass !== false && (
+        <ClassField
+          words={words}
+          classes={about.classes}
+          value={about.className}
+          disabled={about.sent}
+          onChange={about.chooseClass}
+          more={
+            about.narrowed && !about.answered
+              ? { all: about.showAll, toggle: about.toggleShowAll }
+              : null
+          }
+        />
+      )}
       {about.needsCourse && (
         <CourseField
           words={words}
@@ -72,15 +98,13 @@ function Details({ shown }: { shown: Shown<AboutYou> }) {
           onChange={about.writeCourse}
         />
       )}
-      {!about.answered && (
-        <button
-          type="submit"
-          disabled={!about.ready || about.sent}
-          className="rounded-full border-2 border-accent bg-accent px-5 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50 disabled:hover:bg-accent"
-        >
-          {words.details.continue}
-        </button>
-      )}
+      <button
+        type="submit"
+        disabled={!about.ready || about.sent}
+        className="rounded-full border-2 border-accent bg-accent px-5 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50 disabled:hover:bg-accent"
+      >
+        {words.details.continue}
+      </button>
       {about.refused && (
         <p role="status" className="text-sm text-muted">
           {words.details.busy}

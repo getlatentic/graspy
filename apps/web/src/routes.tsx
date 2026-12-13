@@ -3,7 +3,7 @@ import LandingPage from "@/features/landing/pages/landing-page";
 import AppEntry from "@/app/entry";
 import { chatLinks } from "@/app/chat-link";
 import { lazyPage } from "@/app/page-chunks";
-import { tryMoved, tryRoute } from "@/app/try-link";
+import { tryMoved, tryPage, tryRoute } from "@/app/try-link";
 import { RootLayout } from "@/app/route-focus";
 import { AppShell, PageLoading, RouteError } from "@/app/shell";
 
@@ -47,6 +47,7 @@ export const routes: RouteObject[] = [
           { index: true, Component: AppEntry },
           { path: "onboarding", lazy: lazyPage("onboarding") },
           { path: "learners", lazy: lazyPage("learners") },
+          tryPage,
           { path: "sign-in", lazy: lazyPage("signIn") },
           { path: "sign-in/phone", lazy: lazyPage("tvSignIn") },
           {

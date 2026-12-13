@@ -67,6 +67,24 @@ function open(result: unknown = card()) {
   act(() => app.ontoolresult?.(result));
 }
 
+/** An answered card is each course with the topics added under it, and nothing to press. */
+function expectAdded(added: Record<string, string[]>) {
+  for (const [course, topics] of Object.entries(added)) {
+    const term = screen.getByText(course);
+    expect(term.tagName).toBe("DT");
+    const lines: string[] = [];
+    for (
+      let line = term.nextElementSibling;
+      line?.tagName === "DD";
+      line = line.nextElementSibling
+    )
+      lines.push(line.textContent ?? "");
+    expect(lines).toEqual(topics);
+  }
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+}
+
 const row = (title: string) =>
   screen.getByRole("checkbox", { name: new RegExp(title) }) as HTMLInputElement;
 const add = () =>
@@ -183,14 +201,12 @@ describe("the path card", () => {
       fireEvent.click(add());
     });
 
-    expect(add().disabled).toBe(true);
     expect(app.callServerTool).toHaveBeenCalledOnce();
     expect(app.sendMessage).toHaveBeenCalledOnce();
-    expect(row("Series").disabled).toBe(true);
-    expect(row("Series").checked).toBe(false);
-    expect(row("Limits").checked).toBe(true);
-    fireEvent.click(row("Limits"));
-    expect(row("Limits").checked).toBe(true);
+    expectAdded({
+      "Real analysis": ["Limits", "Sequences"],
+      "Quantum computing": ["Qubits"],
+    });
   });
 
   it("stays as it was, with a word, when the host does not take the message", async () => {
@@ -261,15 +277,10 @@ describe("the path card", () => {
   it("shows the topics the conversation says were added, though the view kept nothing", () => {
     open(answeredAs(["0:1"]));
 
-    expect(row("Limits").checked).toBe(true);
-    expect(row("Sequences").checked).toBe(false);
-    expect(row("Series").checked).toBe(true);
-    expect(row("Qubits").checked).toBe(true);
-    expect(add().textContent).toBe("Add to my plan (3)");
-    for (const box of screen.getAllByRole("checkbox")) {
-      expect((box as HTMLInputElement).disabled).toBe(true);
-    }
-    expect(add().disabled).toBe(true);
+    expectAdded({
+      "Real analysis": ["Limits", "Series"],
+      "Quantum computing": ["Qubits"],
+    });
   });
 
   it("shows the answer the conversation holds when it arrives after the card opened, as when the learner typed it", () => {
@@ -278,11 +289,33 @@ describe("the path card", () => {
 
     act(() => app.ontoolresult?.(answeredAs(["0:1", "0:2"])));
 
-    expect(row("Limits").checked).toBe(true);
-    expect(row("Sequences").checked).toBe(false);
-    expect(row("Series").checked).toBe(false);
-    expect(add().textContent).toBe("Add to my plan (2)");
-    expect(add().disabled).toBe(true);
+    expectAdded({
+      "Real analysis": ["Limits"],
+      "Quantum computing": ["Qubits"],
+    });
+  });
+
+  it("leaves a course out of the answer when none of its topics was added", () => {
+    open(answeredAs(["0:0", "0:1", "0:2"]));
+
+    expectAdded({ "Quantum computing": ["Qubits"] });
+    expect(screen.queryByText("Real analysis")).toBeNull();
+  });
+
+  it("moves the focus to the answer when the card is answered, and takes none when opened answered", async () => {
+    open(card(TWO_COURSES));
+    add().focus();
+
+    await act(async () => {
+      fireEvent.click(add());
+    });
+
+    expect(document.activeElement).toBe(
+      screen.getAllByRole("term")[0].closest("dl"),
+    );
+    cleanup();
+    open(answeredAs([]));
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("shows an answered card as answered when it is opened again", () => {
@@ -293,8 +326,9 @@ describe("the path card", () => {
 
     open(card(TWO_COURSES));
 
-    expect(add().disabled).toBe(true);
-    expect(row("Sequences").checked).toBe(false);
-    expect(row("Limits").checked).toBe(true);
+    expectAdded({
+      "Real analysis": ["Limits", "Series"],
+      "Quantum computing": ["Qubits"],
+    });
   });
 });

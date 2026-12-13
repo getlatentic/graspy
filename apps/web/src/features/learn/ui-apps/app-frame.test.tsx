@@ -220,4 +220,14 @@ describe("the view's frame", () => {
       false,
     );
   });
+
+  it("eases to each height the view reports, and not for a learner who asks for less motion", () => {
+    deviceScheme("light");
+
+    const { container } = render(<AppFrame card={CARD} host={HOST} />);
+
+    const frame = container.querySelector("iframe")!;
+    expect(frame.classList).toContain("transition-[height]");
+    expect(frame.classList).toContain("motion-reduce:transition-none");
+  });
 });

@@ -1,4 +1,4 @@
-import { ASK_HUB, TRY_CHAT } from "@/features/learn/lib/chat-targets";
+import { ASK_HUB, TRY_CHAT, TRY_PAGE } from "@/features/learn/lib/chat-targets";
 
 // The chat or lesson a visitor was in before signing in, kept for this tab until they arrive. It
 // outlives the sign-in popup and the "Who's learning?" step, and it is short-lived so that a
@@ -14,6 +14,7 @@ export function chatPathOf(path: string): string | null {
   const [pathOnly] = path.split(/[?#]/);
   const inChat =
     pathOnly === TRY_CHAT ||
+    pathOnly === TRY_PAGE ||
     pathOnly === ASK_HUB ||
     pathOnly.startsWith(`${ASK_HUB}/`) ||
     LESSON.test(pathOnly);

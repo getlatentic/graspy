@@ -1,4 +1,5 @@
 import { isChoiceAnswer, isChoiceSet, type ChoiceSet } from "@/lib/content";
+import { Answers, useSummaryFocus } from "@/shared/answers";
 import { cn } from "@/shared/cn";
 import { useToolResult, type Shown } from "@/shared/use-tool-result";
 import { useChoosing, type Picked } from "./use-choosing";
@@ -28,6 +29,18 @@ function Choice({ shown }: { shown: Shown<ChoiceSet> }) {
     isChoiceAnswer(result._meta.answered) ? result._meta.answered : null,
   );
 
+  const summary = useSummaryFocus(answered);
+
+  if (answered && typeof picked === "number") {
+    return (
+      <Answers
+        focusRef={summary}
+        label={words.choice.label}
+        answers={[{ question, chosen: [options[picked]] }]}
+      />
+    );
+  }
+
   return (
     <section
       aria-label={words.choice.label}
@@ -44,7 +57,6 @@ function Choice({ shown }: { shown: Shown<ChoiceSet> }) {
             type="button"
             dir="auto"
             onClick={() => void choose(index)}
-            disabled={answered}
             aria-pressed={picked === index}
             className={cn(OPTION, styleOf(picked, index))}
           >
@@ -54,7 +66,6 @@ function Choice({ shown }: { shown: Shown<ChoiceSet> }) {
         <button
           type="button"
           onClick={other}
-          disabled={answered}
           aria-pressed={picked === "other"}
           className={cn(
             OPTION,

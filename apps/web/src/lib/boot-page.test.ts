@@ -115,9 +115,10 @@ describe("a build file that fails to load after a deploy", () => {
 
   it("does not reload where storage cannot remember it, which would loop", () => {
     open();
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    const denied = () => {
       throw new Error("denied");
-    });
+    };
+    vi.stubGlobal("sessionStorage", { getItem: denied, setItem: denied });
     failToLoad("script", "https://graspy.test/assets/index-abc.js");
     expect(reload).not.toHaveBeenCalled();
   });

@@ -31,18 +31,17 @@ from .details import (
     stages_of,
 )
 from .details_answer import DetailsAnswer, described, details_of
-from .form_start import NOTHING_NAMED, Named, asks_country, name_for_form
+from .form_start import NOTHING_NAMED, Named, asks_country, name_for_form, said_clearly
 from .memory import Exchange
 from .refusal import refusal
 from .reply import Action, Outcome, SetDetails
 
 # What the model reads of the form it asked: the card is the whole of the question.
 FORM_TOLD = (
-    "The app shows the learner a short form as a card below your answer, asking their "
-    "country and class, starting on the country and class you passed. Write one short "
-    "line and nothing else with it: no course, subject or lesson offered, never that anything "
-    "is ready, and never the form's questions again. The app gives you their answer with their "
-    "next message."
+    "The app shows the learner a short form as a card below your answer, asking {asks}, starting "
+    "on the country and class you passed. Write one short line that names only what it asks, and "
+    "nothing else with it: no course, subject or lesson offered, never that anything is ready, and "
+    "never the form's questions again. The app gives you their answer with their next message."
 )
 # What the model reads when the form does not start on what it passed.
 UNPLACED_TOLD = (
@@ -112,20 +111,35 @@ def form_for(
         class_list_of=list_of,
         after_school=list(AFTER_SCHOOL),
         asks_course=asks_course,
+        asks_country=not (named.country_clear and start == named.country_code),
+        asks_class=ticked is None,
     )
+
+
+def form_told(form: AboutYou) -> str:
+    """What the model reads of the form it asked, naming only the questions the form asks."""
+    asked = [
+        word
+        for word, wanted in (
+            ("country", form.asks_country),
+            ("class", form.asks_class),
+        )
+        if wanted
+    ]
+    return FORM_TOLD.format(asks=" and ".join(asked) or "nothing more")
 
 
 def told_of(form: AboutYou, named: Named) -> dict:
     """What the model reads of the form it asked for, and of what it passed that the catalogue
     could not place."""
     if not named.unplaced:
-        return {"done": FORM_TOLD}
+        return {"done": form_told(form)}
     country = country_name(form.country) if form.country else "no country"
     ticked = f"{form.class_name} ticked" if form.class_name else "no class ticked"
     unplaced = UNPLACED_TOLD.format(
         unplaced=named.unplaced, country=country, ticked=ticked
     )
-    return {"done": FORM_TOLD, "not_placed": unplaced}
+    return {"done": form_told(form), "not_placed": unplaced}
 
 
 def form_card(
@@ -172,7 +186,8 @@ def ask_about_you_tool(
         the country that class name belongs to. The form starts on the country
         and class you pass, else on the country their connection suggests, for
         them to confirm with one tap, so never ask their country or class in words,
-        and never their age. The app gives you their answer with their next
+        and never their age. When their words already name their country and class clearly,
+        the app saves them and shows no form. The app gives you their answer with their next
         message and saves it.
 
         Args:
@@ -190,11 +205,36 @@ def ask_about_you_tool(
             country_asked = True
             return refusal(COUNTRY_OF_CLASS.format(class_name=one_line(class_name)))
         named = name_for_form(class_name, country, typed, stage, context)
+        if said_clearly(named):
+            return saved_clearly(named)
         card = form_card(context, named, asks_course=goal_stated is not True)
         told = told_of(card.tool_result.structured_content, named)
         return Outcome(told=told, card=card)
 
     return ask_about_you
+
+
+SAVED_CLEARLY = (
+    "Their words name their country and class clearly, so the app is saving {saved} and shows no "
+    "form. Carry on with what they came to learn."
+)
+
+
+def saved_clearly(named: Named) -> Outcome:
+    """The details a learner's own words make with nothing left to ask, saved as the form's answer
+    would be."""
+    saved = SetDetails(
+        class_name=named.class_name or "",
+        country=country_name(named.country_code or ""),
+        course="",
+        country_code=named.country_code or "",
+    )
+    return Outcome(
+        told={
+            "done": SAVED_CLEARLY.format(saved=f"{saved.country}, {saved.class_name}")
+        },
+        actions=(saved,),
+    )
 
 
 def details_in(calls: list[AppCall], context: LearnerContext) -> SetDetails | None:
@@ -239,9 +279,10 @@ def learner_with(context: LearnerContext, saved: SetDetails) -> LearnerContext:
 
 
 ANSWERED_TOLD = (
-    "{answer} The app is saving it. Say in a few words what you saved, then take up what they "
-    "came to learn. For a goal that is not a school subject: when their words already say how "
-    'much of it they know, as "I used it long ago", propose_path now with those words as known; '
+    "{answer} The app is saving it. Take up what they came to learn, but add nothing to their "
+    "plan and ask no question about a custom learning path: the app asks it. For a school subject, end your answer with no question and no choice for them to tap, not even whether they want to practise. For a goal that is not a "
+    "school subject: when their words already say how much of it they know, as "
+    '"I used it long ago", propose_path now with those words as known; '
     "else ask how much of it they know first."
 )
 

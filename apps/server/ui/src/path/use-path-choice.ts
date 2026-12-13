@@ -119,6 +119,7 @@ export function usePathChoice(
     off,
     chosen,
     sent: locked,
+    answered: kept.sent,
     refused,
     saying,
     note,

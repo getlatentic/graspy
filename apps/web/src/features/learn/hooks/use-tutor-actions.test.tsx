@@ -390,6 +390,30 @@ describe("a note that could not be written", () => {
     expect(mounted.onFailure).not.toHaveBeenCalled();
   });
 
+  it("opens the learning path of the one subject it added", async () => {
+    const physics = buildCurriculum({
+      country: "NG",
+      language: "en",
+      gradeLevel: "SS 2",
+      subjects: [MATHS, { name: "Physics", slug: "physics" }],
+      topics: { mathematics: ["Quadratic Equations"], physics: ["Motion"] },
+      nextSubjectSlug: "mathematics",
+    });
+    changedSubjects.mockResolvedValue(physics);
+    const mounted = mount();
+
+    await act(() =>
+      mounted
+        .actions()
+        .carryOut([{ type: "change_subjects", add: ["Physics"], remove: [] }]),
+    );
+
+    expect(mounted.onDone).toHaveBeenCalledWith("chat.subjectReady Physics", {
+      label: "chat.openSubject",
+      to: "/app/learn/physics",
+    });
+  });
+
   it("still says the subjects did not change when they did not", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     changedSubjects.mockRejectedValue(new Error("no topics"));
