@@ -318,7 +318,11 @@ def _refusal_before(
     then = spec.after_class
 
     def refused() -> dict | None:
-        if spec.name in PLAN_CHANGES and turn.form_answered:
+        if (
+            spec.name in PLAN_CHANGES
+            and turn.form_answered
+            and turn.context.goal_said_earlier
+        ):
             return refusal(PATH_FIRST)
         if spec.makes and asks_choice(outputs.cards):
             return refusal(WAITING)

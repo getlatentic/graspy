@@ -156,22 +156,25 @@ def test_the_learning_path_question_is_answered_by_its_own_taps_only():
     assert confirm_answer((asked,), "Yes") is None
 
 
-def test_no_subject_is_added_in_the_turn_that_answers_the_form():
+def test_no_subject_is_added_in_the_turn_that_answers_the_form_when_the_app_asks_about_it():
     from app.agent.context import LearnerContext
     from app.agent.toolkit import TOOLS, Turn, TurnOutputs, _refusal_before
 
     specs = {spec.name: spec for spec in TOOLS}
-    for answering in (True, False):
-        asked = Turn(
-            LearnerContext.model_validate({}), "Continue", form_answered=answering
-        )
+    for answering, goal in (
+        (True, "I want to learn fractions"),
+        (False, "I want to learn fractions"),
+        (True, ""),
+    ):
+        context = LearnerContext.model_validate({"goalSaidEarlier": goal})
+        asked = Turn(context, "Continue", form_answered=answering)
         refused = {
-            name: _refusal_before(asked, TurnOutputs(), specs[name])() is not None
-            and "custom learning path"
+            name: "custom learning path"
             in str(_refusal_before(asked, TurnOutputs(), specs[name])())
             for name in ("add_topic", "change_subjects")
         }
-        assert refused == {"add_topic": answering, "change_subjects": answering}
+        expected = answering and bool(goal)
+        assert refused == {"add_topic": expected, "change_subjects": expected}
 
 
 def test_the_learning_path_question_takes_the_place_of_the_practice_the_model_ended_with():
