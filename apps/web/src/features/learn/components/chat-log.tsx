@@ -238,7 +238,6 @@ function TurnSection({
   replaced,
   answers,
 }: TurnSectionProps) {
-  const { t } = useI18n();
   const messages = turn.messages.filter(
     (message) => !answers.answerIds.has(message.id),
   );
